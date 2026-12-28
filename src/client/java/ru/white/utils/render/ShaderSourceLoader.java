@@ -34,7 +34,7 @@ public final class ShaderSourceLoader {
             String var5 = decrypt(var4);
             Identifier var6 = Identifier.fromNamespaceAndPath(var0.getNamespace(), "shaders/" + var0.getPath() + "." + var2);
             String var7 = resolveImports(var5, var6, new HashSet<>());
-            return dedupeVersion(var7);
+            return compatibility(dedupeVersion(var7));
          }
       } else {
          return null;
@@ -58,6 +58,54 @@ public final class ShaderSourceLoader {
       }
 
       return var1.toString();
+   }
+
+   private static String compatibility(String source) {
+      String normalized = source.replace("\r\n", "\n").replace('\r', '\n');
+      normalized = normalized.replace("#version 150", "#version 330");
+      normalized = normalized.replace("#version 410 core", "#version 330");
+      normalized = normalized.replace("#moj_import", "#include");
+      normalized = normalized.replace("gl_VertexID", "gl_VertexIndex");
+      normalized = normalized.replace("sampler2D sampler", "sampler2D samplerValue");
+      normalized = normalized.replace("texture(sampler,", "texture(samplerValue,");
+      if (!normalized.contains("#version")) {
+         normalized = "#version 330\n" + normalized;
+      }
+      if (!normalized.contains("#extension GL_ARB_separate_shader_objects")) {
+         normalized = normalized.replace("#version 330", "#version 330\n#extension GL_ARB_separate_shader_objects : require");
+      }
+      StringBuilder result = new StringBuilder(normalized.length() + 256);
+      int inputLocation = 0;
+      int outputLocation = 0;
+      for (String line : normalized.split("\n", -1)) {
+         if (line.startsWith("in ") || line.startsWith("out ")) {
+            boolean input = line.startsWith("in ");
+            int location = input ? inputLocation : outputLocation;
+            result.append("layout(location = ").append(location).append(") ").append(line).append('\n');
+            int count = locationCount(line);
+            if (input) {
+               inputLocation += count;
+            } else {
+               outputLocation += count;
+            }
+         } else {
+            result.append(line).append('\n');
+         }
+      }
+      return result.toString();
+   }
+
+   private static int locationCount(String line) {
+      int open = line.indexOf('[');
+      int close = line.indexOf(']', open + 1);
+      if (open >= 0 && close > open) {
+         try {
+            return Math.max(1, Integer.parseInt(line.substring(open + 1, close).trim()));
+         } catch (NumberFormatException ignored) {
+            return 1;
+         }
+      }
+      return 1;
    }
 
    private static String decrypt(String var0) {
