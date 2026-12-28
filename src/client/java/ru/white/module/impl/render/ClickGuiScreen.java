@@ -65,18 +65,18 @@ import java.util.Set;
 import javax.imageio.ImageIO;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gui.Click;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.screen.ingame.InventoryScreen;
-import net.minecraft.client.input.CharInput;
-import net.minecraft.client.input.KeyInput;
-import net.minecraft.client.render.RenderTickCounter;
-import net.minecraft.resource.Resource;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.util.Mth;
 import net.minecraft.util.Util;
-import net.minecraft.util.math.MathHelper;
 
 @Environment(EnvType.CLIENT)
 public class ClickGuiScreen extends Screen implements MinecraftAccessor {
@@ -185,7 +185,7 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
    private final AnimationEasing emptyGifAnimation = new EaseOutQuad(300, 1.0);
 
    public ClickGuiScreen() {
-      super(Text.literal("MenuNight"));
+      super(Component.literal("MenuNight"));
    }
 
    private AnimationEasing configToggleAnim(String var1) {
@@ -229,7 +229,7 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
       }
    }
 
-   private void renderCosmeticsPanel(DrawContext var1, FontHelper var2, float var3, float var4, float var5, float var6) {
+   private void renderCosmeticsPanel(GuiGraphicsExtractor var1, FontHelper var2, float var3, float var4, float var5, float var6) {
       CosmeticsModule var7 = CosmeticsModule.getInstance();
       if (var7 != null) {
          float var8 = var3 + 6.0F * S + 36.0F * S + 140.0F * S + 6.0F * S;
@@ -311,7 +311,7 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
       );
    }
 
-   private void renderModelViewer(DrawContext var1, float var2, float var3, float var4) {
+   private void renderModelViewer(GuiGraphicsExtractor var1, float var2, float var3, float var4) {
       if (this.active == ModuleCategory.COSMETICS) {
          this.modelViewerAnim.run(this.modelViewerOpen ? 1.0 : 0.0, 0.3F, EasingFunctions.SINE_OUT, true);
          this.modelViewerAnim.update();
@@ -351,11 +351,11 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
                CosmeticsModule.setViewerRendering(true);
 
                try {
-                  var1.getMatrices().pushMatrix();
-                  InventoryScreen.drawEntity(
+                  var1.pose().pushMatrix();
+                  InventoryScreen.extractEntityInInventoryFollowsMouse(
                      var1, var17 - var18 / 2, var20, var17 + var18 / 2, var21, Math.max(18, var18 / 2), var24, var25, 0.0F, mc.player
                   );
-                  var1.getMatrices().popMatrix();
+                  var1.pose().popMatrix();
                } finally {
                   CosmeticsModule.setViewerRendering(false);
                   CosmeticsModule.setPreviewRendering(false);
@@ -454,7 +454,7 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
             float var13 = 5.0F * S;
             float var14 = (var10 - 24.0F * S - var13 * 3.0F) / 4.0F;
             if (RenderMathUtils.isHovered(var1, var2, var8 + 12.0F * S, var12, var10 - 24.0F * S, 20.0F * S)) {
-               this.cosmeticsTab = MathHelper.clamp((int)((var1 - (var8 + 12.0F * S)) / (var14 + var13)), 0, 3);
+               this.cosmeticsTab = Mth.clamp((int)((var1 - (var8 + 12.0F * S)) / (var14 + var13)), 0, 3);
                GuiSounds.expand(true);
                return true;
             } else {
@@ -537,7 +537,7 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
    }
 
    private static float smoothstep(float var0, float var1, float var2) {
-      float var3 = MathHelper.clamp((var2 - var0) / (var1 - var0), 0.0F, 1.0F);
+      float var3 = Mth.clamp((var2 - var0) / (var1 - var0), 0.0F, 1.0F);
       return var3 * var3 * (3.0F - 2.0F * var3);
    }
 
@@ -699,15 +699,15 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
       themes = ThemeManager.get().getThemes().toArray(Theme[]::new);
    }
 
-   public void renderBackground(DrawContext var1, int var2, int var3, float var4) {
+   public void extractBackground(GuiGraphicsExtractor var1, int var2, int var3, float var4) {
    }
 
    private void loadGif() {
       if (this.gif == null) {
          try {
-            Optional var1 = mc.getResourceManager().getResource(Identifier.of("client", "textures/gui.gif"));
+            Optional var1 = mc.getResourceManager().getResource(Identifier.fromNamespaceAndPath("client", "textures/gui.gif"));
             if (var1.isPresent()) {
-               try (InputStream var2 = ((Resource)var1.get()).getInputStream()) {
+               try (InputStream var2 = ((Resource)var1.get()).open()) {
                   this.gif = new AnimatedGifRenderer(var2);
                }
             }
@@ -720,9 +720,9 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
    private void loadEmptySettingsGif() {
       if (this.emptySettingsGif == null) {
          try {
-            Optional var1 = mc.getResourceManager().getResource(Identifier.of("client", "textures/tenor.gif"));
+            Optional var1 = mc.getResourceManager().getResource(Identifier.fromNamespaceAndPath("client", "textures/tenor.gif"));
             if (var1.isPresent()) {
-               try (InputStream var2 = ((Resource)var1.get()).getInputStream()) {
+               try (InputStream var2 = ((Resource)var1.get()).open()) {
                   this.emptySettingsGif = new AnimatedGifRenderer(var2);
                }
             }
@@ -753,9 +753,9 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
                return var4;
             } else {
                try {
-                  Optional var5 = mc.getResourceManager().getResource(Identifier.of("client", var3));
+                  Optional var5 = mc.getResourceManager().getResource(Identifier.fromNamespaceAndPath("client", var3));
                   if (var5.isPresent()) {
-                     try (InputStream var6 = ((Resource)var5.get()).getInputStream()) {
+                     try (InputStream var6 = ((Resource)var5.get()).open()) {
                         BufferedImage var7 = ImageIO.read(var6);
                         if (var7 != null) {
                            AnimatedGifRenderer var20 = AnimatedGifRenderer.ofStatic(var7);
@@ -769,10 +769,10 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
                }
 
                try {
-                  Optional var17 = mc.getResourceManager().getResource(Identifier.of("client", var2));
+                  Optional var17 = mc.getResourceManager().getResource(Identifier.fromNamespaceAndPath("client", var2));
                   if (var17.isPresent()) {
                      AnimatedGifRenderer var8;
-                     try (InputStream var18 = ((Resource)var17.get()).getInputStream()) {
+                     try (InputStream var18 = ((Resource)var17.get()).open()) {
                         AnimatedGifRenderer var19 = new AnimatedGifRenderer(var18, true, true);
                         this.uiGifs.put(var2, var19);
                         var8 = var19;
@@ -830,7 +830,7 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
       };
    }
 
-   public void render(DrawContext var1, int var2, int var3, float var4) {
+   public void extractRenderState(GuiGraphicsExtractor var1, int var2, int var3, float var4) {
       this.closeCheck();
       this.glomalAnim.update();
       var2 = (int)((float)var2 / this.scaleFix);
@@ -839,32 +839,32 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
       this.lastMouseY = (double)var3;
    }
 
-   public void renderOverlay(DrawContext var1, RenderTickCounter var2) {
+   public void renderOverlay(GuiGraphicsExtractor var1, DeltaTracker var2) {
       ClickGuiModule var3 = this.clickGui();
       this.renderOverlayContent(var1, var2);
    }
 
-   private void renderOverlayContent(DrawContext var1, RenderTickCounter var2) {
+   private void renderOverlayContent(GuiGraphicsExtractor var1, DeltaTracker var2) {
       float var3 = 2.0F;
-      float var4 = (float)mc.getWindow().getScaleFactor();
+      float var4 = (float)mc.getWindow().getGuiScale();
       this.scaleFix = var3 / var4;
-      int var5 = (int)((float)mc.getWindow().getScaledWidth() / this.scaleFix);
-      int var6 = (int)((float)mc.getWindow().getScaledHeight() / this.scaleFix);
+      int var5 = (int)((float)mc.getWindow().getGuiScaledWidth() / this.scaleFix);
+      int var6 = (int)((float)mc.getWindow().getGuiScaledHeight() / this.scaleFix);
       float var7 = this.glomalAnim.get();
       if (var1 != null) {
-         var1.getMatrices().pushMatrix();
+         var1.pose().pushMatrix();
       }
 
       Render2D.beginOverlay();
       GuiEditor var8 = GuiEditorRegistry.active();
       if (var8 != null) {
          ScreenBlur.capture(3);
-         float var103 = (float)(mc.mouse.getScaledX(mc.getWindow()) / (double)this.scaleFix);
-         float var104 = (float)(mc.mouse.getScaledY(mc.getWindow()) / (double)this.scaleFix);
+         float var103 = (float)(mc.mouseHandler.getScaledXPos(mc.getWindow()) / (double)this.scaleFix);
+         float var104 = (float)(mc.mouseHandler.getScaledYPos(mc.getWindow()) / (double)this.scaleFix);
          var8.render((float)var5, (float)var6, var103, var104, var7);
          Render2D.endOverlay();
          if (var1 != null) {
-            var1.getMatrices().popMatrix();
+            var1.pose().popMatrix();
          }
       } else {
          if (this.effect("Серый фон")) {
@@ -874,7 +874,7 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
          ClickGuiModule var9 = this.clickGui();
          if (this.effect("Затемнять фон")) {
             DrawUtils.Texture.texture(
-               Identifier.of("client", "textures/frame/background.png"),
+               Identifier.fromNamespaceAndPath("client", "textures/frame/background.png"),
                0.0F,
                0.0F,
                (float)var5,
@@ -883,8 +883,8 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
             );
          }
 
-         float var10 = (float)(mc.mouse.getScaledX(mc.getWindow()) / (double)this.scaleFix);
-         float var11 = (float)(mc.mouse.getScaledY(mc.getWindow()) / (double)this.scaleFix);
+         float var10 = (float)(mc.mouseHandler.getScaledXPos(mc.getWindow()) / (double)this.scaleFix);
+         float var11 = (float)(mc.mouseHandler.getScaledYPos(mc.getWindow()) / (double)this.scaleFix);
          if (this.effect("Шейдер")) {
             int var12 = ColorUtils.client();
             this.raysPipeline
@@ -909,10 +909,10 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
          if (this.effect("Свечение")) {
             int var105 = ColorUtils.replAlpha(ColorUtils.client(), var7 * 0.5F);
             DrawUtils.Texture.texture(
-               Identifier.of("client", "textures/effects/circles_effect.png"), 0.0F, 30.0F - 30.0F * var7, (float)var5, (float)var6, var105
+               Identifier.fromNamespaceAndPath("client", "textures/effects/circles_effect.png"), 0.0F, 30.0F - 30.0F * var7, (float)var5, (float)var6, var105
             );
             DrawUtils.Texture.texture(
-               Identifier.of("client", "textures/effects/top_glow.png"), 0.0F, -30.0F + 30.0F * var7, (float)var5, (float)var6, var105
+               Identifier.fromNamespaceAndPath("client", "textures/effects/top_glow.png"), 0.0F, -30.0F + 30.0F * var7, (float)var5, (float)var6, var105
             );
             if (!this.exit && var7 > 0.01F && var7 < 0.99F) {
                float var13 = (var7 > 0.5F ? 1.0F - var7 : var7) * 2.0F;
@@ -1272,7 +1272,7 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
             this.renderModelViewerButton((float)var5, (float)var6, var7);
             Render2D.endOverlay();
             if (var1 != null) {
-               var1.getMatrices().popMatrix();
+               var1.pose().popMatrix();
             }
          } else {
             if (!this.sidePanelMode() || !this.fullSidePanels()) {
@@ -1483,7 +1483,7 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
                this.renderModelViewerButton((float)var5, (float)var6, var7);
                Render2D.endOverlay();
                if (var1 != null) {
-                  var1.getMatrices().popMatrix();
+                  var1.pose().popMatrix();
                }
             } else {
                float var144 = var108 + 6.0F * S + 36.0F * S + 140.0F * S + 6.0F * S;
@@ -1559,7 +1559,7 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
                            float var180 = this.visAnim(var168, var172);
                            if (var180 > 0.01F) {
                               float var188 = var169 * var180;
-                              float var196 = MathHelper.clamp((var172.getValue() - var172.min) / (var172.max - var172.min), 0.0F, 1.0F);
+                              float var196 = Mth.clamp((var172.getValue() - var172.min) / (var172.max - var172.min), 0.0F, 1.0F);
                               var172.getAnimation().update();
                               var172.getAnimation().run((double)var196, 0.06F, EasingFunctions.LINEAR);
                               boolean var204 = var162 + 25.0F * S >= var164 && var162 <= var165;
@@ -2285,7 +2285,7 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
                this.renderModelViewerButton((float)var5, (float)var6, var7);
                Render2D.endOverlay();
                if (var1 != null) {
-                  var1.getMatrices().popMatrix();
+                  var1.pose().popMatrix();
                }
             }
          }
@@ -2409,8 +2409,8 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
    }
 
    private void copyToClipboard(String var1) {
-      if (mc != null && mc.keyboard != null) {
-         mc.keyboard.setClipboard(var1);
+      if (mc != null && mc.keyboardHandler != null) {
+         mc.keyboardHandler.setClipboard(var1);
       }
    }
 
@@ -2429,7 +2429,7 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
             var1.mkdirs();
          }
 
-         Util.getOperatingSystem().open(var1);
+         com.mojang.blaze3d.Blaze3D.openPath(var1.toPath());
          GuiSounds.button();
       } catch (Exception var2) {
       }
@@ -2477,10 +2477,10 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
             return var3;
          } else {
             try {
-               Optional var4 = mc.getResourceManager().getResource(Identifier.of("client", var2));
+               Optional var4 = mc.getResourceManager().getResource(Identifier.fromNamespaceAndPath("client", var2));
                if (var4.isPresent()) {
                   AnimatedGifRenderer var7;
-                  try (InputStream var5 = ((Resource)var4.get()).getInputStream()) {
+                  try (InputStream var5 = ((Resource)var4.get()).open()) {
                      AnimatedGifRenderer var6 = new AnimatedGifRenderer(var5, true);
                      this.uiGifsColored.put(var2, var6);
                      var7 = var6;
@@ -2498,7 +2498,7 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
       }
    }
 
-   private void drawColoredGif(DrawContext var1, String var2, String var3, float var4, float var5, float var6, float var7) {
+   private void drawColoredGif(GuiGraphicsExtractor var1, String var2, String var3, float var4, float var5, float var6, float var7) {
       AnimatedGifRenderer var8 = this.uiGifColored(var2);
       if (var8 != null && var8.isLoaded()) {
          if (this.playingGifs.add(var3)) {
@@ -2509,7 +2509,7 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
       }
    }
 
-   private void drawWhiteGif(DrawContext var1, String var2, String var3, float var4, float var5, float var6, float var7) {
+   private void drawWhiteGif(GuiGraphicsExtractor var1, String var2, String var3, float var4, float var5, float var6, float var7) {
       AnimatedGifRenderer var8 = this.uiGif(var2);
       if (var8 != null && var8.isLoaded()) {
          if (this.playingGifs.add(var3)) {
@@ -2521,7 +2521,7 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
    }
 
    private void renderSidePanelEmpty(
-      DrawContext var1, FontHelper var2, float var3, float var4, float var5, float var6, float var7, float var8
+      GuiGraphicsExtractor var1, FontHelper var2, float var3, float var4, float var5, float var6, float var7, float var8
    ) {
       this.sideEmptyAnim.setDirection(EasingDirection.FORWARDS);
       float var9 = this.sideEmptyAnim.getOutput();
@@ -2557,7 +2557,7 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
       }
    }
 
-   private void renderSidePanel(DrawContext var1, FontHelper var2, float var3, float var4, float var5, float var6, float var7) {
+   private void renderSidePanel(GuiGraphicsExtractor var1, FontHelper var2, float var3, float var4, float var5, float var6, float var7) {
       GlScissorStack.enable(var4, var5, var6, var7, 2.0F);
       this.sideScrollAnim = this.sideScrollAnim + (this.sideScrollTarget - this.sideScrollAnim) * 0.2F;
       float var8 = (float)this.lastMouseX;
@@ -3235,13 +3235,13 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
 
    private void closeCheck() {
       if (this.exit && this.glomalAnim.isFinished()) {
-         this.close();
+         this.onClose();
          BackgroundMusic.stop();
          this.exit = false;
       }
    }
 
-   public boolean mouseClicked(Click var1, boolean var2) {
+   public boolean mouseClicked(MouseButtonEvent var1, boolean var2) {
       float var3 = (float)((int)(var1.x() / (double)this.scaleFix));
       float var4 = (float)((int)(var1.y() / (double)this.scaleFix));
       GuiEditor var5 = GuiEditorRegistry.active();
@@ -3268,8 +3268,8 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
             GuiSounds.editCommit();
          }
 
-         int var6 = (int)((float)mc.getWindow().getScaledWidth() / this.scaleFix);
-         int var7 = (int)((float)mc.getWindow().getScaledHeight() / this.scaleFix);
+         int var6 = (int)((float)mc.getWindow().getGuiScaledWidth() / this.scaleFix);
+         int var7 = (int)((float)mc.getWindow().getGuiScaledHeight() / this.scaleFix);
          float var8 = 460.0F * S;
          float var9 = 280.0F * S;
          float var10 = (float)var6 / 2.0F - var8 / 2.0F;
@@ -3637,31 +3637,31 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
       }
    }
 
-   public boolean mouseDragged(Click var1, double var2, double var4) {
+   public boolean mouseDragged(MouseButtonEvent var1, double var2, double var4) {
       GuiEditor var6 = GuiEditorRegistry.active();
       if (var6 != null) {
          return var6.mouseDragged((float)(var2 / (double)this.scaleFix), (float)(var4 / (double)this.scaleFix));
       } else if (this.draggingThemeColor >= 0 && selectedTheme != null && !selectedTheme.builtin) {
          float var11 = 460.0F * S;
-         float var12 = (float)mc.getWindow().getScaledWidth() / this.scaleFix;
+         float var12 = (float)mc.getWindow().getGuiScaledWidth() / this.scaleFix;
          float var13 = var12 / 2.0F - var11 / 2.0F;
          float var14 = var11 - 28.0F * S;
          this.updateThemeColor(((float)var1.x() / this.scaleFix - (var13 + 14.0F * S)) / var14);
          return true;
       } else if (this.draggingThemeCreatorBar >= 0 && this.themeCreatorOpen) {
          float var7 = 460.0F * S;
-         float var8 = (float)mc.getWindow().getScaledWidth() / this.scaleFix;
+         float var8 = (float)mc.getWindow().getGuiScaledWidth() / this.scaleFix;
          float var9 = var8 / 2.0F - var7 / 2.0F;
          float var10 = var9 + var7 + 12.0F * S;
          this.updateThemeCreatorColor(((float)var1.x() / this.scaleFix - (var10 + 9.0F * S)) / (101.0F * S));
          return true;
       } else if (this.modelViewerDragging && this.modelViewerOpen) {
          this.modelViewerYaw += (float)var2 * 0.8F;
-         this.modelViewerPitch = MathHelper.clamp(this.modelViewerPitch + (float)var4 * 0.35F, -25.0F, 25.0F);
+         this.modelViewerPitch = Mth.clamp(this.modelViewerPitch + (float)var4 * 0.35F, -25.0F, 25.0F);
          return true;
       } else if (this.modelViewerDragging && this.active == ModuleCategory.COSMETICS) {
          this.cosmeticsPreviewYaw += (float)var2 * 0.8F;
-         this.cosmeticsPreviewPitch = MathHelper.clamp(this.cosmeticsPreviewPitch + (float)var4 * 0.35F, -25.0F, 25.0F);
+         this.cosmeticsPreviewPitch = Mth.clamp(this.cosmeticsPreviewPitch + (float)var4 * 0.35F, -25.0F, 25.0F);
          return true;
       } else {
          return super.mouseDragged(var1, var2, var4);
@@ -3673,14 +3673,14 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
          var1 = RenderMathUtils.clamp(var1, 0.0F, 1.0F);
          int var2 = selectedTheme.get(this.draggingThemeColor);
          float[] var3 = Color.RGBtoHSB(var2 >> 16 & 0xFF, var2 >> 8 & 0xFF, var2 & 0xFF, null);
-         var3[MathHelper.clamp(this.draggingThemeColorBar, 0, 2)] = var1;
+         var3[Mth.clamp(this.draggingThemeColorBar, 0, 2)] = var1;
          int var4 = Color.HSBtoRGB(var3[0], var3[1], var3[2]);
          selectedTheme.set(this.draggingThemeColor, 0xFF000000 | var4 & 16777215);
          ThemeManager.get().saveTheme(selectedTheme);
       }
    }
 
-   public boolean mouseReleased(Click var1) {
+   public boolean mouseReleased(MouseButtonEvent var1) {
       GuiEditor var2 = GuiEditorRegistry.active();
       if (var2 != null) {
          return var2.mouseReleased(var1.button());
@@ -3699,7 +3699,7 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
       }
    }
 
-   public boolean keyPressed(KeyInput var1) {
+   public boolean keyPressed(KeyEvent var1) {
       int var2 = var1.key();
       GuiEditor var3 = GuiEditorRegistry.active();
       if (var3 != null) {
@@ -3791,14 +3791,14 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
       }
    }
 
-   public boolean charTyped(CharInput var1) {
+   public boolean charTyped(CharacterEvent var1) {
       GuiEditor var2 = GuiEditorRegistry.active();
       if (var2 != null) {
-         var2.charTyped(var1.asString());
+         var2.charTyped(var1.codepointAsString());
          return true;
       } else if (this.panelInputActive) {
-         if (var1.isValidChar() && this.panelInputBuffer.length() < 24) {
-            String var5 = this.panelInputBuffer + var1.asString();
+         if (var1.isAllowedChatCharacter() && this.panelInputBuffer.length() < 24) {
+            String var5 = this.panelInputBuffer + var1.codepointAsString();
             if (this.sidePanel == ClickGuiScreen.iiliilliliilliliilliliillilliililliililiililli.CONFIGS) {
                var5 = sanitizeConfigName(var5);
             }
@@ -3811,8 +3811,8 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
 
          return true;
       } else if (this.renameActive) {
-         if (var1.isValidChar() && this.renameBuffer.length() < 24) {
-            String var4 = sanitizeConfigName(this.renameBuffer + var1.asString());
+         if (var1.isAllowedChatCharacter() && this.renameBuffer.length() < 24) {
+            String var4 = sanitizeConfigName(this.renameBuffer + var1.codepointAsString());
             if (!var4.isBlank()) {
                this.renameBuffer = var4;
                GuiSounds.type();
@@ -3821,8 +3821,8 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
 
          return true;
       } else if (searchActive) {
-         if (var1.isValidChar() && searchQuery.length() < 24) {
-            searchQuery = searchQuery + var1.asString();
+         if (var1.isAllowedChatCharacter() && searchQuery.length() < 24) {
+            searchQuery = searchQuery + var1.codepointAsString();
             this.searchChanged();
             GuiSounds.type();
          }
@@ -3831,8 +3831,8 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
       } else if (this.activeString == null) {
          return super.charTyped(var1);
       } else {
-         if (var1.isValidChar()) {
-            String var3 = var1.asString();
+         if (var1.isAllowedChatCharacter()) {
+            String var3 = var1.codepointAsString();
             if (!this.activeString.isOnlyNumber() || var3.matches("[0-9.,-]+")) {
                this.stringBuffer = this.stringBuffer + var3;
                GuiSounds.type();
@@ -3850,8 +3850,8 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
       if (var11 != null) {
          return var11.mouseScrolled(var9, var10, var7);
       } else {
-         int var12 = (int)((float)mc.getWindow().getScaledWidth() / this.scaleFix);
-         int var13 = (int)((float)mc.getWindow().getScaledHeight() / this.scaleFix);
+         int var12 = (int)((float)mc.getWindow().getGuiScaledWidth() / this.scaleFix);
+         int var13 = (int)((float)mc.getWindow().getGuiScaledHeight() / this.scaleFix);
          float var14 = 460.0F * S;
          float var15 = 280.0F * S;
          float var16 = (float)var12 / 2.0F - var14 / 2.0F;
@@ -3898,7 +3898,7 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
       }
    }
 
-   public boolean shouldPause() {
+   public boolean isPauseScreen() {
       return false;
    }
 

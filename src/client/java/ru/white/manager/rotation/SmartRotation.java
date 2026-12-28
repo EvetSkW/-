@@ -9,9 +9,9 @@ import ru.white.utils.math.RenderMathUtils;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
 
 @Environment(EnvType.CLIENT)
 public class SmartRotation implements AttackAuraListener {
@@ -21,15 +21,15 @@ public class SmartRotation implements AttackAuraListener {
    @Override
    public void onRotation(AttackAura var1, LivingEntity var2, float[] var3, boolean var4) {
       if (mc.player != null && var2 != null) {
-         Vec3d var5 = RaycastUtils.getBestVector3dOnEntityBox(var2.getBoundingBox())
-            .subtract(mc.player.getEyePos())
+         Vec3 var5 = RaycastUtils.getBestVector3dOnEntityBox(var2.getBoundingBox())
+            .subtract(mc.player.getEyePosition())
             .normalize();
          float var6 = (float)Math.toDegrees(Math.atan2(-var5.x, var5.z));
-         float var7 = (float)MathHelper.clamp(-Math.toDegrees(Math.atan2(var5.y, Math.hypot(var5.x, var5.z))), -90.0, 90.0);
+         float var7 = (float)Mth.clamp(-Math.toDegrees(Math.atan2(var5.y, Math.hypot(var5.x, var5.z))), -90.0, 90.0);
          float var8 = RenderMathUtils.randomLerp(50.0F, 80.0F);
          float var9 = RenderMathUtils.randomLerp(7.0F, 12.0F);
          if (RayTraceUtil.rayTraceEntity(
-            mc.player.getYaw(), mc.player.getPitch(), (double)var1.attackRange.getValue().floatValue(), var2
+            mc.player.getYRot(), mc.player.getXRot(), (double)var1.attackRange.getValue().floatValue(), var2
          )) {
             var8 = RenderMathUtils.randomLerp(3.0F, 4.0F);
             var9 = RenderMathUtils.randomLerp(1.0F, 2.0F);

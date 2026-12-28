@@ -3,44 +3,44 @@ package ru.white.utils.render;
 import ru.white.MoluchClient;
 import ru.white.utils.animation.AnimationState;
 
-import com.mojang.blaze3d.buffers.GpuBuffer;
-import com.mojang.blaze3d.pipeline.BlendFunction;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.pipeline.RenderPipeline.Snippet;
-import com.mojang.blaze3d.platform.DepthTestFunction;
-import com.mojang.blaze3d.systems.CommandEncoder;
-import com.mojang.blaze3d.systems.RenderPass;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline.Snippet;
+import com.mojang.renderpearl.api.pipeline.CompareOp;
+import com.mojang.renderpearl.api.pipeline.UniformType;
+import com.mojang.renderpearl.api.commands.CommandEncoder;
+import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.FilterMode;
-import com.mojang.blaze3d.vertex.VertexFormat.DrawMode;
+import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.renderpearl.api.textures.GpuSampler;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.GpuSampler;
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.gl.UniformType;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
 import org.lwjgl.system.MemoryUtil;
 
 @Environment(EnvType.CLIENT)
 public class GpuBlurPipeline implements RenderBatchManager.MoluchClient {
-   private static final Identifier PIPELINE_ID = Identifier.of("client", "pipeline/blur");
-   private static final Identifier VERTEX_SHADER = Identifier.of("client", "core/blur");
-   private static final Identifier FRAGMENT_SHADER = Identifier.of("client", "core/blur");
+   private static final Identifier PIPELINE_ID = Identifier.fromNamespaceAndPath("client", "pipeline/blur");
+   private static final Identifier VERTEX_SHADER = Identifier.fromNamespaceAndPath("client", "core/blur");
+   private static final Identifier FRAGMENT_SHADER = Identifier.fromNamespaceAndPath("client", "core/blur");
    private static final float FIXED_GUI_SCALE = 2.0F;
    private static final RenderPipeline PIPELINE = RenderPipelines.register(
-      RenderPipeline.builder(new Snippet[]{RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET})
+      ru.white.utils.render.RenderPipelineFactory.builder(new Snippet[]{ru.white.utils.render.RenderPipelineFactory.MATRICES_PROJECTION_SNIPPET})
          .withLocation(PIPELINE_ID)
          .withVertexShader(VERTEX_SHADER)
          .withFragmentShader(FRAGMENT_SHADER)
-         .withVertexFormat(VertexFormats.EMPTY, DrawMode.TRIANGLES)
+         .withVertexFormat(null, PrimitiveTopology.TRIANGLES)
          .withUniform("BlurData", UniformType.UNIFORM_BUFFER)
          .withSampler("Sampler0")
          .withBlend(BlendFunction.TRANSLUCENT)
-         .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+         .withDepthTestFunction(CompareOp.ALWAYS_PASS)
          .withDepthWrite(false)
          .withCull(false)
          .build()
@@ -55,13 +55,13 @@ public class GpuBlurPipeline implements RenderBatchManager.MoluchClient {
    private final ArrayList<GpuBuffer> pendingDraws = new ArrayList<>();
 
    private int getFixedScaledWidth() {
-      MinecraftClient var1 = MinecraftClient.getInstance();
-      return var1 != null && var1.getWindow() != null ? (int)Math.ceil((double)var1.getWindow().getFramebufferWidth() / 2.0) : 960;
+      Minecraft var1 = Minecraft.getInstance();
+      return var1 != null && var1.getWindow() != null ? (int)Math.ceil((double)var1.getWindow().getWidth() / 2.0) : 960;
    }
 
    private int getFixedScaledHeight() {
-      MinecraftClient var1 = MinecraftClient.getInstance();
-      return var1 != null && var1.getWindow() != null ? (int)Math.ceil((double)var1.getWindow().getFramebufferHeight() / 2.0) : 540;
+      Minecraft var1 = Minecraft.getInstance();
+      return var1 != null && var1.getWindow() != null ? (int)Math.ceil((double)var1.getWindow().getHeight() / 2.0) : 540;
    }
 
    private void ensureInitialized() {
@@ -102,8 +102,8 @@ public class GpuBlurPipeline implements RenderBatchManager.MoluchClient {
    private void drawBlur(float var1, float var2, float var3, float var4, float var5, float[] var6, int var7, float var8, float var9, float var10, float var11) {
       ScreenBlur.markUsed();
       if (ScreenBlur.isReady()) {
-         MinecraftClient var12 = MinecraftClient.getInstance();
-         if (var12.getFramebuffer() != null) {
+         Minecraft var12 = Minecraft.getInstance();
+         if (var12.gameRenderer.mainRenderTarget() != null) {
             this.ensureInitialized();
             int var13 = ScreenBlur.getCachedWidth();
             int var14 = ScreenBlur.getCachedHeight();
@@ -141,14 +141,14 @@ public class GpuBlurPipeline implements RenderBatchManager.MoluchClient {
          if (!ScreenBlur.isReady()) {
             this.pendingDraws.clear();
          } else {
-            GpuSampler var2 = RenderSystem.getSamplerCache().get(FilterMode.LINEAR);
-            var1.setPipeline(PIPELINE);
-            var1.setVertexBuffer(0, this.dummyVertexBuffer);
-            var1.bindTexture("Sampler0", ScreenBlur.getBlurredView(), var2);
+            GpuSampler var2 = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
+            var1.setPipeline(com.mojang.blaze3d.systems.RenderSystem.getCompiledPipeline(PIPELINE));
+            var1.setVertexBuffer(0, this.dummyVertexBuffer.slice());
+            var1.setUniform("Sampler0", ScreenBlur.getBlurredView(), var2);
 
             for (GpuBuffer var4 : this.pendingDraws) {
                var1.setUniform("BlurData", var4);
-               var1.draw(0, 6);
+               var1.draw(6, 1, 0, 0);
             }
 
             this.pendingDraws.clear();

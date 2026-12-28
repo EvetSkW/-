@@ -8,17 +8,17 @@ import ru.white.module.api.ModuleInfoAnnotation;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.network.packet.c2s.play.UpdateSelectedSlotC2SPacket;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.screen.slot.Slot;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.util.Hand;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 @ModuleInfoAnnotation(
    name = "SP Joiner",
@@ -29,20 +29,20 @@ import net.minecraft.util.Hand;
 public class AutoJoinerModule extends Module {
    @PriorityAnnotation
    public void onEvent(TickEvent var1) {
-      MinecraftClient var2 = MinecraftClient.getInstance();
+      Minecraft var2 = Minecraft.getInstance();
       if (var2.player != null) {
-         Screen var3 = var2.currentScreen;
-         if (var2.player.getInventory().getSelectedSlot() == 0 && var2.player.getMainHandStack().getItem() == Items.COMPASS) {
+         Screen var3 = var2.gui.screen();
+         if (var2.player.getInventory().getSelectedSlot() == 0 && var2.player.getMainHandItem().getItem() == Items.COMPASS) {
             this.toggle();
          } else {
-            if (var3 instanceof HandledScreen var4) {
-               ScreenHandler var5 = var4.getScreenHandler();
+            if (var3 instanceof AbstractContainerScreen var4) {
+               AbstractContainerMenu var5 = var4.getMenu();
 
                for (int var6 = 0; var6 < var5.slots.size(); var6++) {
                   Slot var7 = (Slot)var5.slots.get(var6);
-                  ItemStack var8 = var7.getStack();
-                  if (var8.isOf(Items.NETHERITE_SWORD)) {
-                     var2.interactionManager.clickSlot(var5.syncId, var6, 0, SlotActionType.PICKUP, var2.player);
+                  ItemStack var8 = var7.getItem();
+                  if (var8.is(Items.NETHERITE_SWORD)) {
+                     var2.gameMode.handleContainerInput(var5.containerId, var6, 0, ContainerInput.PICKUP, var2.player);
                      return;
                   }
                }
@@ -54,13 +54,13 @@ public class AutoJoinerModule extends Module {
    }
 
    public static void selectCompass() {
-      MinecraftClient var0 = MinecraftClient.getInstance();
+      Minecraft var0 = Minecraft.getInstance();
       if (var0.player != null) {
-         PlayerInventory var1 = var0.player.getInventory();
+         Inventory var1 = var0.player.getInventory();
          int var2 = -1;
 
          for (int var3 = 0; var3 < 9; var3++) {
-            if (var1.getStack(var3).isOf(Items.COMPASS)) {
+            if (var1.getItem(var3).is(Items.COMPASS)) {
                var2 = var3;
                break;
             }
@@ -68,8 +68,8 @@ public class AutoJoinerModule extends Module {
 
          if (var2 != -1) {
             var1.setSelectedSlot(var2);
-            var0.getNetworkHandler().sendPacket(new UpdateSelectedSlotC2SPacket(var2));
-            var0.interactionManager.interactItem(var0.player, Hand.MAIN_HAND);
+            var0.getConnection().send(new ServerboundSetCarriedItemPacket(var2));
+            var0.gameMode.useItem(var0.player, InteractionHand.MAIN_HAND);
          }
       }
    }

@@ -2,17 +2,17 @@ package ru.white.utils.render;
 
 import ru.white.MoluchClient;
 
-import com.mojang.blaze3d.buffers.GpuBuffer;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.systems.CommandEncoder;
-import com.mojang.blaze3d.systems.RenderPass;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.commands.CommandEncoder;
+import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
 import java.nio.Buffer;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 import org.lwjgl.system.MemoryUtil;
 import ru.white.utils.render.RenderBatchManager;
 
@@ -33,7 +33,7 @@ implements RenderBatchManager.MoluchClient {
     private ByteBuffer dataBuffer;
     private boolean initialized = false;
     private int batchedItems = 0;
-    private final ArrayList<MoluchClient> chunks = new ArrayList();
+    private final ArrayList<ru.white.utils.render.BatchedShaderBase.MoluchClient> chunks = new ArrayList();
 
     protected BatchedShaderBase(String string, RenderPipeline renderPipeline, String string2, int n, int n2, int n3) {
         this.debugName = string;
@@ -97,9 +97,9 @@ implements RenderBatchManager.MoluchClient {
         if (this.batchedItems == 0) {
             return;
         }
-        MinecraftClient minecraftClient = MinecraftClient.getInstance();
-        float f = (float)minecraftClient.getWindow().getFramebufferWidth() / 2.0f;
-        float f2 = (float)minecraftClient.getWindow().getFramebufferHeight() / 2.0f;
+        Minecraft minecraftClient = Minecraft.getInstance();
+        float f = (float)minecraftClient.getWindow().getWidth() / 2.0f;
+        float f2 = (float)minecraftClient.getWindow().getHeight() / 2.0f;
         int n = this.dataBuffer.position();
         this.dataBuffer.position(0);
         this.dataBuffer.putFloat(f);
@@ -111,7 +111,7 @@ implements RenderBatchManager.MoluchClient {
         GpuBuffer gpuBuffer = this.nextUniformBuffer();
         RenderSystem.getDevice().createCommandEncoder().writeToBuffer(gpuBuffer.slice(0L, (long)this.dataBuffer.remaining()), this.dataBuffer);
         this.dataBuffer.limit(this.dataBuffer.capacity());
-        this.chunks.add(new MoluchClient(gpuBuffer, this.batchedItems));
+        this.chunks.add(new ru.white.utils.render.BatchedShaderBase.MoluchClient(gpuBuffer, this.batchedItems));
         this.batchedItems = 0;
     }
 
@@ -125,11 +125,11 @@ implements RenderBatchManager.MoluchClient {
         if (this.chunks.isEmpty()) {
             return;
         }
-        renderPass.setPipeline(this.renderPipeline);
-        renderPass.setVertexBuffer(0, this.dummyVertexBuffer);
-        for (MoluchClient MoluchClient2 : this.chunks) {
+        renderPass.setPipeline(com.mojang.blaze3d.systems.RenderSystem.getCompiledPipeline(this.renderPipeline));
+        renderPass.setVertexBuffer(0, this.dummyVertexBuffer.slice());
+        for (ru.white.utils.render.BatchedShaderBase.MoluchClient MoluchClient2 : this.chunks) {
             renderPass.setUniform(this.uniformName, MoluchClient2.buffer());
-            renderPass.draw(0, MoluchClient2.count() * 6);
+            renderPass.draw(MoluchClient2.count() * 6, 1, 0, 0);
         }
         this.chunks.clear();
     }

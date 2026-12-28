@@ -1,11 +1,11 @@
 package ru.white.utils.render;
 
-import com.mojang.blaze3d.textures.GpuTexture;
-import com.mojang.blaze3d.textures.GpuTextureView;
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.renderpearl.api.textures.GpuTexture;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.Framebuffer;
+import net.minecraft.client.Minecraft;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -58,22 +58,22 @@ public class ScreenBlur {
    }
 
    private static void doCapture(int var0, float var1) {
-      MinecraftClient var2 = MinecraftClient.getInstance();
+      Minecraft var2 = Minecraft.getInstance();
       if (var2 != null) {
-         Framebuffer var3 = var2.getFramebuffer();
+         RenderTarget var3 = var2.gameRenderer.mainRenderTarget();
          if (var3 != null) {
             RenderBatchManager.flushPending();
 
             try {
-               GpuTexture var4 = var3.getColorAttachment();
-               GpuTextureView var5 = var3.getColorAttachmentView();
+               GpuTexture var4 = var3.getColorTexture();
+               GpuTextureView var5 = var3.getColorTextureView();
                if (var4 == null || var5 == null) {
                   blurredView = null;
                   return;
                }
 
-               int var6 = var3.textureWidth;
-               int var7 = var3.textureHeight;
+               int var6 = var3.width;
+               int var7 = var3.height;
                if (var6 <= 0 || var7 <= 0) {
                   blurredView = null;
                   return;

@@ -36,16 +36,16 @@ import java.util.Random;
 import java.util.regex.Pattern;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.ingame.InventoryScreen;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.registry.Registries;
-import net.minecraft.screen.slot.Slot;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.util.Formatting;
-import net.minecraft.util.Identifier;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
 import ru.white.manager.event_impl.EmptyBaseEvent;
 import ru.white.utils.ChatMessageUtils;
 import ru.white.manager.events.orbit.PriorityAnnotation;
@@ -60,9 +60,9 @@ public final class InventoryPresetManager {
     private static final Pattern DECORATIVE_BRACKETS = Pattern.compile("^\\s*[\\[({<\u3010\u3016].*?[\\])}>\u3011\u3017]\\s*");
     private static final Pattern EDGE_DECORATION = Pattern.compile("^[^\\p{L}\\p{N}]+|[^\\p{L}\\p{N}]+$");
 
-    private final MinecraftClient mc = MinecraftClient.getInstance();
+    private final Minecraft mc = Minecraft.getInstance();
     private final Map<String, InventoryPreset> presets = new LinkedHashMap<String, InventoryPreset>();
-    private final ArrayDeque<MoluchClient> clickSteps = new ArrayDeque();
+    private final ArrayDeque<ru.white.inventorypreset.InventoryPresetManager.MoluchClient> clickSteps = new ArrayDeque();
     private final Random random = new Random();
     private String activeName;
     private boolean arranging;
@@ -115,15 +115,15 @@ public final class InventoryPresetManager {
 
         ArrayList<InventoryPreset.MoluchClient> arrayList = new ArrayList<InventoryPreset.MoluchClient>(41);
         while (object < 36) {
-            arrayList.add(InventoryPreset.MoluchClient.fromStack(this.mc.player.getInventory().getStack(object)));
+            arrayList.add(InventoryPreset.MoluchClient.fromStack(this.mc.player.getInventory().getItem(object)));
             ++object;
         }
 
         for (EquipmentSlot equipmentSlot : ARMOR) {
-            arrayList.add(InventoryPreset.MoluchClient.fromStack(this.mc.player.getEquippedStack(equipmentSlot)));
+            arrayList.add(InventoryPreset.MoluchClient.fromStack(this.mc.player.getItemBySlot(equipmentSlot)));
         }
 
-        arrayList.add(InventoryPreset.MoluchClient.fromStack(this.mc.player.getOffHandStack()));
+        arrayList.add(InventoryPreset.MoluchClient.fromStack(this.mc.player.getOffhandItem()));
         InventoryPreset InventoryPreset2 = new InventoryPreset(string2, System.currentTimeMillis(), arrayList);
         this.presets.put(InventoryPresetManager.key(string2), InventoryPreset2);
         this.save(InventoryPreset2);
@@ -171,32 +171,32 @@ public final class InventoryPresetManager {
         }
 
         if (n >= 0 && n < 36) {
-            return this.mc.player.getInventory().getStack(n);
+            return this.mc.player.getInventory().getItem(n);
         }
 
         if (n >= 36 && n < 40) {
-            return this.mc.player.getEquippedStack(ARMOR[n - 36]);
+            return this.mc.player.getItemBySlot(ARMOR[n - 36]);
         }
 
-        return n == 40 ? this.mc.player.getOffHandStack() : ItemStack.EMPTY;
+        return n == 40 ? this.mc.player.getOffhandItem() : ItemStack.EMPTY;
     }
 
-    public AccountData stateFor(int n) {
+    public ru.white.inventorypreset.InventoryPresetManager.AccountData stateFor(int n) {
         InventoryPreset InventoryPreset2 = this.activePreset().orElse(null);
         if (InventoryPreset2 == null) {
-            return AccountData.NONE;
+            return ru.white.inventorypreset.InventoryPresetManager.AccountData.NONE;
         }
 
         InventoryPreset.MoluchClient MoluchClient2 = InventoryPreset2.slot(n);
         if (MoluchClient2.isEmpty()) {
-            return AccountData.CORRECT;
+            return ru.white.inventorypreset.InventoryPresetManager.AccountData.CORRECT;
         }
 
         if (MoluchClient2.matches(this.currentStack(n))) {
-            return AccountData.CORRECT;
+            return ru.white.inventorypreset.InventoryPresetManager.AccountData.CORRECT;
         }
 
-        return this.missingCounts(InventoryPreset2).containsKey(MoluchClient2.matchKey()) ? AccountData.MISSING : AccountData.WRONG_SLOT;
+        return this.missingCounts(InventoryPreset2).containsKey(MoluchClient2.matchKey()) ? ru.white.inventorypreset.InventoryPresetManager.AccountData.MISSING : ru.white.inventorypreset.InventoryPresetManager.AccountData.WRONG_SLOT;
     }
 
     public Map<String, iiliilliliilliliilliliillilliililliililiililli> missingItems() {
@@ -236,18 +236,18 @@ public final class InventoryPresetManager {
     public boolean startArrange() {
         if (UnHookModule.unhooked) return false;
 
-        if (this.activePreset().isEmpty() || this.mc.player == null || !(this.mc.currentScreen instanceof InventoryScreen)) {
+        if (this.activePreset().isEmpty() || this.mc.player == null || !(this.mc.gui.screen() instanceof InventoryScreen)) {
             return false;
         }
 
-        if (!this.mc.player.currentScreenHandler.getCursorStack().isEmpty()) {
+        if (!this.mc.player.containerMenu.getCarried().isEmpty()) {
             ChatMessageUtils.addChatMessage("Сначала положите предмет с курсора в слот");
             return false;
         }
 
         this.clickSteps.clear();
         this.arranging = true;
-        this.arrangeSyncId = this.mc.player.currentScreenHandler.syncId;
+        this.arrangeSyncId = this.mc.player.containerMenu.containerId;
         this.recoverySlot = -1;
         this.noMovePasses = 0;
         this.nextClickAt = 0L;
@@ -278,11 +278,11 @@ public final class InventoryPresetManager {
         String string = InventoryPresetManager.cleanSearchName(iiliilliliilliliilliliillilliililliililiililli2.entry().displayName());
         if (string.isBlank()) {
             ItemStack itemStack = iiliilliliilliliilliliillilliililliililiililli2.entry().toStack();
-            String string2 = string = itemStack.isEmpty() ? iiliilliliilliliilliliillilliililliililiililli2.entry().itemId() : itemStack.getName().getString();
+            String string2 = string = itemStack.isEmpty() ? iiliilliliilliliilliliillilliililliililiililli2.entry().itemId() : itemStack.getHoverName().getString();
         }
 
         if (!(string = InventoryPresetManager.cleanSearchName(string)).isBlank()) {
-            this.mc.player.networkHandler.sendChatCommand("ah search " + string);
+            this.mc.player.connection.sendCommand("ah search " + string);
         }
     }
 
@@ -291,7 +291,7 @@ public final class InventoryPresetManager {
             return "";
         }
 
-        String string2 = Formatting.strip(string);
+        String string2 = ChatFormatting.stripFormatting(string);
         if (string2 == null) {
             return "";
         }
@@ -352,7 +352,7 @@ public final class InventoryPresetManager {
             return;
         }
 
-        if (this.activePreset().isPresent() && !this.arranging && this.mc.player != null && this.mc.player.currentScreenHandler.getCursorStack().isEmpty() && this.isComplete()) {
+        if (this.activePreset().isPresent() && !this.arranging && this.mc.player != null && this.mc.player.containerMenu.getCarried().isEmpty() && this.isComplete()) {
             this.activeName = null;
             this.saveCurrentName();
         }
@@ -361,7 +361,7 @@ public final class InventoryPresetManager {
             return;
         }
 
-        if (this.mc.player == null || this.mc.interactionManager == null || !(this.mc.currentScreen instanceof InventoryScreen) || this.mc.player.currentScreenHandler.syncId != this.arrangeSyncId) {
+        if (this.mc.player == null || this.mc.gameMode == null || !(this.mc.gui.screen() instanceof InventoryScreen) || this.mc.player.containerMenu.containerId != this.arrangeSyncId) {
             this.cancelArrange(true);
             return;
         }
@@ -370,7 +370,7 @@ public final class InventoryPresetManager {
             return;
         }
 
-        if (this.clickSteps.isEmpty() && !this.mc.player.currentScreenHandler.getCursorStack().isEmpty()) {
+        if (this.clickSteps.isEmpty() && !this.mc.player.containerMenu.getCarried().isEmpty()) {
             if (!this.queueCursorRecovery()) {
                 this.nextClickAt = System.currentTimeMillis() + 150L;
             }
@@ -394,26 +394,26 @@ public final class InventoryPresetManager {
             return;
         }
 
-        MoluchClient MoluchClient2 = this.clickSteps.peekFirst();
+        ru.white.inventorypreset.InventoryPresetManager.MoluchClient MoluchClient2 = this.clickSteps.peekFirst();
         if (MoluchClient2 == null) {
             return;
         }
 
-        if (MoluchClient2.slot() < 0 || MoluchClient2.slot() >= this.mc.player.currentScreenHandler.slots.size()) {
+        if (MoluchClient2.slot() < 0 || MoluchClient2.slot() >= this.mc.player.containerMenu.slots.size()) {
             this.clickSteps.clear();
             this.nextClickAt = System.currentTimeMillis() + 150L;
             return;
         }
 
         if (!MoluchClient2.matches(
-                this.mc.player.currentScreenHandler.getCursorStack(),
-                this.mc.player.currentScreenHandler.getSlot(MoluchClient2.slot()).getStack(),
-                MoluchClient2.actionType() == SlotActionType.SWAP
-                        ? this.mc.player.currentScreenHandler.getSlot(InventoryPresetManager.logicalToScreenSlot(MoluchClient2.button())).getStack()
+                this.mc.player.containerMenu.getCarried(),
+                this.mc.player.containerMenu.getSlot(MoluchClient2.slot()).getItem(),
+                MoluchClient2.actionType() == ContainerInput.SWAP
+                        ? this.mc.player.containerMenu.getSlot(InventoryPresetManager.logicalToScreenSlot(MoluchClient2.button())).getItem()
                         : ItemStack.EMPTY
         )) {
             this.clickSteps.clear();
-            if (!this.mc.player.currentScreenHandler.getCursorStack().isEmpty()) {
+            if (!this.mc.player.containerMenu.getCarried().isEmpty()) {
                 this.queueCursorRecovery();
             }
             this.nextClickAt = System.currentTimeMillis() + 150L;
@@ -421,11 +421,11 @@ public final class InventoryPresetManager {
         }
 
         this.clickSteps.pollFirst();
-        this.mc.interactionManager.clickSlot(this.mc.player.currentScreenHandler.syncId, MoluchClient2.slot(), MoluchClient2.button(), MoluchClient2.actionType(), (PlayerEntity)this.mc.player);
+        this.mc.gameMode.handleContainerInput(this.mc.player.containerMenu.containerId, MoluchClient2.slot(), MoluchClient2.button(), MoluchClient2.actionType(), (Player)this.mc.player);
         this.noMovePasses = 0;
-        long l = MoluchClient2.actionType() == SlotActionType.SWAP || MoluchClient2.button() == 1 ? 35L : 65L;
+        long l = MoluchClient2.actionType() == ContainerInput.SWAP || MoluchClient2.button() == 1 ? 35L : 65L;
         this.nextClickAt = System.currentTimeMillis() + l + (long)this.random.nextInt(31);
-        if (this.clickSteps.isEmpty() && this.mc.player.currentScreenHandler.getCursorStack().isEmpty()) {
+        if (this.clickSteps.isEmpty() && this.mc.player.containerMenu.getCarried().isEmpty()) {
             this.recoverySlot = -1;
         }
     }
@@ -488,7 +488,7 @@ public final class InventoryPresetManager {
                 return false;
             }
 
-            if (!ItemStack.areItemsAndComponentsEqual(itemStack2, itemStack)) {
+            if (!ItemStack.isSameItemSameComponents(itemStack2, itemStack)) {
                 return this.queueWholeMove(n3, n, itemStack2, itemStack);
             }
 
@@ -498,13 +498,13 @@ public final class InventoryPresetManager {
             }
 
             this.recoverySlot = n4;
-            AltManager iillillililiilliilii2 = AltManager.of(itemStack2);
-            AltManager iillillililiilliilii3 = AltManager.of(itemStack);
-            this.addPickup(n4, AltManager.EMPTY, iillillililiilliilii2);
+            ru.white.inventorypreset.InventoryPresetManager.AltManager iillillililiilliilii2 = ru.white.inventorypreset.InventoryPresetManager.AltManager.of(itemStack2);
+            ru.white.inventorypreset.InventoryPresetManager.AltManager iillillililiilliilii3 = ru.white.inventorypreset.InventoryPresetManager.AltManager.of(itemStack);
+            this.addPickup(n4, ru.white.inventorypreset.InventoryPresetManager.AltManager.EMPTY, iillillililiilliilii2);
             this.addPickup(n2, iillillililiilliilii2, iillillililiilliilii3);
-            int n6 = Math.max(0, itemStack2.getCount() + itemStack.getCount() - itemStack.getMaxCount());
+            int n6 = Math.max(0, itemStack2.getCount() + itemStack.getCount() - itemStack.getMaxStackSize());
             if (n6 > 0) {
-                this.addPickup(n4, iillillililiilliilii2.withCount(n6), AltManager.EMPTY);
+                this.addPickup(n4, iillillililiilliilii2.withCount(n6), ru.white.inventorypreset.InventoryPresetManager.AltManager.EMPTY);
             }
 
             return true;
@@ -540,8 +540,8 @@ public final class InventoryPresetManager {
         }
 
         this.recoverySlot = -1;
-        AltManager iillillililiilliilii2 = AltManager.of(itemStack);
-        AltManager iillillililiilliilii3 = AltManager.of(itemStack2);
+        ru.white.inventorypreset.InventoryPresetManager.AltManager iillillililiilliilii2 = ru.white.inventorypreset.InventoryPresetManager.AltManager.of(itemStack);
+        ru.white.inventorypreset.InventoryPresetManager.AltManager iillillililiilliilii3 = ru.white.inventorypreset.InventoryPresetManager.AltManager.of(itemStack2);
 
         if (n2 >= 0 && n2 < 9) {
             this.addSwap(n3, n2, iillillililiilliilii2, iillillililiilliilii3);
@@ -559,7 +559,7 @@ public final class InventoryPresetManager {
         }
 
         int n6 = InventoryPresetManager.logicalToScreenSlot(n5);
-        AltManager iillillililiilliilii4 = AltManager.of(this.currentStack(n5));
+        ru.white.inventorypreset.InventoryPresetManager.AltManager iillillililiilliilii4 = ru.white.inventorypreset.InventoryPresetManager.AltManager.of(this.currentStack(n5));
         this.addSwap(n3, n5, iillillililiilliilii2, iillillililiilliilii4);
         this.addSwap(n4, n5, iillillililiilliilii3, iillillililiilliilii2);
         this.addSwap(n3, n5, iillillililiilliilii4, iillillililiilliilii3);
@@ -581,28 +581,28 @@ public final class InventoryPresetManager {
             return false;
         }
 
-        if (!itemStack2.isEmpty() && !ItemStack.areItemsAndComponentsEqual(itemStack, itemStack2)) {
+        if (!itemStack2.isEmpty() && !ItemStack.isSameItemSameComponents(itemStack, itemStack2)) {
             return false;
         }
 
-        if (itemStack2.getCount() + n3 > itemStack.getMaxCount()) {
+        if (itemStack2.getCount() + n3 > itemStack.getMaxStackSize()) {
             return false;
         }
 
         this.recoverySlot = n;
-        AltManager iillillililiilliilii2 = AltManager.of(itemStack);
-        this.addPickup(n, AltManager.EMPTY, iillillililiilliilii2);
+        ru.white.inventorypreset.InventoryPresetManager.AltManager iillillililiilliilii2 = ru.white.inventorypreset.InventoryPresetManager.AltManager.of(itemStack);
+        this.addPickup(n, ru.white.inventorypreset.InventoryPresetManager.AltManager.EMPTY, iillillililiilliilii2);
 
         for (n4 = 0; n4 < n3; ++n4) {
-            AltManager iillillililiilliilii3 = iillillililiilliilii2.withCount(itemStack.getCount() - n4);
+            ru.white.inventorypreset.InventoryPresetManager.AltManager iillillililiilliilii3 = iillillililiilliilii2.withCount(itemStack.getCount() - n4);
             int n5 = itemStack2.getCount() + n4;
-            AltManager iillillililiilliilii4 = n5 == 0 ? AltManager.EMPTY : iillillililiilliilii2.withCount(n5);
+            ru.white.inventorypreset.InventoryPresetManager.AltManager iillillililiilliilii4 = n5 == 0 ? ru.white.inventorypreset.InventoryPresetManager.AltManager.EMPTY : iillillililiilliilii2.withCount(n5);
             this.addPickup(n2, 1, iillillililiilliilii3, iillillililiilliilii4);
         }
 
         n4 = itemStack.getCount() - n3;
         if (n4 > 0) {
-            this.addPickup(n, iillillililiilliilii2.withCount(n4), AltManager.EMPTY);
+            this.addPickup(n, iillillililiilliilii2.withCount(n4), ru.white.inventorypreset.InventoryPresetManager.AltManager.EMPTY);
         }
 
         return true;
@@ -622,48 +622,48 @@ public final class InventoryPresetManager {
         return -1;
     }
 
-    private void addPickup(int n, AltManager iillillililiilliilii2, AltManager iillillililiilliilii3) {
+    private void addPickup(int n, ru.white.inventorypreset.InventoryPresetManager.AltManager iillillililiilliilii2, ru.white.inventorypreset.InventoryPresetManager.AltManager iillillililiilliilii3) {
         this.addPickup(n, 0, iillillililiilliilii2, iillillililiilliilii3);
     }
 
-    private void addPickup(int n, int n2, AltManager iillillililiilliilii2, AltManager iillillililiilliilii3) {
-        this.clickSteps.add(new MoluchClient(n, n2, SlotActionType.PICKUP, iillillililiilliilii2, iillillililiilliilii3, AltManager.EMPTY));
+    private void addPickup(int n, int n2, ru.white.inventorypreset.InventoryPresetManager.AltManager iillillililiilliilii2, ru.white.inventorypreset.InventoryPresetManager.AltManager iillillililiilliilii3) {
+        this.clickSteps.add(new ru.white.inventorypreset.InventoryPresetManager.MoluchClient(n, n2, ContainerInput.PICKUP, iillillililiilliilii2, iillillililiilliilii3, ru.white.inventorypreset.InventoryPresetManager.AltManager.EMPTY));
     }
 
-    private void addSwap(int n, int n2, AltManager iillillililiilliilii2, AltManager iillillililiilliilii3) {
-        this.clickSteps.add(new MoluchClient(n, n2, SlotActionType.SWAP, AltManager.EMPTY, iillillililiilliilii2, iillillililiilliilii3));
+    private void addSwap(int n, int n2, ru.white.inventorypreset.InventoryPresetManager.AltManager iillillililiilliilii2, ru.white.inventorypreset.InventoryPresetManager.AltManager iillillililiilliilii3) {
+        this.clickSteps.add(new ru.white.inventorypreset.InventoryPresetManager.MoluchClient(n, n2, ContainerInput.SWAP, ru.white.inventorypreset.InventoryPresetManager.AltManager.EMPTY, iillillililiilliilii2, iillillililiilliilii3));
     }
 
     private void recoverCursor() {
-        if (this.mc.player == null || this.mc.interactionManager == null || !(this.mc.currentScreen instanceof InventoryScreen) || this.mc.player.currentScreenHandler.getCursorStack().isEmpty()) {
+        if (this.mc.player == null || this.mc.gameMode == null || !(this.mc.gui.screen() instanceof InventoryScreen) || this.mc.player.containerMenu.getCarried().isEmpty()) {
             return;
         }
 
-        int n = this.findCursorDestination(this.mc.player.currentScreenHandler.getCursorStack());
+        int n = this.findCursorDestination(this.mc.player.containerMenu.getCarried());
         if (n >= 0) {
-            this.mc.interactionManager.clickSlot(this.mc.player.currentScreenHandler.syncId, n, 0, SlotActionType.PICKUP, (PlayerEntity)this.mc.player);
+            this.mc.gameMode.handleContainerInput(this.mc.player.containerMenu.containerId, n, 0, ContainerInput.PICKUP, (Player)this.mc.player);
         }
     }
 
     private boolean queueCursorRecovery() {
-        if (this.mc.player == null || this.mc.player.currentScreenHandler.getCursorStack().isEmpty()) {
+        if (this.mc.player == null || this.mc.player.containerMenu.getCarried().isEmpty()) {
             return true;
         }
 
-        ItemStack itemStack = this.mc.player.currentScreenHandler.getCursorStack();
+        ItemStack itemStack = this.mc.player.containerMenu.getCarried();
         int n = this.findCursorDestination(itemStack);
         if (n < 0) {
             return false;
         }
 
-        this.clickSteps.add(new MoluchClient(n, 0, SlotActionType.PICKUP, AltManager.of(itemStack), AltManager.of(this.mc.player.currentScreenHandler.getSlot(n).getStack()), AltManager.EMPTY));
+        this.clickSteps.add(new ru.white.inventorypreset.InventoryPresetManager.MoluchClient(n, 0, ContainerInput.PICKUP, ru.white.inventorypreset.InventoryPresetManager.AltManager.of(itemStack), ru.white.inventorypreset.InventoryPresetManager.AltManager.of(this.mc.player.containerMenu.getSlot(n).getItem()), ru.white.inventorypreset.InventoryPresetManager.AltManager.EMPTY));
         this.recoverySlot = -1;
         return true;
     }
 
     private int findCursorDestination(ItemStack itemStack) {
         int n;
-        if (this.recoverySlot >= 0 && this.recoverySlot < this.mc.player.currentScreenHandler.slots.size() && this.canPlaceCursor(this.recoverySlot, itemStack)) {
+        if (this.recoverySlot >= 0 && this.recoverySlot < this.mc.player.containerMenu.slots.size() && this.canPlaceCursor(this.recoverySlot, itemStack)) {
             return this.recoverySlot;
         }
 
@@ -678,17 +678,17 @@ public final class InventoryPresetManager {
     }
 
     private boolean canPlaceCursor(int n, ItemStack itemStack) {
-        if (n < 0 || n >= this.mc.player.currentScreenHandler.slots.size()) {
+        if (n < 0 || n >= this.mc.player.containerMenu.slots.size()) {
             return false;
         }
 
-        Slot slot = this.mc.player.currentScreenHandler.getSlot(n);
-        if (!slot.canInsert(itemStack)) {
+        Slot slot = this.mc.player.containerMenu.getSlot(n);
+        if (!slot.mayPlace(itemStack)) {
             return false;
         }
 
-        ItemStack itemStack2 = slot.getStack();
-        return itemStack2.isEmpty() || ItemStack.areItemsAndComponentsEqual(itemStack2, itemStack) && itemStack2.getCount() + itemStack.getCount() <= itemStack2.getMaxCount();
+        ItemStack itemStack2 = slot.getItem();
+        return itemStack2.isEmpty() || ItemStack.isSameItemSameComponents(itemStack2, itemStack) && itemStack2.getCount() + itemStack.getCount() <= itemStack2.getMaxStackSize();
     }
 
     private Map<String, Integer> missingCounts(InventoryPreset InventoryPreset2) {
@@ -710,7 +710,7 @@ public final class InventoryPresetManager {
             arrayList.stream().filter(MoluchClient2 -> MoluchClient2.sameItem(itemStack2)).findFirst().ifPresent(MoluchClient2 -> hashMap.merge(MoluchClient2.matchKey(), itemStack2.getCount(), Integer::sum));
         }
 
-        if (this.mc.player != null && !(itemStack = this.mc.player.currentScreenHandler.getCursorStack()).isEmpty()) {
+        if (this.mc.player != null && !(itemStack = this.mc.player.containerMenu.getCarried()).isEmpty()) {
             arrayList.stream().filter(MoluchClient2 -> MoluchClient2.sameItem(itemStack)).findFirst().ifPresent(MoluchClient2 -> hashMap.merge(MoluchClient2.matchKey(), itemStack.getCount(), Integer::sum));
         }
 
@@ -767,7 +767,7 @@ public final class InventoryPresetManager {
 
                     String string4 = jsonObject2.has("potionData") ? jsonObject2.get("potionData").toString() : "";
                     Identifier identifier = Identifier.tryParse(string2);
-                    arrayList.add(identifier != null && Registries.ITEM.containsId(identifier) ? new InventoryPreset.MoluchClient(string2, n, string3, (String)object, string4) : InventoryPreset.MoluchClient.EMPTY);
+                    arrayList.add(identifier != null && BuiltInRegistries.ITEM.containsKey(identifier) ? new InventoryPreset.MoluchClient(string2, n, string3, (String)object, string4) : InventoryPreset.MoluchClient.EMPTY);
                 }
             }
 
@@ -856,26 +856,26 @@ public final class InventoryPresetManager {
     }
 
     @Environment(value=EnvType.CLIENT)
-    record MoluchClient(int slot, int button, SlotActionType actionType, AltManager expectedCursor, AltManager expectedSlot, AltManager expectedHotbar) {
+    record MoluchClient(int slot, int button, ContainerInput actionType, ru.white.inventorypreset.InventoryPresetManager.AltManager expectedCursor, ru.white.inventorypreset.InventoryPresetManager.AltManager expectedSlot, ru.white.inventorypreset.InventoryPresetManager.AltManager expectedHotbar) {
         boolean matches(ItemStack itemStack, ItemStack itemStack2, ItemStack itemStack3) {
-            return this.expectedCursor.matches(itemStack) && this.expectedSlot.matches(itemStack2) && (this.actionType != SlotActionType.SWAP || this.expectedHotbar.matches(itemStack3));
+            return this.expectedCursor.matches(itemStack) && this.expectedSlot.matches(itemStack2) && (this.actionType != ContainerInput.SWAP || this.expectedHotbar.matches(itemStack3));
         }
     }
 
     @Environment(value=EnvType.CLIENT)
     record AltManager(String itemId, int count, String components, boolean empty) {
-        static final AltManager EMPTY = new AltManager("", 0, "", true);
+        static final ru.white.inventorypreset.InventoryPresetManager.AltManager EMPTY = new ru.white.inventorypreset.InventoryPresetManager.AltManager("", 0, "", true);
 
-        static AltManager of(ItemStack itemStack) {
+        static ru.white.inventorypreset.InventoryPresetManager.AltManager of(ItemStack itemStack) {
             if (itemStack == null || itemStack.isEmpty()) {
                 return EMPTY;
             }
 
-            return new AltManager(Registries.ITEM.getId(itemStack.getItem()).toString(), itemStack.getCount(), itemStack.getComponents().toString(), false);
+            return new ru.white.inventorypreset.InventoryPresetManager.AltManager(BuiltInRegistries.ITEM.getKey(itemStack.getItem()).toString(), itemStack.getCount(), itemStack.getComponents().toString(), false);
         }
 
-        AltManager withCount(int n) {
-            return this.empty || n <= 0 ? EMPTY : new AltManager(this.itemId, n, this.components, false);
+        ru.white.inventorypreset.InventoryPresetManager.AltManager withCount(int n) {
+            return this.empty || n <= 0 ? EMPTY : new ru.white.inventorypreset.InventoryPresetManager.AltManager(this.itemId, n, this.components, false);
         }
 
         boolean matches(ItemStack itemStack) {
@@ -887,7 +887,7 @@ public final class InventoryPresetManager {
                 return false;
             }
 
-            return this.itemId.equals(Registries.ITEM.getId(itemStack.getItem()).toString()) && this.components.equals(itemStack.getComponents().toString());
+            return this.itemId.equals(BuiltInRegistries.ITEM.getKey(itemStack.getItem()).toString()) && this.components.equals(itemStack.getComponents().toString());
         }
     }
 }

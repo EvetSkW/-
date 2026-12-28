@@ -10,9 +10,9 @@ import ru.white.utils.math.RenderMathUtils;
 import java.util.concurrent.ThreadLocalRandom;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
 
 @Environment(EnvType.CLIENT)
 public final class SmoothAimAssist implements AttackAuraListener {
@@ -22,7 +22,7 @@ public final class SmoothAimAssist implements AttackAuraListener {
    @Override
    public void onRotation(AttackAura var1, LivingEntity var2, float[] var3, boolean var4) {
       if (mc.player != null && var2 != null) {
-         RotationState var5 = new RotationState(mc.player.getYaw(), mc.player.getPitch());
+         RotationState var5 = new RotationState(mc.player.getYRot(), mc.player.getXRot());
          RotationState var6 = this.resolveTarget(var2);
          boolean var7 = CombatUtils.shouldAttack(var2, false, true, true, (long)(-RenderMathUtils.random(150.0, 250.0)), var3);
          RotationState var8 = this.resolve(var5, var6, var2, true, var7, var3);
@@ -46,8 +46,8 @@ public final class SmoothAimAssist implements AttackAuraListener {
          float var14 = Math.abs(var7.yaw / var8) * (var13 ? 45.0F : 0.0F);
          float var15 = Math.abs(var7.pitch / var8) * (var13 ? 45.0F : 0.0F);
          return new RotationState(
-            smooth(0.85F, var1.yaw, var1.yaw + MathHelper.clamp(var7.yaw, -var14, var14) + var11),
-            MathHelper.clamp(smooth(0.85F, var1.pitch, var1.pitch + MathHelper.clamp(var7.pitch, -var15, var15) + var12), -90.0F, 90.0F)
+            smooth(0.85F, var1.yaw, var1.yaw + Mth.clamp(var7.yaw, -var14, var14) + var11),
+            Mth.clamp(smooth(0.85F, var1.pitch, var1.pitch + Mth.clamp(var7.pitch, -var15, var15) + var12), -90.0F, 90.0F)
          );
       }
    }
@@ -58,27 +58,27 @@ public final class SmoothAimAssist implements AttackAuraListener {
       float var10 = Math.abs(var8.yaw / var9) * var3;
       float var11 = Math.abs(var8.pitch / var9) * var4;
       return new RotationState(
-         smooth(var5, var1.yaw, var1.yaw + MathHelper.clamp(var8.yaw, -var10, var10) + var6),
-         MathHelper.clamp(smooth(var5, var1.pitch, var1.pitch + MathHelper.clamp(var8.pitch, -var11, var11) + var7), -90.0F, 90.0F)
+         smooth(var5, var1.yaw, var1.yaw + Mth.clamp(var8.yaw, -var10, var10) + var6),
+         Mth.clamp(smooth(var5, var1.pitch, var1.pitch + Mth.clamp(var8.pitch, -var11, var11) + var7), -90.0F, 90.0F)
       );
    }
 
    private RotationState resolveTarget(LivingEntity var1) {
-      Vec3d var2 = RaycastUtils.getBestVector3dOnEntityBox(var1.getBoundingBox(), false);
+      Vec3 var2 = RaycastUtils.getBestVector3dOnEntityBox(var1.getBoundingBox(), false);
       if (var2 == null) {
          var2 = var1.getBoundingBox().getCenter();
       }
 
-      Vec3d var3 = var2.subtract(mc.player.getEyePos());
+      Vec3 var3 = var2.subtract(mc.player.getEyePosition());
       return new RotationState(
-         (float)MathHelper.wrapDegrees(Math.toDegrees(Math.atan2(var3.z, var3.x)) - 90.0),
-         (float)MathHelper.clamp(-Math.toDegrees(Math.atan2(var3.y, Math.hypot(var3.x, var3.z))), -90.0, 90.0)
+         (float)Mth.wrapDegrees(Math.toDegrees(Math.atan2(var3.z, var3.x)) - 90.0),
+         (float)Mth.clamp(-Math.toDegrees(Math.atan2(var3.y, Math.hypot(var3.x, var3.z))), -90.0, 90.0)
       );
    }
 
    private RotationState deltaTo(RotationState var1, RotationState var2) {
       return new RotationState(
-         MathHelper.wrapDegrees(var2.yaw - var1.yaw), MathHelper.clamp(MathHelper.wrapDegrees(var2.pitch - var1.pitch), -90.0F, 90.0F)
+         Mth.wrapDegrees(var2.yaw - var1.yaw), Mth.clamp(Mth.wrapDegrees(var2.pitch - var1.pitch), -90.0F, 90.0F)
       );
    }
 

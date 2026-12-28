@@ -17,12 +17,12 @@ import java.util.Map;
 import java.util.regex.Pattern;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.network.PlayerListEntry;
-import net.minecraft.network.packet.Packet;
-import net.minecraft.network.packet.s2c.play.GameMessageS2CPacket;
-import net.minecraft.network.packet.s2c.play.OpenScreenS2CPacket;
-import net.minecraft.screen.GenericContainerScreenHandler;
-import net.minecraft.screen.slot.SlotActionType;
+import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientboundOpenScreenPacket;
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.inventory.ContainerInput;
 
 @ModuleInfoAnnotation(
    name = "Auto Duel",
@@ -55,7 +55,7 @@ public class AutoDuel extends Module {
 
    @PriorityAnnotation
    public void onUpdate(TickEvent var1) {
-      if (mc.player != null && mc.world != null && mc.interactionManager != null) {
+      if (mc.player != null && mc.level != null && mc.gameMode != null) {
          List var2 = this.getOnlinePlayers();
          double var3 = Math.sqrt(
             Math.pow(this.lastPosX - mc.player.getX(), 2.0)
@@ -94,24 +94,24 @@ public class AutoDuel extends Module {
    }
 
    private void handleContainer() {
-      if (mc.player.currentScreenHandler instanceof GenericContainerScreenHandler var1) {
-         String var4 = this.pendingMenus.get(var1.syncId);
+      if (mc.player.containerMenu instanceof ChestMenu var1) {
+         String var4 = this.pendingMenus.get(var1.containerId);
          if (var4 != null) {
-            if (mc.currentScreen != null) {
-               mc.setScreen(null);
+            if (mc.gui.screen() != null) {
+               mc.gui.setScreen(null);
             }
 
             if ("kit".equals(var4)) {
                if (this.counterChoice.isReached(150L)) {
                   int var3 = this.getKitSlot();
                   if (var3 >= 0) {
-                     mc.interactionManager.clickSlot(var1.syncId, var3, 0, SlotActionType.QUICK_MOVE, mc.player);
+                     mc.gameMode.handleContainerInput(var1.containerId, var3, 0, ContainerInput.QUICK_MOVE, mc.player);
                   }
 
                   this.counterChoice.reset();
                }
             } else if ("setup".equals(var4) && this.counterTo.isReached(150L)) {
-               mc.interactionManager.clickSlot(var1.syncId, 0, 0, SlotActionType.QUICK_MOVE, mc.player);
+               mc.gameMode.handleContainerInput(var1.containerId, 0, 0, ContainerInput.QUICK_MOVE, mc.player);
                this.counterTo.reset();
             }
          }
@@ -124,16 +124,16 @@ public class AutoDuel extends Module {
    public void onPacket(PacketEvent var1) {
       if (!var1.isSend()) {
          Packet var2 = var1.getPacket();
-         if (var2 instanceof OpenScreenS2CPacket var3) {
-            String var4 = var3.getName().getString();
+         if (var2 instanceof ClientboundOpenScreenPacket var3) {
+            String var4 = var3.getTitle().getString();
             if (var4.contains("Выбор набора (1/1)")) {
-               this.pendingMenus.put(var3.getSyncId(), "kit");
+               this.pendingMenus.put(var3.getContainerId(), "kit");
             } else if (var4.contains("Настройка поединка")) {
-               this.pendingMenus.put(var3.getSyncId(), "setup");
+               this.pendingMenus.put(var3.getContainerId(), "setup");
             }
          }
 
-         if (var2 instanceof GameMessageS2CPacket var5) {
+         if (var2 instanceof ClientboundSystemChatPacket var5) {
             String var6 = var5.content().getString().toLowerCase();
             if (var6.contains("начало") && var6.contains("через") && var6.contains("секунд!") || var6.isEmpty()) {
                this.toggle();
@@ -165,19 +165,19 @@ public class AutoDuel extends Module {
    }
 
    private String getSelfName() {
-      return mc.getSession().getUsername();
+      return mc.getUser().getName();
    }
 
    private void sendCommand(String var1) {
-      if (mc.player != null && mc.player.networkHandler != null) {
-         mc.player.networkHandler.sendChatCommand(var1.startsWith("/") ? var1.substring(1) : var1);
+      if (mc.player != null && mc.player.connection != null) {
+         mc.player.connection.sendCommand(var1.startsWith("/") ? var1.substring(1) : var1);
       }
    }
 
    private List<String> getOnlinePlayers() {
       ArrayList var1 = new ArrayList();
-      if (mc.player != null && mc.player.networkHandler != null) {
-         for (PlayerListEntry var3 : mc.player.networkHandler.getPlayerList()) {
+      if (mc.player != null && mc.player.connection != null) {
+         for (PlayerInfo var3 : mc.player.connection.getOnlinePlayers()) {
             GameProfile var4 = var3.getProfile();
             if (var4 != null) {
                String var5 = var4.name();

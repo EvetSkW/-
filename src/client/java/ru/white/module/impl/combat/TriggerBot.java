@@ -16,15 +16,15 @@ import ru.white.utils.player.PlayerUtil;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.mob.MobEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.EntityHitResult;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.Vec3;
 
 @ModuleInfoAnnotation(
    name = "TriggerBot",
@@ -45,7 +45,7 @@ public class TriggerBot extends Module {
    public BoolSetting nohitead = new BoolSetting(this, "Не бить при воздействие предметов", false);
    public ButtonSetting iiliilliliiliilSettings = new ButtonSetting(
       this, "Настроить Target ESP", () -> {
-         if (mc.currentScreen instanceof ClickGuiScreen var0) {
+         if (mc.gui.screen() instanceof ClickGuiScreen var0) {
             var0.openModuleSettings(AttackAura.class);
          }
       }
@@ -55,7 +55,7 @@ public class TriggerBot extends Module {
    @PriorityAnnotation
    public void onUpdate(TickEvent var1) {
       targets = null;
-      if (mc.player != null && mc.world != null) {
+      if (mc.player != null && mc.level != null) {
          LivingEntity var2 = this.resolveVisualTarget();
          if (var2 != null && this.isValidTarget(var2)) {
             targets = var2;
@@ -101,33 +101,33 @@ public class TriggerBot extends Module {
                var5[1].run();
                var6[1].run();
             };
-            CombatAuraHelper.useEntity(var1, var7, var8, Hand.MAIN_HAND, false);
+            CombatAuraHelper.useEntity(var1, var7, var8, InteractionHand.MAIN_HAND, false);
          }
       }
    }
 
    private LivingEntity resolveTarget() {
       if (!this.hitOfBlock.getValue()) {
-         if (mc.crosshairTarget instanceof EntityHitResult var19) {
+         if (mc.hitResult instanceof EntityHitResult var19) {
             return var19.getEntity() instanceof LivingEntity var21 ? var21 : null;
          } else {
             return null;
          }
       } else {
-         Vec3d var1 = mc.player.getEyePos();
-         Vec3d var2 = mc.player.getRotationVec(1.0F).normalize();
+         Vec3 var1 = mc.player.getEyePosition();
+         Vec3 var2 = mc.player.getViewVector(1.0F).normalize();
          LivingEntity var3 = null;
          double var4 = Double.MAX_VALUE;
          double var6 = Math.toRadians(10.0);
 
-         for (Entity var9 : mc.world.getEntities()) {
+         for (Entity var9 : mc.level.entitiesForRendering()) {
             if (var9 instanceof LivingEntity) {
                LivingEntity var10 = (LivingEntity)var9;
-               if (!(var9 instanceof ClientPlayerEntity) && var9.isAlive()) {
+               if (!(var9 instanceof LocalPlayer) && var9.isAlive()) {
                   double var11 = (double)mc.player.distanceTo(var9);
                   if (!(var11 > (double)this.attackRange.getValue().floatValue())) {
-                     Vec3d var13 = var9.getEyePos().subtract(var1).normalize();
-                     double var14 = MathHelper.clamp(var2.dotProduct(var13), -1.0, 1.0);
+                     Vec3 var13 = var9.getEyePosition().subtract(var1).normalize();
+                     double var14 = Mth.clamp(var2.dot(var13), -1.0, 1.0);
                      double var16 = Math.acos(var14);
                      if (var16 <= var6 && var16 < var4) {
                         var4 = var16;
@@ -143,18 +143,18 @@ public class TriggerBot extends Module {
    }
 
    private LivingEntity resolveVisualTarget() {
-      Vec3d var1 = mc.player.getEyePos();
-      Vec3d var2 = mc.player.getRotationVec(1.0F).normalize();
+      Vec3 var1 = mc.player.getEyePosition();
+      Vec3 var2 = mc.player.getViewVector(1.0F).normalize();
       LivingEntity var3 = null;
       double var4 = Double.MAX_VALUE;
       double var6 = (double)(this.attackRange.getValue() + this.preRange.getValue());
 
-      for (Entity var9 : mc.world.getEntities()) {
+      for (Entity var9 : mc.level.entitiesForRendering()) {
          if (var9 instanceof LivingEntity) {
             LivingEntity var10 = (LivingEntity)var9;
             if (var9 != mc.player && var10.isAlive() && !((double)mc.player.distanceTo(var10) > var6) && this.isValidTarget(var10)) {
-               Vec3d var11 = var10.getEyePos().subtract(var1).normalize();
-               double var12 = Math.acos(MathHelper.clamp(var2.dotProduct(var11), -1.0, 1.0));
+               Vec3 var11 = var10.getEyePosition().subtract(var1).normalize();
+               double var12 = Math.acos(Mth.clamp(var2.dot(var11), -1.0, 1.0));
                double var14 = var12 * 6.0 + (double)mc.player.distanceTo(var10) * 0.01;
                if (var14 < var4) {
                   var4 = var14;
@@ -168,7 +168,7 @@ public class TriggerBot extends Module {
    }
 
    private boolean isValidTarget(LivingEntity var1) {
-      if (var1 instanceof PlayerEntity var2) {
+      if (var1 instanceof Player var2) {
          if (!this.player.getValue()) {
             return false;
          }
@@ -177,7 +177,7 @@ public class TriggerBot extends Module {
             return false;
          }
 
-         if (var2.getArmorVisibility() <= 0.0F && !this.golyPlayer.getValue()) {
+         if (var2.getArmorCoverPercentage() <= 0.0F && !this.golyPlayer.getValue()) {
             return false;
          }
 
@@ -186,7 +186,7 @@ public class TriggerBot extends Module {
          }
       }
 
-      return !(var1 instanceof MobEntity) || this.mobs.getValue();
+      return !(var1 instanceof Mob) || this.mobs.getValue();
    }
 }
 

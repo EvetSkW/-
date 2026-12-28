@@ -13,11 +13,11 @@ import java.util.ArrayList;
 import java.util.List;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gui.Click;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.item.ItemStack;
-import net.minecraft.text.Text;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
 
 @Environment(EnvType.CLIENT)
 public class AutoSwapItemScreen extends Screen {
@@ -34,7 +34,7 @@ public class AutoSwapItemScreen extends Screen {
    private static final int MAX_COLS = 7;
    private final List<ItemStack> items = new ArrayList<>();
 
-   public void renderBackground(DrawContext var1, int var2, int var3, float var4) {
+   public void extractBackground(GuiGraphicsExtractor var1, int var2, int var3, float var4) {
    }
 
    public AutoSwapItemScreen(AutoSwapModule var1, int var2) {
@@ -42,7 +42,7 @@ public class AutoSwapItemScreen extends Screen {
    }
 
    public AutoSwapItemScreen(AutoSwapModule var1, int var2, Screen var3) {
-      super(Text.literal("Выбор предмета"));
+      super(Component.literal("Выбор предмета"));
       this.module = var1;
       this.slotIndex = var2;
       this.parent = var3;
@@ -52,7 +52,7 @@ public class AutoSwapItemScreen extends Screen {
       this.items.clear();
 
       for (int var1 = 0; var1 < 36; var1++) {
-         ItemStack var2 = MinecraftAccessor.mc.player.getInventory().getStack(var1);
+         ItemStack var2 = MinecraftAccessor.mc.player.getInventory().getItem(var1);
          if (!var2.isEmpty()) {
             this.items.add(var2);
          }
@@ -107,8 +107,8 @@ public class AutoSwapItemScreen extends Screen {
       return this.gridY() + (float)(var1 / this.cols()) * 24.0F;
    }
 
-   public void render(DrawContext var1, int var2, int var3, float var4) {
-      this.scaleFix = 2.0F / (float)MinecraftAccessor.mc.getWindow().getScaleFactor();
+   public void extractRenderState(GuiGraphicsExtractor var1, int var2, int var3, float var4) {
+      this.scaleFix = 2.0F / (float)MinecraftAccessor.mc.getWindow().getGuiScale();
       var2 = (int)((float)var2 / this.scaleFix);
       var3 = (int)((float)var3 / this.scaleFix);
       this.refreshItems();
@@ -135,7 +135,7 @@ public class AutoSwapItemScreen extends Screen {
             float var14 = this.cellX(var25);
             float var15 = this.cellY(var25);
             boolean var16 = (float)var2 >= var14 && (float)var2 <= var14 + 20.0F && (float)var3 >= var15 && (float)var3 <= var15 + 20.0F;
-            boolean var17 = var23 != null && ItemStack.areItemsAndComponentsEqual(var13, var23);
+            boolean var17 = var23 != null && ItemStack.isSameItemSameComponents(var13, var23);
             int var18 = var17
                ? ColorUtils.getColor(255, 255, 255, 0.15F)
                : (var16 ? ColorUtils.getColor(255, 255, 255, 0.12F) : ColorUtils.getColor(255, 255, 255, 0.05F));
@@ -148,7 +148,7 @@ public class AutoSwapItemScreen extends Screen {
 
             ItemRendererUtils.drawItemCenteredWithContext(var1, var13, (var14 + 10.0F) * this.scaleFix, (var15 + 10.0F) * this.scaleFix, 0.85F, 1.0F);
             if (var16) {
-               String var19 = var13.getName().getString();
+               String var19 = var13.getHoverName().getString();
                float var20 = FontRegistry.sf_bold.getWidth(var19, 7.0F);
                FontRegistry.sf_bold
                   .draw(var19, var5 + (var7 - var20) / 2.0F, this.gridY() + this.gridH() + 30.0F, 7.0F, ColorUtils.getColor(255, 1.0F));
@@ -166,10 +166,10 @@ public class AutoSwapItemScreen extends Screen {
       float var28 = FontRegistry.sf_regular.getWidth("Сброс", 6.0F);
       FontRegistry.sf_regular
          .draw("Сброс", var24 + (44.0F - var28) / 2.0F, var26 + 3.5F, 6.0F, ColorUtils.getColor(255, var27 ? 0.9F : 0.45F));
-      super.render(var1, var2, var3, var4);
+      super.extractRenderState(var1, var2, var3, var4);
    }
 
-   public boolean mouseClicked(Click var1, boolean var2) {
+   public boolean mouseClicked(MouseButtonEvent var1, boolean var2) {
       double var3 = var1.x() / (double)this.scaleFix;
       double var5 = var1.y() / (double)this.scaleFix;
       if (var1.button() != 0) {
@@ -183,7 +183,7 @@ public class AutoSwapItemScreen extends Screen {
             float var11 = this.cellY(var9);
             if (var3 >= (double)var10 && var3 <= (double)(var10 + 20.0F) && var5 >= (double)var11 && var5 <= (double)(var11 + 20.0F)) {
                this.module.tripleSlotItems[this.slotIndex] = this.items.get(var9).copy();
-               this.close();
+               this.onClose();
                return true;
             }
          }
@@ -192,11 +192,11 @@ public class AutoSwapItemScreen extends Screen {
          float var13 = this.gridY() + (this.items.isEmpty() ? 20.0F : this.gridH()) + 6.0F;
          if (var3 >= (double)var12 && var3 <= (double)(var12 + 44.0F) && var5 >= (double)var13 && var5 <= (double)(var13 + 14.0F)) {
             this.module.tripleSlotItems[this.slotIndex] = null;
-            this.close();
+            this.onClose();
             return true;
          } else {
             if (var3 < (double)var7 || var3 > (double)(var7 + this.panelW()) || var5 < (double)var8 || var5 > (double)(var8 + this.panelH())) {
-               this.close();
+               this.onClose();
             }
 
             return super.mouseClicked(var1, var2);
@@ -204,11 +204,11 @@ public class AutoSwapItemScreen extends Screen {
       }
    }
 
-   public void close() {
-      MinecraftAccessor.mc.setScreen(this.parent);
+   public void onClose() {
+      MinecraftAccessor.mc.gui.setScreen(this.parent);
    }
 
-   public boolean shouldPause() {
+   public boolean isPauseScreen() {
       return false;
    }
 }

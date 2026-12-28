@@ -22,11 +22,11 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.text.MutableText;
-import net.minecraft.text.Text;
-import net.minecraft.text.TextColor;
-import net.minecraft.util.Formatting;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.TextColor;
 
 @ModuleInfoAnnotation(
    name = "IRC",
@@ -91,9 +91,9 @@ public class IrcChatModule extends Module {
       if (this.connected && !var1.equalsIgnoreCase(this.nickname)) {
          try {
             this.sendRaw("NICK " + var1);
-            this.printStatus("Смена ника: " + this.nickname + " → " + var1, Formatting.GRAY);
+            this.printStatus("Смена ника: " + this.nickname + " → " + var1, ChatFormatting.GRAY);
          } catch (IOException var3) {
-            this.printStatus("Ошибка смены ника: " + var3.getMessage(), Formatting.RED);
+            this.printStatus("Ошибка смены ника: " + var3.getMessage(), ChatFormatting.RED);
          }
       }
 
@@ -139,7 +139,7 @@ public class IrcChatModule extends Module {
 
    private String getMinecraftNick() {
       try {
-         String var1 = mc.getSession().getUsername();
+         String var1 = mc.getUser().getName();
          if (var1 != null && !var1.isEmpty()) {
             return var1.replaceAll("[^A-Za-z0-9_\\-\\[\\]{}^`|\\\\]", "_");
          }
@@ -150,15 +150,15 @@ public class IrcChatModule extends Module {
       return "Player" + (int)(Math.random() * 10000.0);
    }
 
-   private static Text prefix() {
+   private static Component prefix() {
       return ChatMessageUtils.gradientText("IRC", new Color(ColorUtils.fade(90)), new Color(ColorUtils.fade(180)));
    }
 
-   private static void sendToChat(Text var0) {
-      MinecraftClient var1 = MinecraftClient.getInstance();
+   private static void sendToChat(Component var0) {
+      Minecraft var1 = Minecraft.getInstance();
       var1.execute(() -> {
          if (var1.player != null) {
-            var1.player.sendMessage(var0, false);
+            var1.player.sendSystemMessage(var0);
          } else {
             System.out.println("[IRC] " + var0.getString());
          }
@@ -173,28 +173,28 @@ public class IrcChatModule extends Module {
       return var0.replaceAll("\\x03\\d{1,2}(,\\d{1,2})?", "").replaceAll("[\\x00-\\x1F]", "").trim();
    }
 
-   private static Text messageLine(String var0, String var1, boolean var2) {
-      MutableText var3 = Text.literal(var0).styled(var2x -> var2x.withColor(TextColor.fromRgb(nickColor(var0))).withBold(var2));
-      return Text.literal("")
-         .append(Text.literal(LocalTime.now().format(TIME)).formatted(Formatting.DARK_GRAY))
-         .append(Text.literal(" │ ").formatted(Formatting.DARK_GRAY))
+   private static Component messageLine(String var0, String var1, boolean var2) {
+      MutableComponent var3 = Component.literal(var0).withStyle(var2x -> var2x.withColor(TextColor.fromRgb(nickColor(var0))).withBold(var2));
+      return Component.literal("")
+         .append(Component.literal(LocalTime.now().format(TIME)).withStyle(ChatFormatting.DARK_GRAY))
+         .append(Component.literal(" │ ").withStyle(ChatFormatting.DARK_GRAY))
          .append(prefix())
-         .append(Text.literal(" ").formatted(Formatting.GRAY))
+         .append(Component.literal(" ").withStyle(ChatFormatting.GRAY))
          .append(var3)
-         .append(Text.literal(" ─ ").formatted(Formatting.DARK_GRAY))
-         .append(Text.literal(clean(var1)).formatted(Formatting.WHITE));
+         .append(Component.literal(" ─ ").withStyle(ChatFormatting.DARK_GRAY))
+         .append(Component.literal(clean(var1)).withStyle(ChatFormatting.WHITE));
    }
 
-   private static Text statusLine(String var0, Formatting var1) {
-      return Text.literal("")
-         .append(Text.literal(LocalTime.now().format(TIME)).formatted(Formatting.DARK_GRAY))
-         .append(Text.literal(" │ ").formatted(Formatting.DARK_GRAY))
+   private static Component statusLine(String var0, ChatFormatting var1) {
+      return Component.literal("")
+         .append(Component.literal(LocalTime.now().format(TIME)).withStyle(ChatFormatting.DARK_GRAY))
+         .append(Component.literal(" │ ").withStyle(ChatFormatting.DARK_GRAY))
          .append(prefix())
-         .append(Text.literal(" ").formatted(Formatting.GRAY))
-         .append(Text.literal(var0).formatted(var1));
+         .append(Component.literal(" ").withStyle(ChatFormatting.GRAY))
+         .append(Component.literal(var0).withStyle(var1));
    }
 
-   private void printStatus(String var1, Formatting var2) {
+   private void printStatus(String var1, ChatFormatting var2) {
       sendToChat(statusLine(var1, var2));
    }
 
@@ -210,9 +210,9 @@ public class IrcChatModule extends Module {
          this.listenLoop();
       } catch (IOException var5) {
          if (this.running) {
-            this.printStatus("Соединение разорвано.", Formatting.RED);
+            this.printStatus("Соединение разорвано.", ChatFormatting.RED);
          } else {
-            this.printStatus("Не удалось подключиться: " + var5.getMessage(), Formatting.RED);
+            this.printStatus("Не удалось подключиться: " + var5.getMessage(), ChatFormatting.RED);
          }
 
          this.connected = false;
@@ -255,13 +255,13 @@ public class IrcChatModule extends Module {
 
    public void sendMessage(String var1) {
       if (!this.connected) {
-         this.printStatus("Не подключено, сообщение не отправлено.", Formatting.RED);
+         this.printStatus("Не подключено, сообщение не отправлено.", ChatFormatting.RED);
       } else {
          try {
             this.sendRaw("PRIVMSG #MoluchClient :" + var1);
             sendToChat(messageLine(this.nickname, var1, true));
          } catch (IOException var3) {
-            this.printStatus("Ошибка отправки: " + var3.getMessage(), Formatting.RED);
+            this.printStatus("Ошибка отправки: " + var3.getMessage(), ChatFormatting.RED);
          }
       }
    }
@@ -279,7 +279,7 @@ public class IrcChatModule extends Module {
                   if ("001".equals(var2)) {
                      this.connected = true;
                      this.sendRaw("JOIN #MoluchClient");
-                     this.printStatus("Подключено как " + this.nickname + " → #MoluchClient", Formatting.GREEN);
+                     this.printStatus("Подключено как " + this.nickname + " → #MoluchClient", ChatFormatting.GREEN);
                   } else if ("433".equals(var2)) {
                      this.nickname = this.nickname + "_";
                      this.sendRaw("NICK " + this.nickname);
@@ -295,7 +295,7 @@ public class IrcChatModule extends Module {
             }
          } catch (IOException var7) {
             if (this.running) {
-               this.printStatus("Соединение разорвано.", Formatting.RED);
+               this.printStatus("Соединение разорвано.", ChatFormatting.RED);
             }
          }
       } finally {

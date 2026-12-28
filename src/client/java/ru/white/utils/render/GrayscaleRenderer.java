@@ -1,29 +1,30 @@
 package ru.white.utils.render;
 
-import com.mojang.blaze3d.buffers.GpuBuffer;
-import com.mojang.blaze3d.buffers.GpuBufferSlice;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.pipeline.RenderPipeline.Snippet;
-import com.mojang.blaze3d.platform.DepthTestFunction;
-import com.mojang.blaze3d.systems.CommandEncoder;
-import com.mojang.blaze3d.systems.RenderPass;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
+import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline.Snippet;
+import com.mojang.renderpearl.api.pipeline.CompareOp;
+import com.mojang.renderpearl.api.pipeline.UniformType;
+import com.mojang.renderpearl.api.commands.CommandEncoder;
+import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.FilterMode;
-import com.mojang.blaze3d.textures.GpuTexture;
-import com.mojang.blaze3d.textures.GpuTextureView;
-import com.mojang.blaze3d.textures.TextureFormat;
-import com.mojang.blaze3d.vertex.VertexFormat.DrawMode;
+import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.renderpearl.api.textures.GpuSampler;
+import com.mojang.renderpearl.api.textures.GpuTexture;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
+import com.mojang.renderpearl.api.GpuFormat;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import java.util.Optional;
 import java.nio.ByteBuffer;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.GpuSampler;
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.gl.UniformType;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
@@ -31,23 +32,23 @@ import org.lwjgl.system.MemoryUtil;
 
 @Environment(EnvType.CLIENT)
 public class GrayscaleRenderer {
-   private static final Identifier PIPELINE_ID = Identifier.of("client", "pipeline/grayscale");
-   private static final Identifier VERTEX_SHADER = Identifier.of("client", "core/grayscale");
-   private static final Identifier FRAGMENT_SHADER = Identifier.of("client", "core/grayscale");
+   private static final Identifier PIPELINE_ID = Identifier.fromNamespaceAndPath("client", "pipeline/grayscale");
+   private static final Identifier VERTEX_SHADER = Identifier.fromNamespaceAndPath("client", "core/grayscale");
+   private static final Identifier FRAGMENT_SHADER = Identifier.fromNamespaceAndPath("client", "core/grayscale");
    private static final Vector3f MODEL_OFFSET = new Vector3f(0.0F, 0.0F, 0.0F);
    private static final Matrix4f TEXTURE_MATRIX = new Matrix4f();
    private static final Vector4f COLOR_MODULATOR = new Vector4f(1.0F, 1.0F, 1.0F, 1.0F);
    private static final float FIXED_GUI_SCALE = 2.0F;
    private static final int BUFFER_SIZE = 16;
    private static final RenderPipeline PIPELINE = RenderPipelines.register(
-      RenderPipeline.builder(new Snippet[]{RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET})
+      ru.white.utils.render.RenderPipelineFactory.builder(new Snippet[]{ru.white.utils.render.RenderPipelineFactory.MATRICES_PROJECTION_SNIPPET})
          .withLocation(PIPELINE_ID)
          .withVertexShader(VERTEX_SHADER)
          .withFragmentShader(FRAGMENT_SHADER)
-         .withVertexFormat(VertexFormats.EMPTY, DrawMode.TRIANGLES)
+         .withVertexFormat(null, PrimitiveTopology.TRIANGLES)
          .withUniform("GrayscaleData", UniformType.UNIFORM_BUFFER)
          .withSampler("Sampler0")
-         .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+         .withDepthTestFunction(CompareOp.ALWAYS_PASS)
          .withDepthWrite(false)
          .withCull(false)
          .build()
@@ -86,7 +87,7 @@ public class GrayscaleRenderer {
             this.sceneTexture = null;
          }
 
-         this.sceneTexture = RenderSystem.getDevice().createTexture(() -> "client:grayscale_scene", 5, TextureFormat.RGBA8, var1, var2, 1, 1);
+         this.sceneTexture = RenderSystem.getDevice().createTexture(() -> "client:grayscale_scene", 5, GpuFormat.RGBA8_UNORM, var1, var2, 1, 1);
          this.sceneTextureView = RenderSystem.getDevice().createTextureView(this.sceneTexture);
          this.lastWidth = var1;
          this.lastHeight = var2;
@@ -95,43 +96,43 @@ public class GrayscaleRenderer {
 
    public void draw(float var1) {
       if (!(var1 <= 0.01F)) {
-         MinecraftClient var2 = MinecraftClient.getInstance();
-         if (var2 != null && var2.getFramebuffer() != null) {
-            if (var2.getFramebuffer().getColorAttachment() != null) {
+         Minecraft var2 = Minecraft.getInstance();
+         if (var2 != null && var2.gameRenderer.mainRenderTarget() != null) {
+            if (var2.gameRenderer.mainRenderTarget().getColorTexture() != null) {
                this.ensureInitialized();
-               int var3 = var2.getFramebuffer().textureWidth;
-               int var4 = var2.getFramebuffer().textureHeight;
+               int var3 = var2.gameRenderer.mainRenderTarget().width;
+               int var4 = var2.gameRenderer.mainRenderTarget().height;
                if (var3 > 0 && var4 > 0) {
                   this.ensureSceneTexture(var3, var4);
                   RenderBatchManager.flushPending();
                   this.dataBuffer.clear();
-                  this.dataBuffer.putFloat((float)var2.getWindow().getFramebufferWidth() / 2.0F);
-                  this.dataBuffer.putFloat((float)var2.getWindow().getFramebufferHeight() / 2.0F);
+                  this.dataBuffer.putFloat((float)var2.getWindow().getWidth() / 2.0F);
+                  this.dataBuffer.putFloat((float)var2.getWindow().getHeight() / 2.0F);
                   this.dataBuffer.putFloat(2.0F);
                   this.dataBuffer.putFloat(Math.max(0.0F, Math.min(1.0F, var1)));
                   this.dataBuffer.flip();
                   CommandEncoder var5 = RenderSystem.getDevice().createCommandEncoder();
-                  var5.copyTextureToTexture(var2.getFramebuffer().getColorAttachment(), this.sceneTexture, 0, 0, 0, 0, 0, var3, var4);
+                  var5.copyTextureToTexture(var2.gameRenderer.mainRenderTarget().getColorTexture(), this.sceneTexture, 0, 0, 0, 0, 0, var3, var4);
                   var5.writeToBuffer(this.uniformBuffer.slice(), this.dataBuffer);
                   GpuBufferSlice var6 = RenderSystem.getDynamicUniforms()
-                     .write(RenderSystem.getModelViewMatrix(), COLOR_MODULATOR, MODEL_OFFSET, TEXTURE_MATRIX);
-                  GpuSampler var7 = RenderSystem.getSamplerCache().get(FilterMode.LINEAR);
+                     .writeTransform(RenderSystem.getModelViewMatrixCopy(), COLOR_MODULATOR, MODEL_OFFSET, TEXTURE_MATRIX);
+                  GpuSampler var7 = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
                   RenderPass var8 = var5.createRenderPass(
                      () -> "client:grayscale_pass",
-                     var2.getFramebuffer().getColorAttachmentView(),
-                     OptionalInt.empty(),
-                     var2.getFramebuffer().getDepthAttachmentView(),
+                     var2.gameRenderer.mainRenderTarget().getColorTextureView(),
+                     Optional.empty(),
+                     var2.gameRenderer.mainRenderTarget().getDepthTextureView(),
                      OptionalDouble.empty()
                   );
 
                   try {
-                     var8.setPipeline(PIPELINE);
-                     var8.setVertexBuffer(0, this.dummyVertexBuffer);
-                     var8.bindTexture("Sampler0", this.sceneTextureView, var7);
+                     var8.setPipeline(com.mojang.blaze3d.systems.RenderSystem.getCompiledPipeline(PIPELINE));
+                     var8.setVertexBuffer(0, this.dummyVertexBuffer.slice());
+                     var8.setUniform("Sampler0", this.sceneTextureView, var7);
                      RenderSystem.bindDefaultUniforms(var8);
                      var8.setUniform("DynamicTransforms", var6);
                      var8.setUniform("GrayscaleData", this.uniformBuffer);
-                     var8.draw(0, 6);
+                     var8.draw(6, 1, 0, 0);
                   } catch (Throwable var12) {
                      if (var8 != null) {
                         try {

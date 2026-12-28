@@ -37,7 +37,7 @@ public class SprintModule extends Module {
 
     @PriorityAnnotation
     public void onEvent(TickEvent var1) {
-        if (mc.player == null || mc.world == null) {
+        if (mc.player == null || mc.level == null) {
             return;
         }
 
@@ -47,7 +47,7 @@ public class SprintModule extends Module {
 
         if (this.tick != 0) {
             mc.player.setSprinting(false);
-            mc.options.sprintKey.setPressed(false);
+            mc.options.keySprint.setDown(false);
             this.tick--;
             return;
         }
@@ -63,15 +63,15 @@ public class SprintModule extends Module {
                 && CombatAuraHelper.resetSprintTick(TriggerBot.targets, var3.getRanges());
         if (var4 || var5) {
             mc.player.setSprinting(false);
-            mc.options.sprintKey.setPressed(false);
+            mc.options.keySprint.setDown(false);
             return;
         }
 
         // ==== автоспринт (strange.visuals.AutoSprint) ====
-        boolean var6 = mc.player.getHungerManager().getFoodLevel() > 6
+        boolean var6 = mc.player.getFoodData().getFoodLevel() > 6
                 && !mc.player.horizontalCollision
-                && mc.player.forwardSpeed > 0.0F
-                && !mc.player.isSneaking()
+                && mc.player.zza > 0.0F
+                && !mc.player.isShiftKeyDown()
                 && !mc.player.isUsingItem();
 
         if (var6) {

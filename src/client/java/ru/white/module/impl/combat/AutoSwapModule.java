@@ -14,18 +14,17 @@ import ru.white.screen.AutoSwapItemScreen;
 import ru.white.screen.AutoSwapRadialMenu;
 import ru.white.utils.InventoryUtils;
 import ru.white.utils.math.SimpleTimer;
-
+import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.util.InputUtil;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.network.packet.c2s.play.CloseHandledScreenC2SPacket;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.screen.slot.SlotActionType;
-import org.lwjgl.glfw.GLFW;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import org.lwjgl.sdl.SDLMouse;
 
 @ModuleInfoAnnotation(
    name = "Auto Swap",
@@ -61,8 +60,8 @@ public class AutoSwapModule extends Module {
       if (var1 == -1) {
          return false;
       } else {
-         long var2 = mc.getWindow().getHandle();
-         return var1 >= 0 && var1 <= 7 ? GLFW.glfwGetMouseButton(var2, var1) == 1 : InputUtil.isKeyPressed(mc.getWindow(), var1);
+         long var2 = mc.getWindow().handle();
+         return var1 >= 0 && var1 <= 7 ? (SDLMouse.SDL_GetMouseState(null, null) & (1 << var1)) != 0 : InputConstants.isKeyDown(var1);
       }
    }
 
@@ -72,7 +71,7 @@ public class AutoSwapModule extends Module {
          this.setKey(true);
       }
 
-      if (this.mode.getValue().equals("Тройной") && mc.currentScreen instanceof AutoSwapRadialMenu var6) {
+      if (this.mode.getValue().equals("Тройной") && mc.gui.screen() instanceof AutoSwapRadialMenu var6) {
          if (!this.isBindHeld() && !var6.isSelectionAnimating()) {
             int var8 = var6.getHoveredSlot();
             if (this.tripleAnimations.getValue()) {
@@ -83,24 +82,24 @@ public class AutoSwapModule extends Module {
 
                var6.startSelectionAnimation(var8, () -> this.executeTripleSwap(var8));
             } else {
-               mc.setScreen(null);
+               mc.gui.setScreen(null);
                if (var8 >= 0) {
                   this.executeTripleSwap(var8);
                }
             }
          }
       } else {
-         ScreenHandler var2 = mc.player.currentScreenHandler;
+         AbstractContainerMenu var2 = mc.player.containerMenu;
          if (this.bypassActive) {
             if (!this.bypassSwapped && this.bypassSlot != -1 && !mc.player.isSprinting()) {
                int var7 = this.bypassSlot >= 36 ? this.bypassSlot - 36 : this.bypassSlot;
-               ItemStack var4 = mc.player.getInventory().getStack(var7).copy();
-               mc.interactionManager
-                  .clickSlot(var2.syncId, this.bypassSlot < 9 ? this.bypassSlot + 36 : this.bypassSlot, 40, SlotActionType.SWAP, mc.player);
-               mc.player.networkHandler.sendPacket(new CloseHandledScreenC2SPacket(var2.syncId));
+               ItemStack var4 = mc.player.getInventory().getItem(var7).copy();
+               mc.gameMode
+                  .handleContainerInput(var2.containerId, this.bypassSlot < 9 ? this.bypassSlot + 36 : this.bypassSlot, 40, ContainerInput.SWAP, mc.player);
+               mc.player.connection.send(new ServerboundContainerClosePacket(var2.containerId));
                this.setKey(true);
                if (this.swaprender.getValue()) {
-                  String var5 = !this.bypassItemName.isEmpty() ? this.bypassItemName : (var4.isEmpty() ? "предмет" : var4.getName().getString());
+                  String var5 = !this.bypassItemName.isEmpty() ? this.bypassItemName : (var4.isEmpty() ? "предмет" : var4.getHoverName().getString());
                   if (!var4.isEmpty()) {
                      ToastManager.send(
                         "Свапнул на " + var5,
@@ -160,12 +159,12 @@ public class AutoSwapModule extends Module {
 
    @PriorityAnnotation
    public void input(KeyPressEvent var1) {
-      if (mc.currentScreen == null && this.bind.get() != -1) {
+      if (mc.gui.screen() == null && this.bind.get() != -1) {
          if (var1.getKey() == this.bind.get()) {
             if (this.mode.getValue().equals("Двойной")) {
                this.swap = true;
             } else if (this.mode.getValue().equals("Тройной")) {
-               mc.execute(() -> mc.setScreen(new AutoSwapRadialMenu(this)));
+               mc.execute(() -> mc.gui.setScreen(new AutoSwapRadialMenu(this)));
             }
          }
       }
@@ -182,7 +181,7 @@ public class AutoSwapModule extends Module {
                this.bypassActive = true;
                this.bypassSwapped = false;
                this.bypassSlot = var3;
-               this.bypassItemName = var2.getName().getString();
+               this.bypassItemName = var2.getHoverName().getString();
                this.swapWatch.reset();
                this.swap = false;
             }
@@ -196,14 +195,14 @@ public class AutoSwapModule extends Module {
 
    private int findSlotByStack(ItemStack var1) {
       for (int var2 = 0; var2 < 36; var2++) {
-         ItemStack var3 = mc.player.getInventory().getStack(var2);
-         if (ItemStack.areItemsAndComponentsEqual(var3, var1)) {
+         ItemStack var3 = mc.player.getInventory().getItem(var2);
+         if (ItemStack.isSameItemSameComponents(var3, var1)) {
             return var2 < 9 ? var2 + 36 : var2;
          }
       }
 
       for (int var4 = 0; var4 < 36; var4++) {
-         ItemStack var5 = mc.player.getInventory().getStack(var4);
+         ItemStack var5 = mc.player.getInventory().getItem(var4);
          if (!var5.isEmpty() && var5.getItem() == var1.getItem()) {
             return var4 < 9 ? var4 + 36 : var4;
          }
@@ -232,15 +231,15 @@ public class AutoSwapModule extends Module {
          return -1;
       } else {
          for (int var2 = 0; var2 < 36; var2++) {
-            ItemStack var3 = mc.player.getInventory().getStack(var2);
-            if (var3.getItem() == Items.TOTEM_OF_UNDYING && var3.hasGlint()) {
+            ItemStack var3 = mc.player.getInventory().getItem(var2);
+            if (var3.getItem() == Items.TOTEM_OF_UNDYING && var3.hasFoil()) {
                return var2 < 9 ? var2 + 36 : var2;
             }
          }
 
          if (!var1) {
             for (int var4 = 0; var4 < 36; var4++) {
-               ItemStack var5 = mc.player.getInventory().getStack(var4);
+               ItemStack var5 = mc.player.getInventory().getItem(var4);
                if (var5.getItem() == Items.TOTEM_OF_UNDYING) {
                   return var4 < 9 ? var4 + 36 : var4;
                }
@@ -253,21 +252,21 @@ public class AutoSwapModule extends Module {
 
    @Override
    public void onDisable() {
-      if (mc.currentScreen instanceof AutoSwapRadialMenu || mc.currentScreen instanceof AutoSwapItemScreen) {
-         mc.execute(() -> mc.setScreen(null));
+      if (mc.gui.screen() instanceof AutoSwapRadialMenu || mc.gui.screen() instanceof AutoSwapItemScreen) {
+         mc.execute(() -> mc.gui.setScreen(null));
       }
 
       super.onDisable();
    }
 
    private void setKey(boolean var1) {
-      KeyBinding[] var2 = new KeyBinding[]{
-         mc.options.forwardKey, mc.options.backKey, mc.options.leftKey, mc.options.rightKey, mc.options.jumpKey
+      KeyMapping[] var2 = new KeyMapping[]{
+         mc.options.keyUp, mc.options.keyDown, mc.options.keyLeft, mc.options.keyRight, mc.options.keyJump
       };
 
-      for (KeyBinding var6 : var2) {
-         boolean var7 = var1 && InputUtil.isKeyPressed(mc.getWindow(), var6.getDefaultKey().getCode());
-         var6.setPressed(var7);
+      for (KeyMapping var6 : var2) {
+         boolean var7 = var1 && InputConstants.isKeyDown(var6.getDefaultKey().getValue());
+         var6.setDown(var7);
       }
    }
 }

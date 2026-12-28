@@ -4,11 +4,11 @@ import java.io.File;
 import java.nio.file.Path;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gui.screen.pack.PackScreen;
-import net.minecraft.client.gui.tooltip.Tooltip;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.gui.widget.ButtonWidget.Builder;
-import net.minecraft.text.Text;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Button.Builder;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.screens.packs.PackSelectionScreen;
+import net.minecraft.network.chat.Component;
 import net.minecraft.util.Util;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -20,32 +20,32 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 import ru.white.module.impl.utils.UnHookModule;
 
 @Environment(EnvType.CLIENT)
-@Mixin({PackScreen.class})
+@Mixin({PackSelectionScreen.class})
 public abstract class PackScreenMixin {
    @Unique
    private static final Logger LOGGER = LoggerFactory.getLogger(PackScreenMixin.class);
    @Unique
-   private static final Text OPEN_FOLDER = Text.translatable("pack.openFolder");
+   private static final Component OPEN_FOLDER = Component.translatable("pack.openFolder");
    @Unique
-   private static final Text FOLDER_INFO = Text.translatable("pack.folderInfo");
+   private static final Component FOLDER_INFO = Component.translatable("pack.folderInfo");
    @Shadow
-   private Path file;
+   private Path packDir;
 
    @Redirect(
       method = {"init"},
       at = @At(
          value = "INVOKE",
-         target = "Lnet/minecraft/client/gui/widget/ButtonWidget$Builder;build()Lnet/minecraft/client/gui/widget/ButtonWidget;"
+         target = "Lnet/minecraft/client/gui/components/Button$Builder;build()Lnet/minecraft/client/gui/components/Button;"
       )
    )
-   private ButtonWidget redirectOpenFolderButton(Builder var1) {
-      Text var2 = ((MessageAccessor)var1).getMessage();
-      return var2.equals(OPEN_FOLDER) ? ButtonWidget.builder(OPEN_FOLDER, var1x -> {
+   private Button redirectOpenFolderButton(Builder var1) {
+      Component var2 = ((MessageAccessor)var1).getMessage();
+      return var2.equals(OPEN_FOLDER) ? Button.builder(OPEN_FOLDER, var1x -> {
          File var2x;
          if (UnHookModule.unhooked && UnHookModule.resourcePackFolder != null) {
             var2x = UnHookModule.resourcePackFolder;
          } else {
-            var2x = this.file.toFile();
+            var2x = this.packDir.toFile();
          }
 
          if (!var2x.exists()) {
@@ -53,7 +53,7 @@ public abstract class PackScreenMixin {
          }
 
          LOGGER.info("Opening folder: {}", var2x.getPath());
-         Util.getOperatingSystem().open(var2x);
-      }).tooltip(Tooltip.of(FOLDER_INFO)).build() : var1.build();
+         com.mojang.blaze3d.Blaze3D.openPath(var2x.toPath());
+      }).tooltip(Tooltip.create(FOLDER_INFO)).build() : var1.build();
    }
 }

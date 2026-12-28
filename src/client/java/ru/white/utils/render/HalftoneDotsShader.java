@@ -1,25 +1,26 @@
 package ru.white.utils.render;
 
-import com.mojang.blaze3d.buffers.GpuBuffer;
-import com.mojang.blaze3d.buffers.GpuBufferSlice;
-import com.mojang.blaze3d.pipeline.BlendFunction;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.pipeline.RenderPipeline.Snippet;
-import com.mojang.blaze3d.platform.DepthTestFunction;
-import com.mojang.blaze3d.systems.CommandEncoder;
-import com.mojang.blaze3d.systems.RenderPass;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
+import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline.Snippet;
+import com.mojang.renderpearl.api.pipeline.CompareOp;
+import com.mojang.renderpearl.api.pipeline.UniformType;
+import com.mojang.renderpearl.api.commands.CommandEncoder;
+import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.VertexFormat.DrawMode;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import java.util.Optional;
 import java.nio.ByteBuffer;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.gl.UniformType;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
@@ -27,23 +28,23 @@ import org.lwjgl.system.MemoryUtil;
 
 @Environment(EnvType.CLIENT)
 public class HalftoneDotsShader {
-   private static final Identifier PIPELINE_ID = Identifier.of("client", "pipeline/halftone_dots");
-   private static final Identifier VERTEX_SHADER = Identifier.of("client", "core/halftone_dots");
-   private static final Identifier FRAGMENT_SHADER = Identifier.of("client", "core/halftone_dots");
+   private static final Identifier PIPELINE_ID = Identifier.fromNamespaceAndPath("client", "pipeline/halftone_dots");
+   private static final Identifier VERTEX_SHADER = Identifier.fromNamespaceAndPath("client", "core/halftone_dots");
+   private static final Identifier FRAGMENT_SHADER = Identifier.fromNamespaceAndPath("client", "core/halftone_dots");
    private static final Vector3f MODEL_OFFSET = new Vector3f(0.0F, 0.0F, 0.0F);
    private static final Matrix4f TEXTURE_MATRIX = new Matrix4f();
    private static final Vector4f COLOR_MODULATOR = new Vector4f(1.0F, 1.0F, 1.0F, 1.0F);
    private static final float FIXED_GUI_SCALE = 2.0F;
    private static final int BUFFER_SIZE = 64;
    private static final RenderPipeline PIPELINE = RenderPipelines.register(
-      RenderPipeline.builder(new Snippet[]{RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET})
+      ru.white.utils.render.RenderPipelineFactory.builder(new Snippet[]{ru.white.utils.render.RenderPipelineFactory.MATRICES_PROJECTION_SNIPPET})
          .withLocation(PIPELINE_ID)
          .withVertexShader(VERTEX_SHADER)
          .withFragmentShader(FRAGMENT_SHADER)
-         .withVertexFormat(VertexFormats.EMPTY, DrawMode.TRIANGLES)
+         .withVertexFormat(null, PrimitiveTopology.TRIANGLES)
          .withUniform("HalftoneDotsData", UniformType.UNIFORM_BUFFER)
          .withBlend(BlendFunction.TRANSLUCENT)
-         .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+         .withDepthTestFunction(CompareOp.ALWAYS_PASS)
          .withDepthWrite(false)
          .withCull(false)
          .build()
@@ -67,13 +68,13 @@ public class HalftoneDotsShader {
 
    public void draw(float var1, float var2, float var3, float var4, float var5, int var6, float var7, float var8, float var9, float var10) {
       if (!(var5 <= 0.01F) && !(var1 <= 0.0F) && !(var2 <= 0.0F)) {
-         MinecraftClient var11 = MinecraftClient.getInstance();
-         if (var11.getFramebuffer() != null) {
+         Minecraft var11 = Minecraft.getInstance();
+         if (var11.gameRenderer.mainRenderTarget() != null) {
             this.ensureInitialized();
             RenderBatchManager.flushPending();
             this.dataBuffer.clear();
-            this.dataBuffer.putFloat((float)var11.getWindow().getFramebufferWidth() / 2.0F);
-            this.dataBuffer.putFloat((float)var11.getWindow().getFramebufferHeight() / 2.0F);
+            this.dataBuffer.putFloat((float)var11.getWindow().getWidth() / 2.0F);
+            this.dataBuffer.putFloat((float)var11.getWindow().getHeight() / 2.0F);
             this.dataBuffer.putFloat(var1);
             this.dataBuffer.putFloat(var2);
             this.dataBuffer.putFloat(var7);
@@ -94,7 +95,7 @@ public class HalftoneDotsShader {
       }
    }
 
-   private void uploadAndDraw(MinecraftClient var1) {
+   private void uploadAndDraw(Minecraft var1) {
       int var2 = this.dataBuffer.remaining();
       if (this.uniformBuffer == null || this.uniformBuffer.size() < (long)var2) {
          if (this.uniformBuffer != null) {
@@ -106,18 +107,18 @@ public class HalftoneDotsShader {
 
       CommandEncoder var3 = RenderSystem.getDevice().createCommandEncoder();
       var3.writeToBuffer(this.uniformBuffer.slice(), this.dataBuffer);
-      GpuBufferSlice var4 = RenderSystem.getDynamicUniforms().write(RenderSystem.getModelViewMatrix(), COLOR_MODULATOR, MODEL_OFFSET, TEXTURE_MATRIX);
+      GpuBufferSlice var4 = RenderSystem.getDynamicUniforms().writeTransform(RenderSystem.getModelViewMatrixCopy(), COLOR_MODULATOR, MODEL_OFFSET, TEXTURE_MATRIX);
       RenderPass var5 = var3.createRenderPass(
-         () -> "client:halftone_dots_pass", var1.getFramebuffer().getColorAttachmentView(), OptionalInt.empty(), var1.getFramebuffer().getDepthAttachmentView(), OptionalDouble.empty()
+         () -> "client:halftone_dots_pass", var1.gameRenderer.mainRenderTarget().getColorTextureView(), Optional.empty(), var1.gameRenderer.mainRenderTarget().getDepthTextureView(), OptionalDouble.empty()
       );
 
       try {
-         var5.setPipeline(PIPELINE);
-         var5.setVertexBuffer(0, this.dummyVertexBuffer);
+         var5.setPipeline(com.mojang.blaze3d.systems.RenderSystem.getCompiledPipeline(PIPELINE));
+         var5.setVertexBuffer(0, this.dummyVertexBuffer.slice());
          RenderSystem.bindDefaultUniforms(var5);
          var5.setUniform("DynamicTransforms", var4);
          var5.setUniform("HalftoneDotsData", this.uniformBuffer);
-         var5.draw(0, 6);
+         var5.draw(6, 1, 0, 0);
       } catch (Throwable var9) {
          if (var5 != null) {
             try {

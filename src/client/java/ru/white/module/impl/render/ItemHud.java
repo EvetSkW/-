@@ -8,8 +8,8 @@ import ru.white.module.impl.player.ClickHelper;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.item.Item;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.world.item.Item;
 import org.joml.Vector2f;
 
 @ModuleInfoAnnotation(
@@ -28,7 +28,7 @@ public class ItemHud extends Module {
       return var1 == null ? new Vector2f(0.0F, 0.0F) : var1.getHudSize();
    }
 
-   public void renderHud(DrawContext var1, float var2, float var3) {
+   public void renderHud(GuiGraphicsExtractor var1, float var2, float var3) {
       ClickHelper var4 = ClickHelper.getInstance();
       if (var4 != null) {
          var4.renderHud(var1, var2, var3);

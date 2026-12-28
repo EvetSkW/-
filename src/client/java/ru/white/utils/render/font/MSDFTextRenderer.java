@@ -2,17 +2,21 @@ package ru.white.utils.render.font;
 
 import ru.white.MoluchClient;
 
-import com.mojang.blaze3d.buffers.GpuBuffer;
-import com.mojang.blaze3d.pipeline.BlendFunction;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.platform.DepthTestFunction;
-import com.mojang.blaze3d.systems.CommandEncoder;
-import com.mojang.blaze3d.systems.RenderPass;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.CompareOp;
+import com.mojang.renderpearl.api.pipeline.UniformType;
+import com.mojang.renderpearl.api.commands.CommandEncoder;
+import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.FilterMode;
-import com.mojang.blaze3d.textures.GpuTexture;
-import com.mojang.blaze3d.textures.GpuTextureView;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.renderpearl.api.textures.GpuSampler;
+import com.mojang.renderpearl.api.textures.GpuTexture;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.renderpearl.api.vertex.VertexFormat;
 import java.nio.Buffer;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
@@ -21,13 +25,10 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.GpuSampler;
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.gl.UniformType;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.texture.AbstractTexture;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.resources.Identifier;
 import org.lwjgl.system.MemoryUtil;
 import ru.white.utils.render.font.FontAtlas;
 import ru.white.utils.animation.AnimationState;
@@ -38,10 +39,10 @@ import ru.white.utils.render.RenderBatchManager;
 @Environment(value=EnvType.CLIENT)
 public class MSDFTextRenderer
 implements RenderBatchManager.MoluchClient {
-    private static final Identifier PIPELINE_ID = Identifier.of((String)"client", (String)"pipeline/msdf");
-    private static final Identifier SHADER_ID = Identifier.of((String)"client", (String)"core/msdf");
+    private static final Identifier PIPELINE_ID = Identifier.fromNamespaceAndPath((String)"client", (String)"pipeline/msdf");
+    private static final Identifier SHADER_ID = Identifier.fromNamespaceAndPath((String)"client", (String)"core/msdf");
     private static final float FIXED_GUI_SCALE = 2.0f;
-    private static final RenderPipeline PIPELINE = RenderPipelines.register((RenderPipeline)RenderPipeline.builder((RenderPipeline.Snippet[])new RenderPipeline.Snippet[]{RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET}).withLocation(PIPELINE_ID).withVertexShader(SHADER_ID).withFragmentShader(SHADER_ID).withVertexFormat(VertexFormats.EMPTY, VertexFormat.DrawMode.TRIANGLES).withUniform("FontData", UniformType.UNIFORM_BUFFER).withSampler("Sampler0").withBlend(BlendFunction.TRANSLUCENT).withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST).withDepthWrite(false).withCull(false).build());
+    private static final RenderPipeline PIPELINE = RenderPipelines.register((RenderPipeline)ru.white.utils.render.RenderPipelineFactory.builder((RenderPipeline.Snippet[])new RenderPipeline.Snippet[]{ru.white.utils.render.RenderPipelineFactory.MATRICES_PROJECTION_SNIPPET}).withLocation(PIPELINE_ID).withVertexShader(SHADER_ID).withFragmentShader(SHADER_ID).withVertexFormat(null, PrimitiveTopology.TRIANGLES).withUniform("FontData", UniformType.UNIFORM_BUFFER).withSampler("Sampler0").withBlend(BlendFunction.TRANSLUCENT).withDepthTestFunction(CompareOp.ALWAYS_PASS).withDepthWrite(false).withCull(false).build());
     private static final int[] LEGACY_COLORS = new int[32];
     private static final String LEGACY_CODE_CHARS;
     private static final int MAX_CHARS = 256;
@@ -93,19 +94,19 @@ implements RenderBatchManager.MoluchClient {
     }
 
     private int getFixedScaledWidth() {
-        MinecraftClient minecraftClient = MinecraftClient.getInstance();
+        Minecraft minecraftClient = Minecraft.getInstance();
         if (minecraftClient == null || minecraftClient.getWindow() == null) {
             return 960;
         }
-        return (int)Math.ceil((double)minecraftClient.getWindow().getFramebufferWidth() / 2.0);
+        return (int)Math.ceil((double)minecraftClient.getWindow().getWidth() / 2.0);
     }
 
     private int getFixedScaledHeight() {
-        MinecraftClient minecraftClient = MinecraftClient.getInstance();
+        Minecraft minecraftClient = Minecraft.getInstance();
         if (minecraftClient == null || minecraftClient.getWindow() == null) {
             return 540;
         }
-        return (int)Math.ceil((double)minecraftClient.getWindow().getFramebufferHeight() / 2.0);
+        return (int)Math.ceil((double)minecraftClient.getWindow().getHeight() / 2.0);
     }
 
     private void ensureInitialized() {
@@ -137,8 +138,8 @@ implements RenderBatchManager.MoluchClient {
     }
 
     public void drawText(FontAtlas FontAtlas2, String string, float f, float f2, float f3, int n, float f4, int n2, float f5) {
-        MinecraftClient minecraftClient = MinecraftClient.getInstance();
-        if (minecraftClient.getFramebuffer() == null) {
+        Minecraft minecraftClient = Minecraft.getInstance();
+        if (minecraftClient.gameRenderer.mainRenderTarget() == null) {
             return;
         }
         if (string == null || string.isEmpty()) {
@@ -173,7 +174,7 @@ implements RenderBatchManager.MoluchClient {
         int n3 = n;
         int n4 = 0;
         while (n4 < string.length()) {
-            MoluchClient MoluchClient2 = this.tryParseColorCode(string, n4, n, n3);
+            ru.white.utils.render.font.MSDFTextRenderer.MoluchClient MoluchClient2 = this.tryParseColorCode(string, n4, n, n3);
             if (MoluchClient2.matched()) {
                 n3 = MoluchClient2.color();
                 n4 += MoluchClient2.skip();
@@ -214,8 +215,8 @@ implements RenderBatchManager.MoluchClient {
     }
 
     public void drawTextFading(FontAtlas FontAtlas2, String string, float f, float f2, float f3, float f4, int n) {
-        MinecraftClient minecraftClient = MinecraftClient.getInstance();
-        if (minecraftClient.getFramebuffer() == null) {
+        Minecraft minecraftClient = Minecraft.getInstance();
+        if (minecraftClient.gameRenderer.mainRenderTarget() == null) {
             return;
         }
         if (string == null || string.isEmpty()) {
@@ -252,7 +253,7 @@ implements RenderBatchManager.MoluchClient {
         int n4 = 0;
         while (n4 < string.length()) {
             float f8;
-            MoluchClient MoluchClient2 = this.trySkipColorCode(string, n4);
+            ru.white.utils.render.font.MSDFTextRenderer.MoluchClient MoluchClient2 = this.trySkipColorCode(string, n4);
             if (MoluchClient2.matched()) {
                 n4 += MoluchClient2.skip();
                 continue;
@@ -288,8 +289,8 @@ implements RenderBatchManager.MoluchClient {
     }
 
     public void drawTextFadingReverse(FontAtlas FontAtlas2, String string, float f, float f2, float f3, float f4, int n) {
-        MinecraftClient minecraftClient = MinecraftClient.getInstance();
-        if (minecraftClient.getFramebuffer() == null) {
+        Minecraft minecraftClient = Minecraft.getInstance();
+        if (minecraftClient.gameRenderer.mainRenderTarget() == null) {
             return;
         }
         if (string == null || string.isEmpty()) {
@@ -329,7 +330,7 @@ implements RenderBatchManager.MoluchClient {
         int n4 = 0;
         while (n4 < string.length()) {
             float f11;
-            MoluchClient MoluchClient2 = this.trySkipColorCode(string, n4);
+            ru.white.utils.render.font.MSDFTextRenderer.MoluchClient MoluchClient2 = this.trySkipColorCode(string, n4);
             if (MoluchClient2.matched()) {
                 n4 += MoluchClient2.skip();
                 continue;
@@ -369,8 +370,8 @@ implements RenderBatchManager.MoluchClient {
     }
 
     public void drawTextRightAlignFadeLeft(FontAtlas FontAtlas2, String string, float f, float f2, float f3, float f4, int n) {
-        MinecraftClient minecraftClient = MinecraftClient.getInstance();
-        if (minecraftClient.getFramebuffer() == null) {
+        Minecraft minecraftClient = Minecraft.getInstance();
+        if (minecraftClient.gameRenderer.mainRenderTarget() == null) {
             return;
         }
         if (string == null || string.isEmpty()) {
@@ -412,7 +413,7 @@ implements RenderBatchManager.MoluchClient {
         int n4 = 0;
         while (n4 < string.length()) {
             FontGlyph illiilliliillilliiliilililliilliillililliilill2;
-            MoluchClient MoluchClient2 = this.trySkipColorCode(string, n4);
+            ru.white.utils.render.font.MSDFTextRenderer.MoluchClient MoluchClient2 = this.trySkipColorCode(string, n4);
             if (MoluchClient2.matched()) {
                 n4 += MoluchClient2.skip();
                 continue;
@@ -452,8 +453,8 @@ implements RenderBatchManager.MoluchClient {
     }
 
     public void drawTextRotatedAroundPoint(FontAtlas FontAtlas2, String string, float f, float f2, float f3, int n, float f4, int n2, float f5, float f6, float f7) {
-        MinecraftClient minecraftClient = MinecraftClient.getInstance();
-        if (minecraftClient.getFramebuffer() == null) {
+        Minecraft minecraftClient = Minecraft.getInstance();
+        if (minecraftClient.gameRenderer.mainRenderTarget() == null) {
             return;
         }
         if (string == null || string.isEmpty()) {
@@ -482,7 +483,7 @@ implements RenderBatchManager.MoluchClient {
         int n3 = n;
         int n4 = 0;
         while (n4 < string.length()) {
-            MoluchClient MoluchClient2 = this.tryParseColorCode(string, n4, n, n3);
+            ru.white.utils.render.font.MSDFTextRenderer.MoluchClient MoluchClient2 = this.tryParseColorCode(string, n4, n, n3);
             if (MoluchClient2.matched()) {
                 n3 = MoluchClient2.color();
                 n4 += MoluchClient2.skip();
@@ -534,8 +535,8 @@ implements RenderBatchManager.MoluchClient {
             this.currentAtlas = null;
             return;
         }
-        MinecraftClient minecraftClient = MinecraftClient.getInstance();
-        if (minecraftClient.getFramebuffer() == null) {
+        Minecraft minecraftClient = Minecraft.getInstance();
+        if (minecraftClient.gameRenderer.mainRenderTarget() == null) {
             this.batchedChars = 0;
             this.currentAtlas = null;
             return;
@@ -547,7 +548,7 @@ implements RenderBatchManager.MoluchClient {
             return;
         }
         try {
-            gpuTexture = abstractTexture.getGlTexture();
+            gpuTexture = abstractTexture.getTexture();
         }
         catch (Exception exception) {
             this.batchedChars = 0;
@@ -596,14 +597,14 @@ implements RenderBatchManager.MoluchClient {
         if (this.chunks.isEmpty()) {
             return;
         }
-        GpuSampler gpuSampler = RenderSystem.getSamplerCache().get(FilterMode.LINEAR);
-        renderPass.setPipeline(PIPELINE);
-        renderPass.setVertexBuffer(0, this.dummyVertexBuffer);
+        GpuSampler gpuSampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
+        renderPass.setPipeline(com.mojang.blaze3d.systems.RenderSystem.getCompiledPipeline(PIPELINE));
+        renderPass.setVertexBuffer(0, this.dummyVertexBuffer.slice());
         for (iiliilliliilliliilliliillilliililliililiililli iiliilliliilliliilliliillilliililliililiililli2 : this.chunks) {
             if (iiliilliliilliliilliliillilliililliililiililli2.view().isClosed()) continue;
-            renderPass.bindTexture("Sampler0", iiliilliliilliliilliliillilliililliililiililli2.view(), gpuSampler);
+            renderPass.setUniform("Sampler0", iiliilliliilliliilliliillilliililliililiililli2.view(), gpuSampler);
             renderPass.setUniform("FontData", iiliilliliilliliilliliillilliililliililiililli2.buffer());
-            renderPass.draw(0, iiliilliliilliliilliliillilliililliililiililli2.count() * 6);
+            renderPass.draw(iiliilliliilliliilliliillilliililliililiililli2.count() * 6, 1, 0, 0);
         }
         this.chunks.clear();
     }
@@ -663,7 +664,7 @@ implements RenderBatchManager.MoluchClient {
         int n = 0;
         while (n < string.length()) {
             FontGlyph illiilliliillilliiliilililliilliillililliilill2;
-            MoluchClient MoluchClient2 = this.trySkipColorCode(string, n);
+            ru.white.utils.render.font.MSDFTextRenderer.MoluchClient MoluchClient2 = this.trySkipColorCode(string, n);
             if (MoluchClient2.matched()) {
                 n += MoluchClient2.skip();
                 continue;
@@ -725,10 +726,10 @@ implements RenderBatchManager.MoluchClient {
         return string3;
     }
 
-    private MoluchClient tryParseColorCode(String string, int n, int n2, int n3) {
+    private ru.white.utils.render.font.MSDFTextRenderer.MoluchClient tryParseColorCode(String string, int n, int n2, int n3) {
         TextFormatUtils.MoluchClient MoluchClient2 = TextFormatUtils.parseTag(string, n, n2);
         if (MoluchClient2 != null) {
-            return new MoluchClient(MoluchClient2.length(), MoluchClient2.color(), true);
+            return new ru.white.utils.render.font.MSDFTextRenderer.MoluchClient(MoluchClient2.length(), MoluchClient2.color(), true);
         }
         int n4 = string.codePointAt(n);
         int n5 = Character.charCount(n4);
@@ -739,7 +740,7 @@ implements RenderBatchManager.MoluchClient {
                 try {
                     String string2 = string.substring(n + n5 + 1, n + n5 + 7);
                     int n8 = 0xFF000000 | Integer.parseInt(string2, 16);
-                    return new MoluchClient(n5 + 7, n8, true);
+                    return new ru.white.utils.render.font.MSDFTextRenderer.MoluchClient(n5 + 7, n8, true);
                 }
                 catch (Exception exception) {
                     // empty catch block
@@ -747,13 +748,13 @@ implements RenderBatchManager.MoluchClient {
             }
             if ((n6 = LEGACY_CODE_CHARS.indexOf(Character.toLowerCase((char)n7))) >= 0) {
                 int n9 = n6 < 16 ? LEGACY_COLORS[n6] : (n6 == 21 ? n2 : n3);
-                return new MoluchClient(n5 + Character.charCount(n7), n9, true);
+                return new ru.white.utils.render.font.MSDFTextRenderer.MoluchClient(n5 + Character.charCount(n7), n9, true);
             }
         }
-        return new MoluchClient(0, n3, false);
+        return new ru.white.utils.render.font.MSDFTextRenderer.MoluchClient(0, n3, false);
     }
 
-    private MoluchClient trySkipColorCode(String string, int n) {
+    private ru.white.utils.render.font.MSDFTextRenderer.MoluchClient trySkipColorCode(String string, int n) {
         return this.tryParseColorCode(string, n, 0, 0);
     }
 

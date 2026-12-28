@@ -18,9 +18,9 @@ import ru.white.utils.PotionUsageTracker;
 import java.util.UUID;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.entity.effect.StatusEffects;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 
 @ModuleInfoAnnotation(
    name = "Use Tracker",
@@ -83,8 +83,8 @@ public class UseTrackerModule extends Module {
 
    @PriorityAnnotation
    public void onAttack(AttackTargetEvent var1) {
-      if (var1.getTarget() instanceof PlayerEntity var2 && var2 != mc.player) {
-         this.target = var2.getUuid();
+      if (var1.getTarget() instanceof Player var2 && var2 != mc.player) {
+         this.target = var2.getUUID();
          this.targetName = var2.getName().getString();
          this.lastAttack = System.currentTimeMillis();
          return;
@@ -94,10 +94,10 @@ public class UseTrackerModule extends Module {
    @PriorityAnnotation
    public void onUpdate(TickEvent var1) {
       PotionUsageTracker.tick(var1);
-      if (mc.player != null && mc.world != null) {
-         boolean var2 = mc.player.hasStatusEffect(StatusEffects.NAUSEA);
+      if (mc.player != null && mc.level != null) {
+         boolean var2 = mc.player.hasEffect(MobEffects.NAUSEA);
          if (var2 && !this.wasNausea && this.hasTarget()) {
-            PlayerEntity var3 = this.getTargetPlayer();
+            Player var3 = this.getTargetPlayer();
             if (var3 != null) {
                PotionUsageTracker.trigger(
                   var3, PotionUsageTracker.iiliilliliilliliilliliillilliililliililiililli.NAUSEA
@@ -109,9 +109,9 @@ public class UseTrackerModule extends Module {
       }
    }
 
-   private void onUse(PlayerEntity var1, PotionUsageTracker.iiliilliliilliliilliliillilliililliililiililli var2) {
+   private void onUse(Player var1, PotionUsageTracker.iiliilliliilliliilliliillilliililliililiililli var2) {
       if (this.isEnabled() && this.notifications.getValue()) {
-         if (var1.getUuid().equals(this.target)) {
+         if (var1.getUUID().equals(this.target)) {
             if (this.items.getValue(var2.label)) {
                ToastManager.send(
                   var1.getName().getString() + " — " + var2.label,
@@ -135,8 +135,8 @@ public class UseTrackerModule extends Module {
       return this.target;
    }
 
-   public PlayerEntity getTargetPlayer() {
-      return this.target != null && mc.world != null ? mc.world.getPlayerByUuid(this.target) : null;
+   public Player getTargetPlayer() {
+      return this.target != null && mc.level != null ? mc.level.getPlayerByUUID(this.target) : null;
    }
 
    public int remaining(PotionUsageTracker.iiliilliliilliliilliliillilliililliililiililli var1) {

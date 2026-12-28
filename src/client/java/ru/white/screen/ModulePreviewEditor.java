@@ -19,12 +19,12 @@ import com.mojang.authlib.GameProfile;
 import java.util.UUID;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.network.OtherClientPlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.util.Hand;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.player.RemotePlayer;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.Vec3;
 
 @Environment(EnvType.CLIENT)
 public final class ModulePreviewEditor implements GuiEditor, MinecraftAccessor {
@@ -41,14 +41,14 @@ public final class ModulePreviewEditor implements GuiEditor, MinecraftAccessor {
    private Module module;
    private ModulePreview preview;
    private boolean restoreEnabled;
-   private OtherClientPlayerEntity dummy;
+   private RemotePlayer dummy;
    private long nextSpawnAt;
    private boolean freeCamera;
    private Rect freeCameraBounds = Rect.EMPTY;
    private boolean draggingCamera;
    private float lastCameraMouseX;
    private float lastCameraMouseY;
-   private Vec3d frozenOrigin;
+   private Vec3 frozenOrigin;
    private double frozenForwardX;
    private double frozenForwardZ;
    private float frozenFacingYaw;
@@ -140,16 +140,16 @@ public final class ModulePreviewEditor implements GuiEditor, MinecraftAccessor {
    }
 
    private void spawnDummy() {
-      if (mc.world != null && mc.player != null) {
+      if (mc.level != null && mc.player != null) {
          this.removeDummy();
-         OtherClientPlayerEntity var1 = new OtherClientPlayerEntity(mc.world, new GameProfile(DUMMY_UUID, "SKUIK_PREVIEW"));
-         Vec3d var2 = this.context.anchor();
-         var1.refreshPositionAndAngles(var2.x, var2.y, var2.z, this.facingYaw(), 0.0F);
-         var1.setStackInHand(Hand.MAIN_HAND, new ItemStack(Items.NETHERITE_SWORD));
-         var1.setStackInHand(Hand.OFF_HAND, new ItemStack(Items.TOTEM_OF_UNDYING));
+         RemotePlayer var1 = new RemotePlayer(mc.level, new GameProfile(DUMMY_UUID, "SKUIK_PREVIEW"));
+         Vec3 var2 = this.context.anchor();
+         var1.snapTo(var2.x, var2.y, var2.z, this.facingYaw(), 0.0F);
+         var1.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.NETHERITE_SWORD));
+         var1.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.TOTEM_OF_UNDYING));
          var1.setHealth(20.0F);
          var1.setAbsorptionAmount(0.0F);
-         mc.world.addEntity(var1);
+         mc.level.addEntity(var1);
          this.dummy = var1;
          this.context.setDummy(var1);
       }
@@ -168,7 +168,7 @@ public final class ModulePreviewEditor implements GuiEditor, MinecraftAccessor {
       if (this.frozenOrigin != null) {
          return this.frozenFacingYaw;
       } else {
-         return mc.player == null ? 0.0F : MathHelper.wrapDegrees(mc.player.getYaw() + 180.0F);
+         return mc.player == null ? 0.0F : Mth.wrapDegrees(mc.player.getYRot() + 180.0F);
       }
    }
 
@@ -177,21 +177,21 @@ public final class ModulePreviewEditor implements GuiEditor, MinecraftAccessor {
          PreviewSettings var1 = this.preview.previewSettings();
          float var2 = var1.distance(4.0F);
          float var3 = var1.height(0.0F);
-         Vec3d var4 = this.frozenOrigin != null ? this.frozenOrigin : mc.player.getEntityPos();
+         Vec3 var4 = this.frozenOrigin != null ? this.frozenOrigin : mc.player.position();
          double var5;
          double var7;
          if (this.frozenOrigin != null) {
             var5 = this.frozenForwardX;
             var7 = this.frozenForwardZ;
          } else {
-            double var9 = Math.toRadians((double)mc.player.getYaw());
+            double var9 = Math.toRadians((double)mc.player.getYRot());
             var5 = -Math.sin(var9);
             var7 = Math.cos(var9);
          }
 
          this.context.setDistance(var2);
          this.context.setHeight(var3);
-         this.context.setAnchor(new Vec3d(var4.x + var5 * (double)var2, var4.y + (double)var3, var4.z + var7 * (double)var2));
+         this.context.setAnchor(new Vec3(var4.x + var5 * (double)var2, var4.y + (double)var3, var4.z + var7 * (double)var2));
       }
    }
 
@@ -199,11 +199,11 @@ public final class ModulePreviewEditor implements GuiEditor, MinecraftAccessor {
       this.freeCamera = var1;
       this.draggingCamera = false;
       if (var1 && mc.player != null) {
-         double var2 = Math.toRadians((double)mc.player.getYaw());
-         this.frozenOrigin = mc.player.getEntityPos();
+         double var2 = Math.toRadians((double)mc.player.getYRot());
+         this.frozenOrigin = mc.player.position();
          this.frozenForwardX = -Math.sin(var2);
          this.frozenForwardZ = Math.cos(var2);
-         this.frozenFacingYaw = MathHelper.wrapDegrees(mc.player.getYaw() + 180.0F);
+         this.frozenFacingYaw = Mth.wrapDegrees(mc.player.getYRot() + 180.0F);
       } else {
          this.frozenOrigin = null;
       }
@@ -215,31 +215,31 @@ public final class ModulePreviewEditor implements GuiEditor, MinecraftAccessor {
          float var4 = (var2 - this.lastCameraMouseY) * 0.6F;
          this.lastCameraMouseX = var1;
          this.lastCameraMouseY = var2;
-         float var5 = mc.player.getYaw() + var3;
-         float var6 = MathHelper.clamp(mc.player.getPitch() + var4, -90.0F, 90.0F);
-         mc.player.setYaw(var5);
-         mc.player.setPitch(var6);
-         mc.player.lastYaw = var5;
-         mc.player.lastPitch = var6;
-         mc.player.setHeadYaw(var5);
+         float var5 = mc.player.getYRot() + var3;
+         float var6 = Mth.clamp(mc.player.getXRot() + var4, -90.0F, 90.0F);
+         mc.player.setYRot(var5);
+         mc.player.setXRot(var6);
+         mc.player.yRotO = var5;
+         mc.player.xRotO = var6;
+         mc.player.setYHeadRot(var5);
       }
    }
 
    private void updatePreview() {
       if (this.active && this.preview != null) {
-         if (mc.world != null && mc.player != null) {
+         if (mc.level != null && mc.player != null) {
             this.updateAnchor();
             if (this.preview.previewNeedsDummy()) {
                if (this.dummy == null || this.dummy.isRemoved()) {
                   this.spawnDummy();
                } else if (!this.preview.previewControlsDummy()) {
-                  Vec3d var1 = this.context.anchor();
-                  this.dummy.setPosition(var1.x, var1.y, var1.z);
+                  Vec3 var1 = this.context.anchor();
+                  this.dummy.setPos(var1.x, var1.y, var1.z);
                   float var2 = this.facingYaw();
-                  this.dummy.setYaw(var2);
-                  this.dummy.setBodyYaw(var2);
-                  this.dummy.setHeadYaw(var2);
-                  this.dummy.setPitch(0.0F);
+                  this.dummy.setYRot(var2);
+                  this.dummy.setYBodyRot(var2);
+                  this.dummy.setYHeadRot(var2);
+                  this.dummy.setXRot(0.0F);
                }
             }
 

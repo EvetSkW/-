@@ -19,7 +19,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.Mth;
 import org.lwjgl.opengl.GL11;
 
 @Environment(EnvType.CLIENT)
@@ -67,7 +67,7 @@ public final class ColorUtils {
    }
 
    public static int getHealthColor(float var0, float var1) {
-      float var2 = MathHelper.clamp(var0 / var1, 0.0F, 1.0F);
+      float var2 = Mth.clamp(var0 / var1, 0.0F, 1.0F);
       return var2 <= 0.5F
          ? interpolateColor2(new Color(255, 0, 0).getRGB(), new Color(255, 255, 0).getRGB(), var2 / 0.5F)
          : interpolateColor2(new Color(255, 255, 0).getRGB(), new Color(0, 255, 0).getRGB(), (var2 - 0.5F) / 0.5F);
@@ -98,7 +98,7 @@ public final class ColorUtils {
    }
 
    public static int interpolateColor2(int var0, int var1, float var2) {
-      var2 = MathHelper.clamp(var2, 0.0F, 1.0F);
+      var2 = Mth.clamp(var2, 0.0F, 1.0F);
       Color var3 = new Color(var0, true);
       Color var4 = new Color(var1, true);
       int var5 = (int)((float)var3.getRed() + (float)(var4.getRed() - var3.getRed()) * var2);
@@ -158,7 +158,7 @@ public final class ColorUtils {
    }
 
    public static int reAlphaInt(int var0, int var1) {
-      return MathHelper.clamp(var1, 0, 255) << 24 | var0 & 16777215;
+      return Mth.clamp(var1, 0, 255) << 24 | var0 & 16777215;
    }
 
    public static int swapAlpha(int var0, float var1) {
@@ -178,12 +178,12 @@ public final class ColorUtils {
    }
 
    public static Color TwoColoreffect(Color var0, Color var1, double var2) {
-      float var4 = MathHelper.clamp((float)Math.sin((Math.PI * 6) * (var2 / 4.0 % 1.0)) / 2.0F + 0.5F, 0.0F, 1.0F);
+      float var4 = Mth.clamp((float)Math.sin((Math.PI * 6) * (var2 / 4.0 % 1.0)) / 2.0F + 0.5F, 0.0F, 1.0F);
       return new Color(
-         MathHelper.lerp((float)var0.getRed() / 255.0F, (float)var1.getRed() / 255.0F, var4),
-         MathHelper.lerp((float)var0.getGreen() / 255.0F, (float)var1.getGreen() / 255.0F, var4),
-         MathHelper.lerp((float)var0.getBlue() / 255.0F, (float)var1.getBlue() / 255.0F, var4),
-         MathHelper.lerp((float)var0.getAlpha() / 255.0F, (float)var1.getAlpha() / 255.0F, var4)
+         Mth.lerp((float)var0.getRed() / 255.0F, (float)var1.getRed() / 255.0F, var4),
+         Mth.lerp((float)var0.getGreen() / 255.0F, (float)var1.getGreen() / 255.0F, var4),
+         Mth.lerp((float)var0.getBlue() / 255.0F, (float)var1.getBlue() / 255.0F, var4),
+         Mth.lerp((float)var0.getAlpha() / 255.0F, (float)var1.getAlpha() / 255.0F, var4)
       );
    }
 
@@ -392,7 +392,7 @@ public final class ColorUtils {
    }
 
    public static int overCol(int var0, int var1, float var2) {
-      float var3 = MathHelper.clamp(var2, 0.0F, 1.0F);
+      float var3 = Mth.clamp(var2, 0.0F, 1.0F);
       return getColorRaw(
          NumberLerp.lerp(red(var0), red(var1), (double)var3),
          NumberLerp.lerp(green(var0), green(var1), (double)var3),
@@ -417,7 +417,7 @@ public final class ColorUtils {
    }
 
    public static int interpolate(int var0, int var1, double var2) {
-      var2 = (double)((float)MathHelper.clamp(var2, 0.0, 1.0));
+      var2 = (double)((float)Mth.clamp(var2, 0.0, 1.0));
       return getColorRaw(
          NumberLerp.lerp(red(var0), red(var1), var2),
          NumberLerp.lerp(green(var0), green(var1), var2),
@@ -536,7 +536,7 @@ public final class ColorUtils {
    public static int gradient(int var0, int var1, int var2, int var3) {
       int var4 = (int)((System.currentTimeMillis() / (long)var3 + (long)var2) % 360L);
       var4 = (var4 > 180 ? 360 - var4 : var4) + 180;
-      int var5 = interpolate(var0, var1, (double)MathHelper.clamp((float)var4 / 180.0F - 1.0F, 0.0F, 1.0F));
+      int var5 = interpolate(var0, var1, (double)Mth.clamp((float)var4 / 180.0F - 1.0F, 0.0F, 1.0F));
       float[] var6 = rgba(var5);
       float[] var7 = Color.RGBtoHSB((int)(var6[0] * 255.0F), (int)(var6[1] * 255.0F), (int)(var6[2] * 255.0F), null);
       var7[1] *= 1.5F;
@@ -562,17 +562,17 @@ public final class ColorUtils {
    }
 
    public static int getColorRaw(int var0, int var1, int var2, int var3) {
-      return MathHelper.clamp(var3, 0, 255) << 24
-         | MathHelper.clamp(var0, 0, 255) << 16
-         | MathHelper.clamp(var1, 0, 255) << 8
-         | MathHelper.clamp(var2, 0, 255);
+      return Mth.clamp(var3, 0, 255) << 24
+         | Mth.clamp(var0, 0, 255) << 16
+         | Mth.clamp(var1, 0, 255) << 8
+         | Mth.clamp(var2, 0, 255);
    }
 
    public static int getColorRaw(float var0, float var1, float var2, float var3) {
-      return MathHelper.clamp(Math.round(var3), 0, 255) << 24
-         | MathHelper.clamp(Math.round(var0), 0, 255) << 16
-         | MathHelper.clamp(Math.round(var1), 0, 255) << 8
-         | MathHelper.clamp(Math.round(var2), 0, 255);
+      return Mth.clamp(Math.round(var3), 0, 255) << 24
+         | Mth.clamp(Math.round(var0), 0, 255) << 16
+         | Mth.clamp(Math.round(var1), 0, 255) << 8
+         | Mth.clamp(Math.round(var2), 0, 255);
    }
 
    public static int getColor(int var0, int var1, int var2) {
@@ -580,10 +580,10 @@ public final class ColorUtils {
    }
 
    private static int computeColor(int var0, int var1, int var2, int var3) {
-      return MathHelper.clamp(var3, 0, 255) << 24
-         | MathHelper.clamp(var0, 0, 255) << 16
-         | MathHelper.clamp(var1, 0, 255) << 8
-         | MathHelper.clamp(var2, 0, 255);
+      return Mth.clamp(var3, 0, 255) << 24
+         | Mth.clamp(var0, 0, 255) << 16
+         | Mth.clamp(var1, 0, 255) << 8
+         | Mth.clamp(var2, 0, 255);
    }
 
    private static String generateKey(int var0, int var1, int var2, int var3) {

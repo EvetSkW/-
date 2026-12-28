@@ -13,8 +13,8 @@ import ru.white.utils.render.font.FontRegistry;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gui.screen.ChatScreen;
-import net.minecraft.item.ItemStack;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.world.item.ItemStack;
 
 @Environment(EnvType.CLIENT)
 public final class InventoryHudRenderer implements HudRenderer {
@@ -26,7 +26,7 @@ public final class InventoryHudRenderer implements HudRenderer {
          boolean var4 = true;
 
          for (int var5 = 9; var5 < 36; var5++) {
-            if (!mc.player.getInventory().getStack(var5).isEmpty()) {
+            if (!mc.player.getInventory().getItem(var5).isEmpty()) {
                var4 = false;
                break;
             }
@@ -34,7 +34,7 @@ public final class InventoryHudRenderer implements HudRenderer {
 
          if (!var4) {
             for (int var21 = 9; var21 < 36; var21++) {
-               this.displayedItems[var21 - 9] = mc.player.getInventory().getStack(var21).copy();
+               this.displayedItems[var21 - 9] = mc.player.getInventory().getItem(var21).copy();
             }
          }
 
@@ -46,7 +46,7 @@ public final class InventoryHudRenderer implements HudRenderer {
          if (var4 && var6 <= 0.01F) {
             if (var1.hideWhenEmpty) {
                var1.active = false;
-            } else if (mc.currentScreen instanceof ChatScreen) {
+            } else if (mc.gui.screen() instanceof ChatScreen) {
                var1.active = false;
             } else {
                float var23 = var2.scaleFor(var1);
@@ -78,7 +78,7 @@ public final class InventoryHudRenderer implements HudRenderer {
                );
 
             for (int var13 = 9; var13 < 36; var13++) {
-               ItemStack var14 = var4 ? this.displayedItems[var13 - 9] : mc.player.getInventory().getStack(var13);
+               ItemStack var14 = var4 ? this.displayedItems[var13 - 9] : mc.player.getInventory().getItem(var13);
                if (var14 == null) {
                   var14 = ItemStack.EMPTY;
                }

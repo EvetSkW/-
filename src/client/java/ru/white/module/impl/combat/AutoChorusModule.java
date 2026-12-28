@@ -11,9 +11,9 @@ import ru.white.utils.math.Timer;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.item.Items;
-import net.minecraft.screen.slot.SlotActionType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.item.Items;
 
 @ModuleInfoAnnotation(
    name = "Auto Chorus",
@@ -30,9 +30,9 @@ public class AutoChorusModule extends Module {
 
    @PriorityAnnotation
    public void onUpdate(TickEvent var1) {
-      if (mc.player != null && mc.interactionManager != null && mc.world != null) {
+      if (mc.player != null && mc.gameMode != null && mc.level != null) {
          LivingEntity var2 = AttackAura.target;
-         boolean var3 = var2 != null && mc.player.distanceTo(var2) < 5.0F && var2.isUsingItem() && var2.getActiveItem().isOf(Items.CHORUS_FRUIT);
+         boolean var3 = var2 != null && mc.player.distanceTo(var2) < 5.0F && var2.isUsingItem() && var2.getUseItem().is(Items.CHORUS_FRUIT);
          if (!var3) {
             this.eatTimer.reset();
             if (this.usingChorus) {
@@ -73,28 +73,28 @@ public class AutoChorusModule extends Module {
          this.previousSlot = mc.player.getInventory().getSelectedSlot();
          if (this.chorusSlot < 9) {
             mc.player.getInventory().setSelectedSlot(this.chorusSlot);
-            mc.interactionManager.syncSelectedSlot();
+            mc.gameMode.ensureHasSentCarriedItem();
          } else {
-            mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId, this.chorusSlot, this.previousSlot, SlotActionType.SWAP, mc.player);
+            mc.gameMode.handleContainerInput(mc.player.inventoryMenu.containerId, this.chorusSlot, this.previousSlot, ContainerInput.SWAP, mc.player);
          }
 
          this.chorusTarget = var1;
          this.usingChorus = true;
-         mc.options.useKey.setPressed(true);
+         mc.options.keyUse.setDown(true);
       }
    }
 
    private void stopEating() {
       if (mc.options != null) {
-         mc.options.useKey.setPressed(false);
+         mc.options.keyUse.setDown(false);
       }
 
-      if (mc.player != null && mc.interactionManager != null && this.chorusSlot != -1) {
+      if (mc.player != null && mc.gameMode != null && this.chorusSlot != -1) {
          if (this.chorusSlot < 9) {
             mc.player.getInventory().setSelectedSlot(this.previousSlot);
-            mc.interactionManager.syncSelectedSlot();
+            mc.gameMode.ensureHasSentCarriedItem();
          } else {
-            mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId, this.chorusSlot, this.previousSlot, SlotActionType.SWAP, mc.player);
+            mc.gameMode.handleContainerInput(mc.player.inventoryMenu.containerId, this.chorusSlot, this.previousSlot, ContainerInput.SWAP, mc.player);
          }
       }
 
@@ -106,7 +106,7 @@ public class AutoChorusModule extends Module {
 
    private int findChorus() {
       for (int var1 = 0; var1 < 36; var1++) {
-         if (mc.player.getInventory().getStack(var1).isOf(Items.CHORUS_FRUIT)) {
+         if (mc.player.getInventory().getItem(var1).is(Items.CHORUS_FRUIT)) {
             return var1;
          }
       }

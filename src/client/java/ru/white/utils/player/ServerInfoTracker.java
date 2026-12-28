@@ -7,14 +7,14 @@ import ru.white.utils.math.PulseTimer;
 import java.util.Objects;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.network.packet.Packet;
-import net.minecraft.network.packet.s2c.play.WorldTimeUpdateS2CPacket;
-import net.minecraft.scoreboard.Scoreboard;
-import net.minecraft.scoreboard.ScoreboardDisplaySlot;
-import net.minecraft.scoreboard.ScoreboardEntry;
-import net.minecraft.scoreboard.ScoreboardObjective;
-import net.minecraft.scoreboard.Team;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientboundSetTimePacket;
+import net.minecraft.util.Mth;
+import net.minecraft.world.scores.DisplaySlot;
+import net.minecraft.world.scores.Objective;
+import net.minecraft.world.scores.PlayerScoreEntry;
+import net.minecraft.world.scores.PlayerTeam;
+import net.minecraft.world.scores.Scoreboard;
 import org.apache.commons.lang3.StringUtils;
 
 @Environment(EnvType.CLIENT)
@@ -40,11 +40,11 @@ public final class ServerInfoTracker implements MinecraftAccessor {
       Objects.requireNonNull(var10000);
       Object var1 = var10000;
       switch (var1) {
-         case WorldTimeUpdateS2CPacket var3:
+         case ClientboundSetTimePacket var3:
             long var4 = System.nanoTime();
             float var6 = 20.0F;
             float var7 = var6 * (1.0E9F / (float)(var4 - timestamp));
-            TPS = MathHelper.clamp(var7, 0.0F, var6);
+            TPS = Mth.clamp(var7, 0.0F, var6);
             timestamp = var4;
             break;
          default:
@@ -53,13 +53,13 @@ public final class ServerInfoTracker implements MinecraftAccessor {
    }
 
    public static boolean nullCheck() {
-      return mc.player == null || mc.world == null;
+      return mc.player == null || mc.level == null;
    }
 
    private static String getServer() {
-      if (!nullCheck() && mc.getNetworkHandler() != null && mc.getNetworkHandler().getServerInfo() != null && mc.getNetworkHandler().getBrand() != null) {
-         String var0 = mc.getNetworkHandler().getServerInfo().address.toLowerCase();
-         String var1 = mc.getNetworkHandler().getBrand().toLowerCase();
+      if (!nullCheck() && mc.getConnection() != null && mc.getConnection().getServerData() != null && mc.getConnection().serverBrand() != null) {
+         String var0 = mc.getConnection().getServerData().ip.toLowerCase();
+         String var1 = mc.getConnection().serverBrand().toLowerCase();
          if (var1.contains("botfilter")) {
             return "FunTime";
          } else if (var1.contains("§6spooky§ccore")) {
@@ -75,8 +75,8 @@ public final class ServerInfoTracker implements MinecraftAccessor {
    }
 
    private static int getAnarchyMode() {
-      Scoreboard var0 = mc.world.getScoreboard();
-      ScoreboardObjective var1 = var0.getObjectiveForSlot(ScoreboardDisplaySlot.SIDEBAR);
+      Scoreboard var0 = mc.level.getScoreboard();
+      Objective var1 = var0.getDisplayObjective(DisplaySlot.SIDEBAR);
       String var2 = server;
       switch (var2) {
          case "FunTime":
@@ -88,8 +88,8 @@ public final class ServerInfoTracker implements MinecraftAccessor {
             }
             break;
          case "HolyWorld":
-            for (ScoreboardEntry var5 : var0.getScoreboardEntries(var1)) {
-               String var6 = Team.decorateName(var0.getScoreHolderTeam(var5.owner()), var5.name()).getString();
+            for (PlayerScoreEntry var5 : var0.listPlayerScores(var1)) {
+               String var6 = PlayerTeam.formatNameForTeam(var0.getPlayersTeam(var5.owner()), var5.ownerName()).getString();
                if (!var6.isEmpty()) {
                   String var7 = StringUtils.substringBetween(var6, "#", " -◆-");
                   if (var7 != null && !var7.isEmpty()) {
@@ -107,9 +107,9 @@ public final class ServerInfoTracker implements MinecraftAccessor {
    }
 
    private static boolean inPvp() {
-      return mc.inGameHud
-         .getBossBarHud()
-         .bossBars
+      return mc.gui.hud
+         .getBossOverlay()
+         .events
          .values()
          .stream()
          .map(var0 -> var0.getName().getString().toLowerCase())
@@ -117,9 +117,9 @@ public final class ServerInfoTracker implements MinecraftAccessor {
    }
 
    private static boolean inPvpEnd() {
-      return mc.inGameHud
-         .getBossBarHud()
-         .bossBars
+      return mc.gui.hud
+         .getBossOverlay()
+         .events
          .values()
          .stream()
          .map(var0 -> var0.getName().getString().toLowerCase())
@@ -127,7 +127,7 @@ public final class ServerInfoTracker implements MinecraftAccessor {
    }
 
    public static String getWorldType() {
-      return mc.world.getRegistryKey().getValue().getPath();
+      return mc.level.dimension().identifier().getPath();
    }
 
    public static boolean isCopyTime() {

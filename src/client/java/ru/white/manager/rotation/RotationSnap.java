@@ -11,9 +11,9 @@ import ru.white.utils.player.PlayerUtil;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
 
 @Environment(EnvType.CLIENT)
 public class RotationSnap implements AttackAuraListener {
@@ -28,9 +28,9 @@ public class RotationSnap implements AttackAuraListener {
 
    private void snap360(AttackAura var1, LivingEntity var2, float[] var3) {
       boolean var4 = CombatUtils.shouldAttack(var2, false, true, true, -100L, var3);
-      Vec3d var5 = PlayerUtil.getVector3(var2);
+      Vec3 var5 = PlayerUtil.getVector3(var2);
       float var6 = (float)Math.toDegrees(Math.atan2(-var5.x, var5.z));
-      float var7 = (float)MathHelper.clamp(-Math.toDegrees(Math.atan2(var5.y, Math.hypot(var5.x, var5.z))), -90.0, 90.0);
+      float var7 = (float)Mth.clamp(-Math.toDegrees(Math.atan2(var5.y, Math.hypot(var5.x, var5.z))), -90.0, 90.0);
       float var8 = RenderMathUtils.randomLerp(80.0F, 90.0F);
       float var9 = RenderMathUtils.randomLerp(80.0F, 90.0F);
       float var10 = (float)Math.cos((double)System.currentTimeMillis() / 30.0);
@@ -68,15 +68,15 @@ public class RotationSnap implements AttackAuraListener {
    }
 
    private void fov(AttackAura var1, LivingEntity var2, boolean var3) {
-      Vec3d var4 = RaycastUtils.getBestVector3dOnEntityBox(var2.getBoundingBox(), false)
+      Vec3 var4 = RaycastUtils.getBestVector3dOnEntityBox(var2.getBoundingBox(), false)
          .add(
             0.3F * Math.sin((double)System.currentTimeMillis() / 50.0),
             0.1F * Math.sin((double)System.currentTimeMillis() / 50.0) + 0.3F * Math.cos((double)System.currentTimeMillis() / 50.0),
             0.3F * Math.cos((double)System.currentTimeMillis() / 50.0)
          )
-         .subtract(mc.player.getEyePos());
+         .subtract(mc.player.getEyePosition());
       float var5 = (float)Math.toDegrees(Math.atan2(-var4.x, var4.z));
-      float var6 = (float)MathHelper.clamp(-Math.toDegrees(Math.atan2(var4.y, Math.hypot(var4.x, var4.z))), -90.0, 90.0);
+      float var6 = (float)Mth.clamp(-Math.toDegrees(Math.atan2(var4.y, Math.hypot(var4.x, var4.z))), -90.0, 90.0);
       float var7 = (float)Math.cos((double)System.currentTimeMillis() / 40.0) * 4.0F;
       float var8 = (float)Math.sin((double)System.currentTimeMillis() / 70.0) * 4.0F;
       if (!var3 || var1.getTargetFov(var2) >= (double)var1.fov.getValue().floatValue()) {

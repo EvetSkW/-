@@ -13,9 +13,9 @@ import ru.white.utils.render.font.FontRegistry;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gui.screen.ChatScreen;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 @Environment(EnvType.CLIENT)
 public final class TotemHudWidget implements HudRenderer {
@@ -38,7 +38,7 @@ public final class TotemHudWidget implements HudRenderer {
       this.pop.set(1.0);
       this.widthAnim = 0.0F;
       this.lastCount = -1;
-      this.iconStack = Items.TOTEM_OF_UNDYING.getDefaultStack();
+      this.iconStack = Items.TOTEM_OF_UNDYING.getDefaultInstance();
    }
 
    public void onRender(HudElementSetting var1, HudSettingsModule var2, RenderContextEvent var3) {
@@ -47,7 +47,7 @@ public final class TotemHudWidget implements HudRenderer {
          this.count = this.countTotems(var4, false);
          int var5 = var4 ? 0 : this.countTotems(true, true);
          this.iconStack = this.pickIconStack(var4, var5);
-         boolean var6 = mc.currentScreen instanceof ChatScreen;
+         boolean var6 = mc.gui.screen() instanceof ChatScreen;
          boolean var7 = this.count <= 0;
          boolean var8 = !var7 || !var1.hideWhenEmpty || var6;
          this.visibility.update();
@@ -134,17 +134,17 @@ public final class TotemHudWidget implements HudRenderer {
       int var3 = 0;
 
       for (int var4 = 0; var4 < 36; var4++) {
-         var3 += this.totemsIn(mc.player.getInventory().getStack(var4), var1, var2);
+         var3 += this.totemsIn(mc.player.getInventory().getItem(var4), var1, var2);
       }
 
-      return var3 + this.totemsIn(mc.player.getOffHandStack(), var1, var2);
+      return var3 + this.totemsIn(mc.player.getOffhandItem(), var1, var2);
    }
 
    private int totemsIn(ItemStack var1, boolean var2, boolean var3) {
       if (var1.getItem() != Items.TOTEM_OF_UNDYING) {
          return 0;
       } else {
-         boolean var4 = var1.hasGlint();
+         boolean var4 = var1.hasFoil();
          if (var3) {
             return var4 ? var1.getCount() : 0;
          } else {
@@ -155,17 +155,17 @@ public final class TotemHudWidget implements HudRenderer {
 
    private ItemStack pickIconStack(boolean var1, int var2) {
       for (int var3 = 0; var3 < 36; var3++) {
-         ItemStack var4 = mc.player.getInventory().getStack(var3);
-         if (var4.getItem() == Items.TOTEM_OF_UNDYING && (!var4.hasGlint() || var1)) {
+         ItemStack var4 = mc.player.getInventory().getItem(var3);
+         if (var4.getItem() == Items.TOTEM_OF_UNDYING && (!var4.hasFoil() || var1)) {
             return var4;
          }
       }
 
-      ItemStack var6 = mc.player.getOffHandStack();
-      if (var6.getItem() != Items.TOTEM_OF_UNDYING || var6.hasGlint() && !var1) {
+      ItemStack var6 = mc.player.getOffhandItem();
+      if (var6.getItem() != Items.TOTEM_OF_UNDYING || var6.hasFoil() && !var1) {
          if (!var1 && var2 > 0) {
             for (int var7 = 0; var7 < 36; var7++) {
-               ItemStack var5 = mc.player.getInventory().getStack(var7);
+               ItemStack var5 = mc.player.getInventory().getItem(var7);
                if (var5.getItem() == Items.TOTEM_OF_UNDYING) {
                   return var5;
                }
@@ -176,7 +176,7 @@ public final class TotemHudWidget implements HudRenderer {
             }
          }
 
-         return Items.TOTEM_OF_UNDYING.getDefaultStack();
+         return Items.TOTEM_OF_UNDYING.getDefaultInstance();
       } else {
          return var6;
       }

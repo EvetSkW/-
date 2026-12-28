@@ -5,7 +5,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 import ru.white.MoluchClient;
 import ru.white.config.ConfigManager;
 import ru.white.module.api.Module;
@@ -79,8 +79,8 @@ public class UnHookModule extends Module {
       confirmed = true;
       deepMode = deep;
 
-      MinecraftClient mc = MinecraftClient.getInstance();
-      if (mc != null) mc.setScreen(null);
+      Minecraft mc = Minecraft.getInstance();
+      if (mc != null) mc.gui.setScreen(null);
 
       module.setEnabled(true, false);
    }
@@ -117,9 +117,9 @@ public class UnHookModule extends Module {
          setEnabled(false, false);
          cancelling = false;
 
-         MinecraftClient mc = MinecraftClient.getInstance();
+         Minecraft mc = Minecraft.getInstance();
          if (mc != null) {
-            mc.setScreen(new UnHookConfirmScreen(mc.currentScreen));
+            mc.gui.setScreen(new UnHookConfirmScreen(mc.gui.screen()));
          }
          return;
       }
@@ -161,7 +161,7 @@ public class UnHookModule extends Module {
       clearChat();
 
       if (mc != null && mc.player != null) {
-         mc.setScreen(new UnHookAlertScreen(code));
+         mc.gui.setScreen(new UnHookAlertScreen(code));
          shouldShowAlert = false;
       }
    }
@@ -203,9 +203,9 @@ public class UnHookModule extends Module {
       code = "";
       deepMode = false;
 
-      MinecraftClient mc = MinecraftClient.getInstance();
-      if (mc != null && mc.currentScreen instanceof UnHookAlertScreen) {
-         mc.setScreen(null);
+      Minecraft mc = Minecraft.getInstance();
+      if (mc != null && mc.gui.screen() instanceof UnHookAlertScreen) {
+         mc.gui.setScreen(null);
       }
    }
 
@@ -224,9 +224,9 @@ public class UnHookModule extends Module {
    }
 
    private void clearChat() {
-      MinecraftClient mc = MinecraftClient.getInstance();
-      if (mc != null && mc.inGameHud != null && mc.inGameHud.getChatHud() != null) {
-         mc.inGameHud.getChatHud().clear(false);
+      Minecraft mc = Minecraft.getInstance();
+      if (mc != null && mc.gui != null && mc.gui.hud.getChat() != null) {
+         mc.gui.hud.getChat().clearMessages(false);
       }
    }
 

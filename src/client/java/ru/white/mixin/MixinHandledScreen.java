@@ -1,30 +1,29 @@
 package ru.white.mixin;
 
 import ru.white.MoluchClient;
-
+import com.mojang.blaze3d.platform.InputConstants;
 import java.util.ArrayList;
 import java.util.Map;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.Click;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.screen.ingame.GenericContainerScreen;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.client.gui.screen.ingame.InventoryScreen;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.input.KeyInput;
-import net.minecraft.client.util.InputUtil;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.screen.GenericContainerScreenHandler;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.screen.slot.Slot;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.text.Text;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.ContainerScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
-import org.lwjgl.glfw.GLFW;
+import org.lwjgl.sdl.SDLMouse;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -41,24 +40,24 @@ import ru.white.utils.render.ChestSortRenderer;
 import ru.white.module.impl.utils.ItemScrollerModule;
 
 @Environment(EnvType.CLIENT)
-@Mixin({HandledScreen.class})
-public abstract class MixinHandledScreen<T extends ScreenHandler> extends Screen {
+@Mixin({AbstractContainerScreen.class})
+public abstract class MixinHandledScreen<T extends AbstractContainerMenu> extends Screen {
    @Shadow
    @Final
-   protected T handler;
+   protected T menu;
    @Shadow
    @Nullable
-   protected Slot focusedSlot;
+   protected Slot hoveredSlot;
    private long time = 0L;
    @Unique
    private static final int PRESET_BUTTON_SIZE = 18;
    @Unique
-   private ButtonWidget presetButton;
+   private Button presetButton;
 
    @Shadow
-   protected abstract void onMouseClick(Slot var1, int var2, int var3, SlotActionType var4);
+   protected abstract void slotClicked(Slot var1, int var2, int var3, ContainerInput var4);
 
-   protected MixinHandledScreen(Text var1) {
+   protected MixinHandledScreen(Component var1) {
       super(var1);
    }
 
@@ -69,14 +68,14 @@ public abstract class MixinHandledScreen<T extends ScreenHandler> extends Screen
    private void initPresetButton(CallbackInfo var1) {
       if (UnHookModule.unhooked) return;
 
-      if (((Object)this) instanceof InventoryScreen && this.client != null) {
+      if (((Object)this) instanceof InventoryScreen && this.minecraft != null) {
          HandledScreenAccessor var2 = (HandledScreenAccessor)((Object)this);
-         this.presetButton = ButtonWidget.builder(
-                         Text.empty(), var1x -> this.client.setScreen(new PresetManagerScreen(this))
+         this.presetButton = Button.builder(
+                         Component.empty(), var1x -> this.minecraft.gui.setScreen(new PresetManagerScreen(this))
                  )
-                 .dimensions(var2.getScreenX() + 151, var2.getScreenY() - 20, 18, 18)
+                 .bounds(var2.getScreenX() + 151, var2.getScreenY() - 20, 18, 18)
                  .build();
-         this.addDrawableChild(this.presetButton);
+         this.addRenderableWidget(this.presetButton);
       }
    }
 
@@ -85,10 +84,10 @@ public abstract class MixinHandledScreen<T extends ScreenHandler> extends Screen
            at = {@At("HEAD")},
            cancellable = true
    )
-   private void clickPresetUi(Click var1, boolean var2, CallbackInfoReturnable<Boolean> var3) {
+   private void clickPresetUi(MouseButtonEvent var1, boolean var2, CallbackInfoReturnable<Boolean> var3) {
       if (UnHookModule.unhooked) return;
 
-      if (((Object)this) instanceof InventoryScreen && this.client != null && var1.button() == 0 && MoluchClient.get() != null) {
+      if (((Object)this) instanceof InventoryScreen && this.minecraft != null && var1.button() == 0 && MoluchClient.get() != null) {
          InventoryPresetManager var4 = MoluchClient.get().inventoryPresetManager();
          if (var4 != null && !var4.activePreset().isEmpty()) {
             HandledScreenAccessor var5 = (HandledScreenAccessor)this;
@@ -141,24 +140,24 @@ public abstract class MixinHandledScreen<T extends ScreenHandler> extends Screen
            at = {@At("HEAD")},
            cancellable = true
    )
-   private void clickChestSortUi(Click var1, boolean var2, CallbackInfoReturnable<Boolean> var3) {
-      if (this.client != null
+   private void clickChestSortUi(MouseButtonEvent var1, boolean var2, CallbackInfoReturnable<Boolean> var3) {
+      if (this.minecraft != null
               && var1.button() == 0
               && MoluchClient.get() != null
               && MoluchClient.get().chestSortManager() != null) {
-         if (ChestSortRenderer.mouseClicked((HandledScreen<?>)(Object)this, var1.x(), var1.y())) {
+         if (ChestSortRenderer.mouseClicked((AbstractContainerScreen<?>)(Object)this, var1.x(), var1.y())) {
             var3.setReturnValue(true);
          }
       }
    }
 
    @Inject(
-           method = {"render"},
+           method = {"extractRenderState"},
            at = {@At("HEAD")}
    )
-   private void renderChestSortUi(DrawContext var1, int var2, int var3, float var4, CallbackInfo var5) {
-      HandledScreen var6 = (HandledScreen)((Object)this);
-      if (this.client != null && var6 instanceof HandledScreen && !(var6 instanceof InventoryScreen)) {
+   private void renderChestSortUi(GuiGraphicsExtractor var1, int var2, int var3, float var4, CallbackInfo var5) {
+      AbstractContainerScreen var6 = (AbstractContainerScreen)((Object)this);
+      if (this.minecraft != null && var6 instanceof AbstractContainerScreen && !(var6 instanceof InventoryScreen)) {
          ChestSortRenderer.render(var1, var6, var2, var3);
       }
    }
@@ -195,7 +194,7 @@ public abstract class MixinHandledScreen<T extends ScreenHandler> extends Screen
    }
 
    @Inject(
-           method = {"render"},
+           method = {"extractRenderState"},
            at = {@At("HEAD")}
    )
    private void onRender(CallbackInfo var1) {
@@ -204,14 +203,14 @@ public abstract class MixinHandledScreen<T extends ScreenHandler> extends Screen
       }
 
       ItemScrollerModule var2 = ItemScrollerModule.getInstance();
-      if (this.client != null && var2.isEnabled()) {
+      if (this.minecraft != null && var2.isEnabled()) {
          boolean var3 = this.hasShiftDown();
-         if (GLFW.glfwGetMouseButton(this.client.getWindow().getHandle(), 0) == 1
+         if ((SDLMouse.SDL_GetMouseState(null, null) & SDLMouse.SDL_BUTTON_LMASK) != 0
                  && var3
-                 && this.focusedSlot != null
-                 && this.focusedSlot.hasStack()
+                 && this.hoveredSlot != null
+                 && this.hoveredSlot.hasItem()
                  && (float)(System.currentTimeMillis() - this.time) > var2.delay.getValue()) {
-            this.onMouseClick(this.focusedSlot, this.focusedSlot.id, 0, SlotActionType.QUICK_MOVE);
+            this.slotClicked(this.hoveredSlot, this.hoveredSlot.index, 0, ContainerInput.QUICK_MOVE);
             this.time = System.currentTimeMillis();
          }
       }
@@ -219,14 +218,14 @@ public abstract class MixinHandledScreen<T extends ScreenHandler> extends Screen
 
    @Unique
    private boolean hasShiftDown() {
-      return InputUtil.isKeyPressed(MinecraftClient.getInstance().getWindow(), 340)
-              || InputUtil.isKeyPressed(MinecraftClient.getInstance().getWindow(), 344);
+      return InputConstants.isKeyDown(InputConstants.KEY_LSHIFT)
+              || InputConstants.isKeyDown(InputConstants.KEY_RSHIFT);
    }
 
    @Unique
    private boolean hasControlDown() {
-      return InputUtil.isKeyPressed(MinecraftClient.getInstance().getWindow(), 341)
-              || InputUtil.isKeyPressed(MinecraftClient.getInstance().getWindow(), 345);
+      return InputConstants.isKeyDown(InputConstants.KEY_LCONTROL)
+              || InputConstants.isKeyDown(InputConstants.KEY_RCONTROL);
    }
 
    @Inject(
@@ -234,31 +233,31 @@ public abstract class MixinHandledScreen<T extends ScreenHandler> extends Screen
            at = {@At("HEAD")},
            cancellable = true
    )
-   private void onKeyPressed(KeyInput var1, CallbackInfoReturnable<Boolean> var2) {
-      if (this.client != null && this.client.player != null) {
+   private void onKeyPressed(KeyEvent var1, CallbackInfoReturnable<Boolean> var2) {
+      if (this.minecraft != null && this.minecraft.player != null) {
          LockSlotModule var3 = MoluchClient.get().moduleManager().get(LockSlotModule.class);
-         if (this.client.options.dropKey.matchesKey(var1)
-                 && this.focusedSlot != null
-                 && this.focusedSlot.hasStack()
+         if (this.minecraft.options.keyDrop.matches(var1)
+                 && this.hoveredSlot != null
+                 && this.hoveredSlot.hasItem()
                  && var3 != null
-                 && var3.isDropProtected(this.focusedSlot.getStack(), this.toInventorySlot(this.focusedSlot.id))) {
+                 && var3.isDropProtected(this.hoveredSlot.getItem(), this.toInventorySlot(this.hoveredSlot.index))) {
             var2.setReturnValue(true);
             var2.cancel();
          } else {
             ItemScrollerModule var4 = ItemScrollerModule.getInstance();
             if (var4 != null && var4.isEnabled()) {
-               if (this.client.options.dropKey.matchesKey(var1)
+               if (this.minecraft.options.keyDrop.matches(var1)
                        && this.hasControlDown()
                        && this.hasShiftDown()
-                       && this.focusedSlot != null
-                       && this.focusedSlot.hasStack()) {
-                  ItemStack var5 = this.focusedSlot.getStack();
+                       && this.hoveredSlot != null
+                       && this.hoveredSlot.hasItem()) {
+                  ItemStack var5 = this.hoveredSlot.getItem();
                   Item var6 = var5.getItem();
 
-                  for (Slot var8 : this.handler.slots) {
-                     int var9 = this.toInventorySlot(var8.id);
-                     if (var8.hasStack() && var8.getStack().getItem() == var6 && (var3 == null || !var3.isDropProtected(var8.getStack(), var9))) {
-                        this.onMouseClick(var8, var8.id, 1, SlotActionType.THROW);
+                  for (Slot var8 : this.menu.slots) {
+                     int var9 = this.toInventorySlot(var8.index);
+                     if (var8.hasItem() && var8.getItem().getItem() == var6 && (var3 == null || !var3.isDropProtected(var8.getItem(), var9))) {
+                        this.slotClicked(var8, var8.index, 1, ContainerInput.THROW);
                      }
                   }
 
@@ -275,8 +274,8 @@ public abstract class MixinHandledScreen<T extends ScreenHandler> extends Screen
       if (((Object)this) instanceof InventoryScreen) {
          return InventoryPresetManager.screenToLogicalSlot(var1);
       } else {
-         if (((Object)this) instanceof GenericContainerScreen var2) {
-            int var3 = ((GenericContainerScreenHandler)var2.getScreenHandler()).getRows() * 9;
+         if (((Object)this) instanceof ContainerScreen var2) {
+            int var3 = ((ChestMenu)var2.getMenu()).getRowCount() * 9;
             int var4 = var1 - var3;
             if (var4 >= 0 && var4 < 27) {
                return 9 + var4;

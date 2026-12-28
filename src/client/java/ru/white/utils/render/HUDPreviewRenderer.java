@@ -21,11 +21,11 @@ import java.util.HashSet;
 import java.util.Set;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import org.joml.Matrix3x2fStack;
 
 @Environment(EnvType.CLIENT)
@@ -164,7 +164,7 @@ public final class HUDPreviewRenderer implements MinecraftAccessor {
       for (String[] var19 : var11) {
          if (var9) {
             DrawUtils.Texture.texture(
-               Identifier.of("client", "textures/watermark/" + var19[0] + ".png"), var21, var1.position.y + (var20 - var7) * 0.5F, var7, var7, var8
+               Identifier.fromNamespaceAndPath("client", "textures/watermark/" + var19[0] + ".png"), var21, var1.position.y + (var20 - var7) * 0.5F, var7, var7, var8
             );
             var21 += var7 + 3.0F * var2;
          }
@@ -248,11 +248,11 @@ public final class HUDPreviewRenderer implements MinecraftAccessor {
             var15 - 3.0F * var3, var19 - 1.5F * var3, var14 + 6.0F * var3, 9.5F * var3, ColorUtils.getColor(255, 0.045F), 4.75F * var3
          );
          FontRegistry.sf_regular.draw(var20[2], var15, var19 + 0.6F * var3, var5, ColorUtils.getColor(200));
-         Matrix3x2fStack var16 = var2.getDrawContext().getMatrices();
+         Matrix3x2fStack var16 = var2.getDrawContext().pose();
          var16.pushMatrix();
          var16.translate(var1.position.x + var8 - 5.0F * var3 - var6, var19);
          var16.scale(var6 / 12.0F, var6 / 12.0F);
-         var2.getDrawContext().drawGuiTexture(RenderPipelines.GUI_TEXTURED, Identifier.ofVanilla(var20[3]), 0, 0, 12, 12, ColorUtils.getColor(255));
+         var2.getDrawContext().blitSprite(RenderPipelines.GUI_TEXTURED, Identifier.withDefaultNamespace(var20[3]), 0, 0, 12, 12, ColorUtils.getColor(255));
          var16.popMatrix();
       }
    }
@@ -322,9 +322,9 @@ public final class HUDPreviewRenderer implements MinecraftAccessor {
       float var6 = 12.0F * var2 + FontRegistry.sf_regular.getWidth(var4, var5);
       float var7 = 16.0F * var2;
       float var8 = 2.0F;
-      float var9 = (float)mc.getWindow().getScaleFactor();
+      float var9 = (float)mc.getWindow().getGuiScale();
       float var10 = var8 / var9;
-      int var11 = (int)((float)mc.getWindow().getScaledWidth() / var10);
+      int var11 = (int)((float)mc.getWindow().getGuiScaledWidth() / var10);
       float var12 = (float)var11 / 2.0F - var6 / 2.0F;
       var1.targetPosition.x = var12;
       var1.position.x = var12;
@@ -474,7 +474,7 @@ public final class HUDPreviewRenderer implements MinecraftAccessor {
       boolean var32 = var43.targetArmorDurabilityBar.getValue();
       float[] var33 = new float[]{0.81F, 0.38F, 0.64F, 0.92F};
       int var34 = 0;
-      Matrix3x2fStack var35 = var2.getDrawContext().getMatrices();
+      Matrix3x2fStack var35 = var2.getDrawContext().pose();
 
       for (int var36 = 0; var36 < var28.size(); var36++) {
          float var37 = var9 + (float)var36 * var31;
@@ -685,11 +685,11 @@ public final class HUDPreviewRenderer implements MinecraftAccessor {
             float var27 = var1.position.x + var13[var26];
             float var19 = var1.position.y;
             HudPanelDrawer.draw(var27, var19, var8, var8, 5.0F * var4, 1.0F);
-            var3.getDrawContext().getMatrices().pushMatrix();
-            var3.getDrawContext().getMatrices().translate(var27 + var8 / 2.0F, var19 + var8 / 2.0F - 1.0F * var4);
-            var3.getDrawContext().getMatrices().scale(0.5F * var4, 0.5F * var4);
+            var3.getDrawContext().pose().pushMatrix();
+            var3.getDrawContext().pose().translate(var27 + var8 / 2.0F, var19 + var8 / 2.0F - 1.0F * var4);
+            var3.getDrawContext().pose().scale(0.5F * var4, 0.5F * var4);
             ItemRendererUtils.drawItemWithContext(var3.getDrawContext(), new ItemStack(var6[var26], 64), -8.0F, -9.0F, 1.0F, 1.0F);
-            var3.getDrawContext().getMatrices().popMatrix();
+            var3.getDrawContext().pose().popMatrix();
             String var20 = "x64";
             float var21 = 5.0F * var4;
             float var22 = FontRegistry.sf_regular.getWidth(var20, var21);
@@ -728,7 +728,7 @@ public final class HUDPreviewRenderer implements MinecraftAccessor {
          var14, var13 - var15 / 2.0F, var15, var15, 0.3F, ColorUtils.replAlpha(ColorUtils.client(), 0.25F), var15 / 2.0F
       );
       ItemRendererUtils.drawItemCenteredWithContext(
-         var3.getDrawContext(), Items.TOTEM_OF_UNDYING.getDefaultStack(), var14 + var15 / 2.0F, var13, 11.0F * var4 / 16.0F, 1.0F
+         var3.getDrawContext(), Items.TOTEM_OF_UNDYING.getDefaultInstance(), var14 + var15 / 2.0F, var13, 11.0F * var4 / 16.0F, 1.0F
       );
       float var16 = var5 + var12 - 4.5F * var4 - var11 / 2.0F;
       var8.draw(var10, var16 - var11 / 2.0F, var13 - var8.getHeight(var9) / 2.0F, var9, ColorUtils.client());

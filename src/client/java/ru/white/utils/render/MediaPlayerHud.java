@@ -19,8 +19,8 @@ import java.awt.Color;
 import java.lang.reflect.Method;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gui.screen.ChatScreen;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.util.Mth;
 
 @Environment(EnvType.CLIENT)
 public class MediaPlayerHud implements HudRenderer {
@@ -53,7 +53,7 @@ public class MediaPlayerHud implements HudRenderer {
    private float seekH;
 
    public void onTick() {
-      if (mc.player != null && mc.world != null) {
+      if (mc.player != null && mc.level != null) {
          MediaHub.MoluchClient var1 = MediaHub.current();
          if (var1 != null && var1.hasTrack()) {
             this.session = var1;
@@ -110,7 +110,7 @@ public class MediaPlayerHud implements HudRenderer {
       float var5 = this.openAnimation.get();
       if (!var3 && var5 <= 0.01F) {
          if (!var1.hideWhenEmpty) {
-            if (mc.currentScreen instanceof ChatScreen) {
+            if (mc.gui.screen() instanceof ChatScreen) {
                var1.active = false;
                return;
             }
@@ -162,7 +162,7 @@ public class MediaPlayerHud implements HudRenderer {
          var24.drawFadingText(var16, var21, var20 + 8.0F * S, var22, ColorUtils.getColor(165, var5), 5.5F * S * var6);
          GlScissorStack.disable();
          long var25 = Math.max(1L, this.durationMs);
-         long var27 = MathHelper.clamp(this.positionMs, 0L, var25);
+         long var27 = Mth.clamp(this.positionMs, 0L, var25);
          String var29 = formatDuration(var27);
          String var30 = formatDuration(var25);
          float var31 = 5.0F * S;
@@ -173,7 +173,7 @@ public class MediaPlayerHud implements HudRenderer {
          this.seekW = var22;
          this.seekH = 10.0F * S;
          float var36 = var22 * ((float)var27 / (float)var25);
-         this.progressWidth = MathHelper.lerp(0.18F, this.progressWidth, MathHelper.clamp(var36, 0.0F, var22));
+         this.progressWidth = Mth.lerp(0.18F, this.progressWidth, Mth.clamp(var36, 0.0F, var22));
          int var37 = ColorUtils.multAlpha(new Color(0).getRGB(), var5 * 0.1F);
          DrawUtils.Shape.rect(var21, var34, var22, var35, var37, var35 / 2.0F);
          if (this.progressWidth > 0.5F) {

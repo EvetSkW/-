@@ -1,14 +1,16 @@
 package ru.white.utils;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.font.TextRenderer.TextLayerType;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.VertexConsumerProvider.Immediate;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Camera;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.Font.DisplayMode;
+import net.minecraft.client.renderer.SubmitNodeStorage;
+import net.minecraft.network.chat.Style;
+import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 
@@ -17,14 +19,14 @@ public class FloatingText {
    private static final float BASE_SCALE = 0.05F;
    private static final int FULL_LIGHT = 15728880;
    private final String text;
-   private final Vec3d basePosition;
+   private final Vec3 basePosition;
    private final long spawnTimeMs;
    private final long durationMs;
    private final float floatHeight;
    private final float tiltSign;
    private boolean forceExpire = false;
 
-   public FloatingText(String var1, Vec3d var2, long var3, long var5, float var7) {
+   public FloatingText(String var1, Vec3 var2, long var3, long var5, float var7) {
       this.text = var1;
       this.basePosition = var2;
       this.spawnTimeMs = var3;
@@ -33,7 +35,7 @@ public class FloatingText {
       this.tiltSign = Math.random() > 0.5 ? 1.0F : -1.0F;
    }
 
-   public Vec3d getBasePosition() {
+   public Vec3 getBasePosition() {
       return this.basePosition;
    }
 
@@ -49,10 +51,10 @@ public class FloatingText {
       return this.text;
    }
 
-   public void render(MatrixStack var1, Camera var2, Immediate var3, TextRenderer var4, boolean var5, boolean var6, String var7, int var8, long var9) {
+   public void render(PoseStack var1, Camera var2, SubmitNodeStorage var3, Font var4, boolean var5, boolean var6, String var7, int var8, long var9) {
       long var11 = var9 - this.spawnTimeMs;
       if (var11 >= 0L && var11 <= this.durationMs && !this.forceExpire) {
-         float var13 = MathHelper.clamp((float)var11 / (float)this.durationMs, 0.0F, 1.0F);
+         float var13 = Mth.clamp((float)var11 / (float)this.durationMs, 0.0F, 1.0F);
          float var14 = 1.0F;
          double var15 = 0.0;
          float var17 = 1.0F;
@@ -141,30 +143,30 @@ public class FloatingText {
                }
          }
 
-         var14 = MathHelper.clamp(var14, 0.0F, 1.0F);
+         var14 = Mth.clamp(var14, 0.0F, 1.0F);
          if (!(var14 <= 0.001F) && var19 != null && !var19.isBlank()) {
-            Vec3d var20 = var2.getCameraPos();
+            Vec3 var20 = var2.position();
             double var37 = this.basePosition.x - var20.x;
             double var46 = this.basePosition.y + var15 - var20.y;
             double var25 = this.basePosition.z - var20.z;
-            var1.push();
+            var1.pushPose();
             var1.translate(var37, var46, var25);
-            var1.multiply(var2.getRotation());
+            var1.rotate(var2.rotation());
             if (var18 != 0.0F) {
-               var1.multiply(new Quaternionf().rotationZ((float)Math.toRadians((double)var18)));
+               var1.rotate(new Quaternionf().rotationZ((float)Math.toRadians((double)var18)));
             }
 
             float var27 = 0.05F * var17;
             var1.scale(-var27, -var27, var27);
             String var28 = var5 ? "§l" + var19 : var19;
-            float var29 = (float)var4.getWidth(var28);
+            float var29 = (float)var4.width(var28);
             float var30 = -var29 / 2.0F;
             float var31 = (float)(-9) / 2.0F;
             int var32 = (int)(var14 * 255.0F);
             int var33 = var32 << 24 | var8 & 16777215;
-            Matrix4f var34 = var1.peek().getPositionMatrix();
-            var4.draw(var28, var30, var31, var33, var6, var34, var3, TextLayerType.NORMAL, 0, 15728880);
-            var1.pop();
+            Matrix4f var34 = var1.last().pose();
+            var3.submitText(var1, var30, var31, FormattedCharSequence.forward(var28, Style.EMPTY), var6, DisplayMode.NORMAL, var33, 0, 15728880, 0);
+            var1.popPose();
          }
       }
    }

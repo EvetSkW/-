@@ -19,8 +19,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.entity.effect.StatusEffectInstance;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.effect.MobEffectInstance;
 import org.joml.Vector2f;
 
 @ModuleInfoAnnotation(
@@ -62,7 +62,7 @@ public class HudModule extends Module {
    public Animator keybindsMaxKeyWidthAnim = new Animator();
    private final Map<String, HudModule.MoluchClient> displayedEffects = new LinkedHashMap<>();
    AnimationEasing animation = new EaseOutQuad(200, 1.0);
-   public MinecraftClient mc = MinecraftClient.getInstance();
+   public Minecraft mc = Minecraft.getInstance();
    private double prevX;
    private double prevY;
    private double prevZ;
@@ -96,9 +96,9 @@ public class HudModule extends Module {
       boolean negative;
       int durationTicks;
       int lvl;
-      StatusEffectInstance effectInstance;
+      MobEffectInstance effectInstance;
 
-      public MoluchClient(String var1, String var2, int var3, boolean var4, int var5, StatusEffectInstance var6) {
+      public MoluchClient(String var1, String var2, int var3, boolean var4, int var5, MobEffectInstance var6) {
          this.name = var1;
          this.duration = var2;
          this.lvl = var3;

@@ -2,8 +2,8 @@ package ru.white.mixin;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.world.World;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.world.level.Level;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -11,14 +11,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import ru.white.module.impl.render.WorldTweaks;
 
 @Environment(EnvType.CLIENT)
-@Mixin({World.class})
+@Mixin({Level.class})
 public abstract class WorldWeatherMixin {
    private boolean isClientWorld() {
-       return ((Object)this) instanceof ClientWorld;
+       return ((Object)this) instanceof ClientLevel;
    }
 
    @Inject(
-      method = {"getRainGradient"},
+      method = {"getRainLevel"},
       at = {@At("RETURN")},
       cancellable = true
    )
@@ -30,7 +30,7 @@ public abstract class WorldWeatherMixin {
    }
 
    @Inject(
-      method = {"getThunderGradient"},
+      method = {"getThunderLevel"},
       at = {@At("RETURN")},
       cancellable = true
    )

@@ -9,12 +9,12 @@ import ru.white.module.impl.utils.UnHookModule;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.Click;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.ingame.InventoryScreen;
-import net.minecraft.screen.slot.Slot;
-import net.minecraft.screen.slot.SlotActionType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.Slot;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -53,14 +53,14 @@ public class InventoryScreenMixin {
    @Unique
    private boolean hovered = false;
 
-   @Inject(method = {"render"}, at = {@At("TAIL")})
-   private void onRender(DrawContext var1, int var2, int var3, float var4, CallbackInfo var5) {
+   @Inject(method = {"extractRenderState"}, at = {@At("TAIL")})
+   private void onRender(GuiGraphicsExtractor var1, int var2, int var3, float var4, CallbackInfo var5) {
       if (UnHookModule.unhooked) return;
 
       InventoryScreen var6 = (InventoryScreen)(Object)this;
-      MinecraftClient var7 = MinecraftClient.getInstance();
+      Minecraft var7 = Minecraft.getInstance();
       if (var7.player != null) {
-         float f = 2.0F / (float)var7.getWindow().getScaleFactor();
+         float f = 2.0F / (float)var7.getWindow().getGuiScale();
 
          this.btnX = ((HandledScreenAccessor)var6).getScreenX() + BTN_OFFSET_X;
          this.btnY = ((HandledScreenAccessor)var6).getScreenY() + BTN_OFFSET_Y;
@@ -108,21 +108,21 @@ public class InventoryScreenMixin {
    }
 
    @Inject(method = {"mouseReleased"}, at = {@At("HEAD")}, cancellable = true)
-   private void onMouseClicked(Click var1, CallbackInfoReturnable<Boolean> var2) {
+   private void onMouseClicked(MouseButtonEvent var1, CallbackInfoReturnable<Boolean> var2) {
       if (UnHookModule.unhooked) return;
 
       if (var1.button() == 0) {
          if (this.hovered) {
-            MinecraftClient var3 = MinecraftClient.getInstance();
-            if (var3.player != null && var3.interactionManager != null) {
-               int var4 = var3.player.currentScreenHandler.syncId;
-               int var5 = var3.player.currentScreenHandler.slots.size();
+            Minecraft var3 = Minecraft.getInstance();
+            if (var3.player != null && var3.gameMode != null) {
+               int var4 = var3.player.containerMenu.containerId;
+               int var5 = var3.player.containerMenu.slots.size();
                LockSlotModule var6 = MoluchClient.get().moduleManager().get(LockSlotModule.class);
 
                for (int var7 = 0; var7 < var5; var7++) {
-                  if (((Slot)var3.player.currentScreenHandler.slots.get(var7)).hasStack()
-                          && (var6 == null || !var6.isDropProtected(((Slot)var3.player.currentScreenHandler.slots.get(var7)).getStack(), toInventorySlot(var7)))) {
-                     var3.interactionManager.clickSlot(var4, var7, 1, SlotActionType.THROW, var3.player);
+                  if (((Slot)var3.player.containerMenu.slots.get(var7)).hasItem()
+                          && (var6 == null || !var6.isDropProtected(((Slot)var3.player.containerMenu.slots.get(var7)).getItem(), toInventorySlot(var7)))) {
+                     var3.gameMode.handleContainerInput(var4, var7, 1, ContainerInput.THROW, var3.player);
                   }
                }
 

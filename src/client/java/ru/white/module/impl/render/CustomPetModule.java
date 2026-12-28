@@ -6,7 +6,7 @@ import ru.white.module.api.settings.impl.ModeSetting;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.Identifier;
 
 @ModuleInfoAnnotation(
    name = "Custom Pet",
@@ -39,10 +39,10 @@ public final class CustomPetModule extends TaksaModule {
       String var1 = this.pet.getValue();
 
       return switch (var1) {
-         case "Лягушка" -> Identifier.of("client", "textures/custom_pet/frog.png");
-         case "Робот" -> Identifier.of("client", "textures/custom_pet/robot.png");
-         case "Сова" -> Identifier.of("client", "textures/custom_pet/owl.png");
-         default -> Identifier.of("client", "textures/taksa.png");
+         case "Лягушка" -> Identifier.fromNamespaceAndPath("client", "textures/custom_pet/frog.png");
+         case "Робот" -> Identifier.fromNamespaceAndPath("client", "textures/custom_pet/robot.png");
+         case "Сова" -> Identifier.fromNamespaceAndPath("client", "textures/custom_pet/owl.png");
+         default -> Identifier.fromNamespaceAndPath("client", "textures/taksa.png");
       };
    }
 

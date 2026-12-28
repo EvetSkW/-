@@ -30,9 +30,9 @@ public class HealthAlertModule extends Module {
 
    @PriorityAnnotation
    public void onDisplay(RenderContextEvent var1) {
-      Matrix3x2fStack var2 = var1.getDrawContext().getMatrices();
+      Matrix3x2fStack var2 = var1.getDrawContext().pose();
       var2.pushMatrix();
-      if (mc.player != null && mc.world != null) {
+      if (mc.player != null && mc.level != null) {
          float var3 = mc.player.getHealth() + mc.player.getAbsorptionAmount();
          boolean var4 = false;
          if (var3 < this.heath.getValue()) {
@@ -47,64 +47,64 @@ public class HealthAlertModule extends Module {
             DrawUtils.Shape.gradientRect(
                0.0F,
                0.0F,
-               (float)mc.getWindow().getScaledWidth(),
-               (float)mc.getWindow().getScaledHeight(),
+               (float)mc.getWindow().getGuiScaledWidth(),
+               (float)mc.getWindow().getGuiScaledHeight(),
                new int[]{ColorUtils.getColor(0, var5 * this.animation_1.get()), 0, 0, 0},
                0.0F
             );
             DrawUtils.Shape.gradientRect(
                0.0F,
                0.0F,
-               (float)mc.getWindow().getScaledWidth(),
-               (float)mc.getWindow().getScaledHeight(),
+               (float)mc.getWindow().getGuiScaledWidth(),
+               (float)mc.getWindow().getGuiScaledHeight(),
                new int[]{0, ColorUtils.getColor(0, var5 * this.animation_1.get()), 0, 0},
                0.0F
             );
             DrawUtils.Shape.gradientRect(
                0.0F,
                0.0F,
-               (float)mc.getWindow().getScaledWidth(),
-               (float)mc.getWindow().getScaledHeight(),
+               (float)mc.getWindow().getGuiScaledWidth(),
+               (float)mc.getWindow().getGuiScaledHeight(),
                new int[]{0, 0, ColorUtils.getColor(0, var5 * this.animation_1.get()), 0},
                0.0F
             );
             DrawUtils.Shape.gradientRect(
                0.0F,
                0.0F,
-               (float)mc.getWindow().getScaledWidth(),
-               (float)mc.getWindow().getScaledHeight(),
+               (float)mc.getWindow().getGuiScaledWidth(),
+               (float)mc.getWindow().getGuiScaledHeight(),
                new int[]{0, 0, 0, ColorUtils.getColor(0, var5 * this.animation_1.get())},
                0.0F
             );
             DrawUtils.Shape.gradientRect(
                0.0F,
                0.0F,
-               (float)mc.getWindow().getScaledWidth(),
-               (float)mc.getWindow().getScaledHeight(),
+               (float)mc.getWindow().getGuiScaledWidth(),
+               (float)mc.getWindow().getGuiScaledHeight(),
                new int[]{ColorUtils.getColor(255, 0, 0, var6 * this.animation_1.get()), 0, 0, 0},
                0.0F
             );
             DrawUtils.Shape.gradientRect(
                0.0F,
                0.0F,
-               (float)mc.getWindow().getScaledWidth(),
-               (float)mc.getWindow().getScaledHeight(),
+               (float)mc.getWindow().getGuiScaledWidth(),
+               (float)mc.getWindow().getGuiScaledHeight(),
                new int[]{0, ColorUtils.getColor(255, 0, 0, var6 * this.animation_1.get()), 0, 0},
                0.0F
             );
             DrawUtils.Shape.gradientRect(
                0.0F,
                0.0F,
-               (float)mc.getWindow().getScaledWidth(),
-               (float)mc.getWindow().getScaledHeight(),
+               (float)mc.getWindow().getGuiScaledWidth(),
+               (float)mc.getWindow().getGuiScaledHeight(),
                new int[]{0, 0, ColorUtils.getColor(255, 0, 0, var6 * this.animation_1.get()), 0},
                0.0F
             );
             DrawUtils.Shape.gradientRect(
                0.0F,
                0.0F,
-               (float)mc.getWindow().getScaledWidth(),
-               (float)mc.getWindow().getScaledHeight(),
+               (float)mc.getWindow().getGuiScaledWidth(),
+               (float)mc.getWindow().getGuiScaledHeight(),
                new int[]{0, 0, 0, ColorUtils.getColor(255, 0, 0, var6 * this.animation_1.get())},
                0.0F
             );

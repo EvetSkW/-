@@ -9,9 +9,9 @@ import ru.white.utils.player.PlayerUtil;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
 
 @Environment(EnvType.CLIENT)
 public class CircleRotation implements AttackAuraListener {
@@ -23,15 +23,15 @@ public class CircleRotation implements AttackAuraListener {
    @Override
    public void onRotation(AttackAura var1, LivingEntity var2, float[] var3, boolean var4) {
       if (mc.player != null && var2 != null) {
-         Vec3d var5 = PlayerUtil.getVector2(var2);
+         Vec3 var5 = PlayerUtil.getVector2(var2);
          float var6 = (float)(Math.cos((double)System.currentTimeMillis() / 200.0) * (double)RenderMathUtils.randomLerp(6.0F, 8.0F));
          float var7 = (float)(Math.sin((double)System.currentTimeMillis() / 200.0) * (double)RenderMathUtils.randomLerp(6.0F, 8.0F));
          float var8 = RenderMathUtils.randomLerp(35.0F, 40.0F);
          float var9 = RenderMathUtils.randomLerp(4.0F, 8.0F);
          float var10 = (float)Math.toDegrees(Math.atan2(-var5.x, var5.z));
-         float var11 = (float)MathHelper.clamp(-Math.toDegrees(Math.atan2(var5.y, Math.hypot(var5.x, var5.z))), -90.0, 90.0);
+         float var11 = (float)Mth.clamp(-Math.toDegrees(Math.atan2(var5.y, Math.hypot(var5.x, var5.z))), -90.0, 90.0);
          float var12 = 0.3F;
-         if (RayTraceUtil.rayTraceEntity(mc.player.getYaw(), mc.player.getPitch(), 5.0, var2)) {
+         if (RayTraceUtil.rayTraceEntity(mc.player.getYRot(), mc.player.getXRot(), 5.0, var2)) {
             var8 = 0.0F;
             var9 = 0.0F;
          }

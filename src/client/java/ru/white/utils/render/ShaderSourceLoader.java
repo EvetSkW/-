@@ -1,6 +1,6 @@
 package ru.white.utils.render;
 
-import com.mojang.blaze3d.shaders.ShaderType;
+import com.mojang.renderpearl.api.pipeline.ShaderType;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
@@ -9,10 +9,10 @@ import java.util.Optional;
 import java.util.Set;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.resource.Resource;
-import net.minecraft.resource.ResourceManager;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.server.packs.resources.ResourceManager;
 
 @Environment(EnvType.CLIENT)
 public final class ShaderSourceLoader {
@@ -32,7 +32,7 @@ public final class ShaderSourceLoader {
             return null;
          } else {
             String var5 = decrypt(var4);
-            Identifier var6 = Identifier.of(var0.getNamespace(), "shaders/" + var0.getPath() + "." + var2);
+            Identifier var6 = Identifier.fromNamespaceAndPath(var0.getNamespace(), "shaders/" + var0.getPath() + "." + var2);
             String var7 = resolveImports(var5, var6, new HashSet<>());
             return dedupeVersion(var7);
          }
@@ -103,8 +103,8 @@ public final class ShaderSourceLoader {
       int var3 = var0.indexOf(62);
       if (var2 >= 0 && var3 > var2) {
          String var10 = var0.substring(var2 + 1, var3).trim();
-         Identifier var11 = Identifier.of(var10);
-         return Identifier.of(var11.getNamespace(), "shaders/include/" + var11.getPath());
+         Identifier var11 = Identifier.parse(var10);
+         return Identifier.fromNamespaceAndPath(var11.getNamespace(), "shaders/include/" + var11.getPath());
       } else {
          int var4 = var0.indexOf(34);
          int var5 = var0.lastIndexOf(34);
@@ -113,7 +113,7 @@ public final class ShaderSourceLoader {
             String var7 = var1.getPath();
             int var8 = var7.lastIndexOf(47);
             String var9 = var8 >= 0 ? var7.substring(0, var8 + 1) : "";
-            return Identifier.of(var1.getNamespace(), var9 + var6);
+            return Identifier.fromNamespaceAndPath(var1.getNamespace(), var9 + var6);
          } else {
             return null;
          }
@@ -122,7 +122,7 @@ public final class ShaderSourceLoader {
 
    private static String readResource(Identifier var0) {
       try {
-         MinecraftClient var1 = MinecraftClient.getInstance();
+         Minecraft var1 = Minecraft.getInstance();
          if (var1 == null) {
             return null;
          } else {
@@ -135,7 +135,7 @@ public final class ShaderSourceLoader {
                   return null;
                } else {
                   String var5;
-                  try (InputStream var4 = ((Resource)var3.get()).getInputStream()) {
+                  try (InputStream var4 = ((Resource)var3.get()).open()) {
                      var5 = new String(var4.readAllBytes(), StandardCharsets.UTF_8);
                   }
 

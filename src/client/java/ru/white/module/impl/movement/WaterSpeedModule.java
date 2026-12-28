@@ -11,13 +11,13 @@ import ru.white.utils.math.Timer;
 import java.util.Locale;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 
 @ModuleInfoAnnotation(
    name = "Water Speed",
@@ -55,21 +55,21 @@ public final class WaterSpeedModule extends Module {
 
    @PriorityAnnotation
    public void onTick(CooldownTickEvent var1) {
-      if (this.isPlayerValid() && mc.player.isTouchingWater() && this.isTouchingSurface()) {
+      if (this.isPlayerValid() && mc.player.isInWater() && this.isTouchingSurface()) {
          this.processMovement();
          this.processIdleOscillation();
       }
    }
 
    private boolean isPlayerValid() {
-      return mc.player != null && mc.world != null;
+      return mc.player != null && mc.level != null;
    }
 
    private boolean isTouchingCeiling() {
-      Vec3d var1 = new Vec3d(mc.player.getX(), mc.player.getY() + (double)mc.player.getHeight(), mc.player.getZ());
-      BlockPos var2 = BlockPos.ofFloored(var1.x, var1.y + 0.1, var1.z);
-      BlockState var3 = mc.world.getBlockState(var2);
-      return !var3.isAir() && !var3.isOf(Blocks.WATER);
+      Vec3 var1 = new Vec3(mc.player.getX(), mc.player.getY() + (double)mc.player.getBbHeight(), mc.player.getZ());
+      BlockPos var2 = BlockPos.containing(var1.x, var1.y + 0.1, var1.z);
+      BlockState var3 = mc.level.getBlockState(var2);
+      return !var3.isAir() && !var3.is(Blocks.WATER);
    }
 
    private boolean isTouchingSurface() {
@@ -88,7 +88,7 @@ public final class WaterSpeedModule extends Module {
 
    private float calculateMultiplier() {
       boolean var1 = this.hasDepthStriderOnBoots();
-      boolean var2 = !mc.player.getOffHandStack().isEmpty() && mc.player.getOffHandStack().isOf(Items.PLAYER_HEAD);
+      boolean var2 = !mc.player.getOffhandItem().isEmpty() && mc.player.getOffhandItem().is(Items.PLAYER_HEAD);
       if (var1) {
          return var2 ? 1.048F : 1.05F;
       } else {
@@ -97,13 +97,13 @@ public final class WaterSpeedModule extends Module {
    }
 
    private boolean hasDepthStriderOnBoots() {
-      ItemStack var1 = mc.player.getEquippedStack(EquipmentSlot.FEET);
+      ItemStack var1 = mc.player.getItemBySlot(EquipmentSlot.FEET);
       if (var1.isEmpty()) {
          return false;
       } else {
          String var2 = var1.toString().toLowerCase(Locale.ROOT);
          if (!var2.contains("depth_strider") && !var2.contains("depth strider") && !var2.contains("aqua_affinity") && !var2.contains("aqua affinity")) {
-            String var3 = var1.getName().getString().toLowerCase(Locale.ROOT);
+            String var3 = var1.getHoverName().getString().toLowerCase(Locale.ROOT);
             return var3.contains("depth") || var3.contains("aqua") || var3.contains("water");
          } else {
             return true;
@@ -112,22 +112,22 @@ public final class WaterSpeedModule extends Module {
    }
 
    private void applyHorizontalVelocity(float var1) {
-      Vec3d var2 = mc.player.getVelocity();
-      mc.player.setVelocity(var2.x * (double)var1, var2.y, var2.z * (double)var1);
+      Vec3 var2 = mc.player.getDeltaMovement();
+      mc.player.setDeltaMovement(var2.x * (double)var1, var2.y, var2.z * (double)var1);
    }
 
    private void processIdleOscillation() {
       if (!mc.player.horizontalCollision && !this.isMoving() && this.timer.finished(300L)) {
-         float var1 = mc.player.age % 3 == 0 ? -0.03F : 0.019F;
-         Vec3d var2 = mc.player.getVelocity();
-         mc.player.setVelocity(var2.x, var2.y + (double)var1, var2.z);
+         float var1 = mc.player.tickCount % 3 == 0 ? -0.03F : 0.019F;
+         Vec3 var2 = mc.player.getDeltaMovement();
+         mc.player.setDeltaMovement(var2.x, var2.y + (double)var1, var2.z);
       }
    }
 
    private boolean isMoving() {
-      return mc.options.forwardKey.isPressed()
-         || mc.options.backKey.isPressed()
-         || mc.options.leftKey.isPressed()
-         || mc.options.rightKey.isPressed();
+      return mc.options.keyUp.isDown()
+         || mc.options.keyDown.isDown()
+         || mc.options.keyLeft.isDown()
+         || mc.options.keyRight.isDown();
    }
 }

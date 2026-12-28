@@ -31,25 +31,25 @@ import java.util.Locale;
 import java.util.Optional;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.ItemEntity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.scoreboard.ReadableScoreboardScore;
-import net.minecraft.scoreboard.ScoreboardDisplaySlot;
-import net.minecraft.scoreboard.ScoreboardObjective;
-import net.minecraft.scoreboard.number.StyledNumberFormat;
-import net.minecraft.text.MutableText;
-import net.minecraft.text.Style;
-import net.minecraft.text.Text;
-import net.minecraft.text.TextColor;
-import net.minecraft.util.Arm;
-import net.minecraft.util.Formatting;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.Style;
+import net.minecraft.network.chat.TextColor;
+import net.minecraft.network.chat.numbers.StyledFormat;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.scores.DisplaySlot;
+import net.minecraft.world.scores.Objective;
+import net.minecraft.world.scores.ReadOnlyScoreInfo;
 import org.joml.Matrix3x2fStack;
 
 @ModuleInfoAnnotation(
@@ -92,10 +92,10 @@ public class NameTagModule extends Module {
    @PriorityAnnotation
    public void onTick(CooldownTickEvent var1) {
       this.entities.clear();
-      if (mc.world != null) {
-         for (Entity var3 : mc.world.getEntities()) {
-            if (var3 instanceof PlayerEntity) {
-               PlayerEntity var4 = (PlayerEntity)var3;
+      if (mc.level != null) {
+         for (Entity var3 : mc.level.entitiesForRendering()) {
+            if (var3 instanceof Player) {
+               Player var4 = (Player)var3;
                if (this.targets.getValue("Игроков")
                   && (var4.getCustomName() == null || !var4.getCustomName().getString().startsWith("Ghost_"))
                   && (this.targets.getValue("Невидимых") || !var4.isInvisible())
@@ -118,50 +118,50 @@ public class NameTagModule extends Module {
       priority = 500
    )
    public void onTick(RenderContextEvent var1) {
-      DrawContext var2 = var1.getDrawContext();
+      GuiGraphicsExtractor var2 = var1.getDrawContext();
       float var3 = var1.getPartialTicks();
-      if (mc.world != null && mc.player != null) {
+      if (mc.level != null && mc.player != null) {
          for (Entity var5 : this.entities) {
-            Vec3d var6 = var5.getLerpedPos(var3);
-            Vec3d var7 = var6.add(0.0, (double)var5.getHeight() + 0.28, 0.0);
-            Vec3d var8 = ProjectionUtils.worldSpaceToScreenSpace(var7);
+            Vec3 var6 = var5.getPosition(var3);
+            Vec3 var7 = var6.add(0.0, (double)var5.getBbHeight() + 0.28, 0.0);
+            Vec3 var8 = ProjectionUtils.worldSpaceToScreenSpace(var7);
             if (Double.isFinite(var8.x) && Double.isFinite(var8.y) && !(var8.z < 0.0) && !(var8.z > 1.0)) {
-               float var9 = (float)mc.gameRenderer.getCamera().getCameraPos().distanceTo(var7);
+               float var9 = (float)mc.gameRenderer.mainCamera().position().distanceTo(var7);
                if (!(var9 < 1.0F)) {
                   float var10 = (float)var8.x;
                   float var11 = (float)var8.y;
                   String var12 = "";
                   boolean var13 = false;
-                  if (var5 instanceof PlayerEntity var14) {
+                  if (var5 instanceof Player var14) {
                      var13 = MoluchClient.get().friendManager().isFriend(var14.getName().getString())
-                        || MoluchClient.get().friendManager().isFriend(var14.getNameForScoreboard());
+                        || MoluchClient.get().friendManager().isFriend(var14.getScoreboardName());
                      String var17 = MoluchClient.get().moduleManager().get(NameProtectModule.class).isEnabled()
                            && MoluchClient.get().moduleManager().get(NameProtectModule.class).friends.getValue()
-                           && MoluchClient.get().friendManager().isFriend(var14.getNameForScoreboard())
+                           && MoluchClient.get().friendManager().isFriend(var14.getScoreboardName())
                         ? "Friend"
                         : toColoredString(var14.getDisplayName()).replace("⚡", "");
                      var12 = this.buildLivingLabel(var17.replace(mc.player.getName().getString(), "SkuikDLC"), var14);
                   } else if (var5 instanceof LivingEntity var15) {
-                     var12 = this.buildLivingLabel(var15.getType().getName().getString(), var15);
+                     var12 = this.buildLivingLabel(var15.getType().getDescription().getString(), var15);
                   } else if (var5 instanceof ItemEntity var16) {
-                     ItemStack var21 = var16.getStack();
-                     var12 = var21.getFormattedName().getString() + Formatting.GRAY + " x" + Formatting.WHITE + var16.getStack().getCount();
+                     ItemStack var21 = var16.getItem();
+                     var12 = var21.getStyledHoverName().getString() + ChatFormatting.GRAY + " x" + ChatFormatting.WHITE + var16.getItem().getCount();
                   }
 
                   if (!var12.isBlank() || var5 instanceof LivingEntity && this.display.getValue("Броню")) {
                      this.renderTag(var2, var5, var12, var10, var11, var13, var3);
-                     if (var5 instanceof PlayerEntity) {
-                        PlayerEntity var18 = (PlayerEntity)var5;
+                     if (var5 instanceof Player) {
+                        Player var18 = (Player)var5;
                         if (this.targets.getValue("Игроков") && this.display.getValue("Предметы в руках")) {
-                           Vec3d var20 = ProjectionUtils.worldSpaceToScreenSpace(var6.add(0.0, -0.08, 0.0));
+                           Vec3 var20 = ProjectionUtils.worldSpaceToScreenSpace(var6.add(0.0, -0.08, 0.0));
                            if (Double.isFinite(var20.x) && Double.isFinite(var20.y) && var20.z >= 0.0 && var20.z <= 1.0) {
                               this.renderHandItems(var2, var18, (float)var20.x, (float)var20.y);
                            }
                         }
                      }
 
-                     if (var5 instanceof PlayerEntity) {
-                        PlayerEntity var19 = (PlayerEntity)var5;
+                     if (var5 instanceof Player) {
+                        Player var19 = (Player)var5;
                         if (this.targets.getValue("Игроков")) {
                            WorldUseTrackerModule.get().render(var2, var19, var10, var11 - 18.0F);
                         }
@@ -196,9 +196,9 @@ public class NameTagModule extends Module {
       return Math.abs(var1 - (float)Math.round(var1)) < 0.05F ? Integer.toString(Math.round(var1)) : String.format(Locale.ROOT, "%.1f", var1);
    }
 
-   private void renderHandItems(DrawContext var1, PlayerEntity var2, float var3, float var4) {
-      ItemStack var5 = var2.getMainHandStack();
-      ItemStack var6 = var2.getOffHandStack();
+   private void renderHandItems(GuiGraphicsExtractor var1, Player var2, float var3, float var4) {
+      ItemStack var5 = var2.getMainHandItem();
+      ItemStack var6 = var2.getOffhandItem();
       if (!var5.isEmpty() || !var6.isEmpty()) {
          float var7 = this.size.getValue();
          float var8 = HudSettingsModule.getInstance().alphaHUD.getValue();
@@ -207,15 +207,15 @@ public class NameTagModule extends Module {
          float var11 = var9 * 2.0F + var10;
          float var12 = var3 - var11 / 2.0F;
          float var13 = var4 + 3.0F * var7;
-         ItemStack var14 = var2.getMainArm() == Arm.RIGHT ? var6 : var5;
-         ItemStack var15 = var2.getMainArm() == Arm.RIGHT ? var5 : var6;
+         ItemStack var14 = var2.getMainArm() == HumanoidArm.RIGHT ? var6 : var5;
+         ItemStack var15 = var2.getMainArm() == HumanoidArm.RIGHT ? var5 : var6;
          ItemStack[] var16 = new ItemStack[]{var14, var15};
 
          for (int var17 = 0; var17 < var16.length; var17++) {
             if (!var16[var17].isEmpty()) {
                float var18 = var12 + (float)var17 * (var9 + var10);
                HudPanelDrawer.drawChip(var18, var13, var9, var9, 4.0F * var7, var8);
-               Matrix3x2fStack var19 = var1.getMatrices();
+               Matrix3x2fStack var19 = var1.pose();
                var19.pushMatrix();
                var19.translate(var18 + var9 / 2.0F, var13 + var9 / 2.0F);
                var19.scale(0.5F * var7, 0.5F * var7);
@@ -226,7 +226,7 @@ public class NameTagModule extends Module {
       }
    }
 
-   private void renderTag(DrawContext var1, Entity var2, String var3, float var4, float var5, boolean var6, float var7) {
+   private void renderTag(GuiGraphicsExtractor var1, Entity var2, String var3, float var4, float var5, boolean var6, float var7) {
       ChatReplaceEvent var8 = new ChatReplaceEvent(var3);
       var8.hook();
       var3 = var8.getText();
@@ -243,7 +243,7 @@ public class NameTagModule extends Module {
          EquipmentSlot[] var15 = new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
 
          for (EquipmentSlot var19 : var15) {
-            ItemStack var20 = var14.getEquippedStack(var19);
+            ItemStack var20 = var14.getItemBySlot(var19);
             if (!var20.isEmpty()) {
                var13.add(var20);
             }
@@ -281,7 +281,7 @@ public class NameTagModule extends Module {
          for (int var30 = 0; var30 < var25; var30++) {
             float var31 = var28 + (float)var30 * (var40 + var41);
             HudPanelDrawer.drawChip(var31, var27, var40, var40, 4.0F * var9, var21);
-            Matrix3x2fStack var32 = var1.getMatrices();
+            Matrix3x2fStack var32 = var1.pose();
             var32.pushMatrix();
             var32.translate(var31 + var40 / 2.0F, var27 + var40 / 2.0F);
             var32.scale(var29, var29);
@@ -291,11 +291,11 @@ public class NameTagModule extends Module {
       }
    }
 
-   public static boolean hasArmor(PlayerEntity var0) {
-      return !var0.getEquippedStack(EquipmentSlot.HEAD).isEmpty()
-         || !var0.getEquippedStack(EquipmentSlot.CHEST).isEmpty()
-         || !var0.getEquippedStack(EquipmentSlot.LEGS).isEmpty()
-         || !var0.getEquippedStack(EquipmentSlot.FEET).isEmpty();
+   public static boolean hasArmor(Player var0) {
+      return !var0.getItemBySlot(EquipmentSlot.HEAD).isEmpty()
+         || !var0.getItemBySlot(EquipmentSlot.CHEST).isEmpty()
+         || !var0.getItemBySlot(EquipmentSlot.LEGS).isEmpty()
+         || !var0.getItemBySlot(EquipmentSlot.FEET).isEmpty();
    }
 
    private boolean shouldUseScreenEffects() {
@@ -310,12 +310,13 @@ public class NameTagModule extends Module {
 
    private float getHealth(LivingEntity var1) {
       float var2 = var1.getHealth() + var1.getAbsorptionAmount();
-      if (var1 instanceof PlayerEntity var3 && mc.world != null) {
-         ScoreboardObjective var4 = mc.world.getScoreboard().getObjectiveForSlot(ScoreboardDisplaySlot.BELOW_NAME);
+      if (var1 instanceof Player var3 && mc.level != null) {
+         Objective var4 = mc.level.getScoreboard().getDisplayObjective(DisplaySlot.BELOW_NAME);
          if (var4 != null) {
-            MutableText var5 = ReadableScoreboardScore.getFormattedScore(
-               mc.world.getScoreboard().getScore(var3, var4), var4.getNumberFormatOr(StyledNumberFormat.EMPTY)
-            );
+            var scoreInfo = mc.level.getScoreboard().getPlayerScoreInfo(var3, var4);
+            MutableComponent var5 = scoreInfo == null
+               ? net.minecraft.network.chat.Component.empty()
+               : scoreInfo.formatValue(var4.numberFormatOrDefault(StyledFormat.NO_STYLE));
 
             try {
                var2 = Float.parseFloat(ColorUtils.removeFormatting(var5.getString()));
@@ -326,15 +327,15 @@ public class NameTagModule extends Module {
 
       return ServerInfoTracker.isCopyTime()
          ? var1.getHealth()
-         : MathHelper.clamp(var2, 0.0F, var1.getMaxHealth() + var1.getAbsorptionAmount());
+         : Mth.clamp(var2, 0.0F, var1.getMaxHealth() + var1.getAbsorptionAmount());
    }
 
-   private static String toColoredString(Text var0) {
+   private static String toColoredString(Component var0) {
       StringBuilder var1 = new StringBuilder();
       var0.visit((var1x, var2) -> {
          TextColor var3 = var1x.getColor();
          if (var3 != null) {
-            var1.append("§#").append(String.format("%06X", var3.getRgb()));
+            var1.append("§#").append(String.format("%06X", var3.getValue()));
          }
 
          var1.append(var2);

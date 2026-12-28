@@ -1,19 +1,19 @@
 package ru.white.utils.render;
 
-import com.mojang.blaze3d.systems.CommandEncoder;
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.renderpearl.api.commands.CommandEncoder;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.GpuTexture;
-import com.mojang.blaze3d.textures.GpuTextureView;
-import com.mojang.blaze3d.textures.TextureFormat;
+import com.mojang.renderpearl.api.textures.GpuTexture;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
+import com.mojang.renderpearl.api.GpuFormat;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.Framebuffer;
+import net.minecraft.client.Minecraft;
 
 @Environment(EnvType.CLIENT)
 public class GlassBlurCompositor {
    private static GlassBlurCompositor instance;
-   private final MinecraftClient client;
+   private final Minecraft client;
    private KawaseBlurPipeline kawaseBlur;
    private GlassCompositeRenderer glassComposite;
    private MaskDiffRenderer maskDiff;
@@ -48,7 +48,7 @@ public class GlassBlurCompositor {
    private int outlineGlowMode = 2;
 
    public GlassBlurCompositor() {
-      this.client = MinecraftClient.getInstance();
+      this.client = Minecraft.getInstance();
       instance = this;
    }
 
@@ -166,17 +166,17 @@ public class GlassBlurCompositor {
       if (var1 != this.lastWidth || var2 != this.lastHeight || this.sceneBeforeTexture == null) {
          this.cleanupTextures();
          this.sceneBeforeTexture = RenderSystem.getDevice()
-            .createTexture(() -> "minecraft:glass_block_scene_before", 13, TextureFormat.RGBA8, var1, var2, 1, 1);
+            .createTexture(() -> "minecraft:glass_block_scene_before", 13, GpuFormat.RGBA8_UNORM, var1, var2, 1, 1);
          this.sceneBeforeTextureView = RenderSystem.getDevice().createTextureView(this.sceneBeforeTexture);
-         this.sceneAfterTexture = RenderSystem.getDevice().createTexture(() -> "minecraft:glass_block_scene_after", 13, TextureFormat.RGBA8, var1, var2, 1, 1);
+         this.sceneAfterTexture = RenderSystem.getDevice().createTexture(() -> "minecraft:glass_block_scene_after", 13, GpuFormat.RGBA8_UNORM, var1, var2, 1, 1);
          this.sceneAfterTextureView = RenderSystem.getDevice().createTextureView(this.sceneAfterTexture);
          this.depthBeforeTexture = RenderSystem.getDevice()
-            .createTexture(() -> "minecraft:glass_block_depth_before", 13, TextureFormat.DEPTH32, var1, var2, 1, 1);
+            .createTexture(() -> "minecraft:glass_block_depth_before", 13, GpuFormat.D32_FLOAT, var1, var2, 1, 1);
          this.depthBeforeTextureView = RenderSystem.getDevice().createTextureView(this.depthBeforeTexture);
          this.depthAfterTexture = RenderSystem.getDevice()
-            .createTexture(() -> "minecraft:glass_block_depth_after", 13, TextureFormat.DEPTH32, var1, var2, 1, 1);
+            .createTexture(() -> "minecraft:glass_block_depth_after", 13, GpuFormat.D32_FLOAT, var1, var2, 1, 1);
          this.depthAfterTextureView = RenderSystem.getDevice().createTextureView(this.depthAfterTexture);
-         this.maskTexture = RenderSystem.getDevice().createTexture(() -> "minecraft:glass_block_mask", 13, TextureFormat.RGBA8, var1, var2, 1, 1);
+         this.maskTexture = RenderSystem.getDevice().createTexture(() -> "minecraft:glass_block_mask", 13, GpuFormat.RGBA8_UNORM, var1, var2, 1, 1);
          this.maskTextureView = RenderSystem.getDevice().createTextureView(this.maskTexture);
          this.lastWidth = var1;
          this.lastHeight = var2;
@@ -240,15 +240,15 @@ public class GlassBlurCompositor {
          return false;
       } else {
          this.ensureInitialized();
-         Framebuffer var1 = this.client.getFramebuffer();
-         if (var1 != null && var1.getColorAttachment() != null) {
-            int var2 = var1.textureWidth;
-            int var3 = var1.textureHeight;
+         RenderTarget var1 = this.client.gameRenderer.mainRenderTarget();
+         if (var1 != null && var1.getColorTexture() != null) {
+            int var2 = var1.width;
+            int var3 = var1.height;
             this.ensureTextures(var2, var3);
             CommandEncoder var4 = RenderSystem.getDevice().createCommandEncoder();
-            var4.copyTextureToTexture(var1.getColorAttachment(), this.sceneBeforeTexture, 0, 0, 0, 0, 0, var2, var3);
-            if (var1.getDepthAttachment() != null) {
-               var4.copyTextureToTexture(var1.getDepthAttachment(), this.depthBeforeTexture, 0, 0, 0, 0, 0, var2, var3);
+            var4.copyTextureToTexture(var1.getColorTexture(), this.sceneBeforeTexture, 0, 0, 0, 0, 0, var2, var3);
+            if (var1.getDepthTexture() != null) {
+               var4.copyTextureToTexture(var1.getDepthTexture(), this.depthBeforeTexture, 0, 0, 0, 0, 0, var2, var3);
             }
 
             this.capturing = true;
@@ -261,12 +261,12 @@ public class GlassBlurCompositor {
 
    public void captureSceneAfterBlock() {
       if (this.enabled && this.capturing) {
-         Framebuffer var1 = this.client.getFramebuffer();
-         if (var1 != null && var1.getColorAttachment() != null) {
+         RenderTarget var1 = this.client.gameRenderer.mainRenderTarget();
+         if (var1 != null && var1.getColorTexture() != null) {
             CommandEncoder var2 = RenderSystem.getDevice().createCommandEncoder();
-            var2.copyTextureToTexture(var1.getColorAttachment(), this.sceneAfterTexture, 0, 0, 0, 0, 0, this.lastWidth, this.lastHeight);
-            if (var1.getDepthAttachment() != null) {
-               var2.copyTextureToTexture(var1.getDepthAttachment(), this.depthAfterTexture, 0, 0, 0, 0, 0, this.lastWidth, this.lastHeight);
+            var2.copyTextureToTexture(var1.getColorTexture(), this.sceneAfterTexture, 0, 0, 0, 0, 0, this.lastWidth, this.lastHeight);
+            if (var1.getDepthTexture() != null) {
+               var2.copyTextureToTexture(var1.getDepthTexture(), this.depthAfterTexture, 0, 0, 0, 0, 0, this.lastWidth, this.lastHeight);
             }
          }
       }
@@ -274,8 +274,8 @@ public class GlassBlurCompositor {
 
    public void renderGlassEffect() {
       if (this.enabled && this.capturing) {
-         Framebuffer var1 = this.client.getFramebuffer();
-         if (var1 != null && var1.getColorAttachment() != null) {
+         RenderTarget var1 = this.client.gameRenderer.mainRenderTarget();
+         if (var1 != null && var1.getColorTexture() != null) {
             this.maskDiff
                .createMask(
                   this.maskTextureView,
@@ -298,7 +298,7 @@ public class GlassBlurCompositor {
 
             this.glassComposite
                .composite(
-                  var1.getColorAttachmentView(),
+                  var1.getColorTextureView(),
                   this.sceneBeforeTextureView,
                   var2,
                   this.maskTextureView,
@@ -322,7 +322,7 @@ public class GlassBlurCompositor {
                this.glassOutline
                   .renderOutline(
                      this.maskTextureView,
-                     var1.getColorAttachmentView(),
+                     var1.getColorTextureView(),
                      this.lastWidth,
                      this.lastHeight,
                      this.outlineGlowStrength,

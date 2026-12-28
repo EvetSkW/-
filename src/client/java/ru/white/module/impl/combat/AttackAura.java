@@ -1,5 +1,6 @@
 package ru.white.module.impl.combat;
 
+import ru.white.utils.render.StagedImmediateRenderer;
 import ru.white.MoluchClient;
 import ru.white.alt.AccountData;
 import ru.white.alt.AltManager;
@@ -41,11 +42,15 @@ import ru.white.utils.player.PlayerUtil;
 import ru.white.utils.player.ServerInfoTracker;
 import ru.white.utils.render.DrawUtils;
 
-import com.mojang.blaze3d.pipeline.BlendFunction;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.pipeline.RenderPipeline.Snippet;
-import com.mojang.blaze3d.platform.DepthTestFunction;
-import com.mojang.blaze3d.vertex.VertexFormat.DrawMode;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline.Snippet;
+import com.mojang.renderpearl.api.pipeline.CompareOp;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import com.mojang.math.Axis;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -54,43 +59,36 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Function;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.RenderSetup;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.render.VertexConsumerProvider.Immediate;
-import net.minecraft.client.util.BufferAllocator;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.decoration.ArmorStandEntity;
-import net.minecraft.entity.mob.Monster;
-import net.minecraft.entity.mob.SlimeEntity;
-import net.minecraft.entity.passive.AnimalEntity;
-import net.minecraft.entity.passive.AxolotlEntity;
-import net.minecraft.entity.passive.CodEntity;
-import net.minecraft.entity.passive.DolphinEntity;
-import net.minecraft.entity.passive.FishEntity;
-import net.minecraft.entity.passive.GlowSquidEntity;
-import net.minecraft.entity.passive.PufferfishEntity;
-import net.minecraft.entity.passive.SalmonEntity;
-import net.minecraft.entity.passive.SchoolingFishEntity;
-import net.minecraft.entity.passive.SquidEntity;
-import net.minecraft.entity.passive.TropicalFishEntity;
-import net.minecraft.entity.passive.TurtleEntity;
-import net.minecraft.entity.passive.VillagerEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.util.Hand;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Camera;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.rendertype.RenderSetup;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.Mth;
 import net.minecraft.util.Util;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.RotationAxis;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.animal.Animal;
+import net.minecraft.world.entity.animal.axolotl.Axolotl;
+import net.minecraft.world.entity.animal.dolphin.Dolphin;
+import net.minecraft.world.entity.animal.fish.AbstractFish;
+import net.minecraft.world.entity.animal.fish.AbstractSchoolingFish;
+import net.minecraft.world.entity.animal.fish.Cod;
+import net.minecraft.world.entity.animal.fish.Pufferfish;
+import net.minecraft.world.entity.animal.fish.Salmon;
+import net.minecraft.world.entity.animal.fish.TropicalFish;
+import net.minecraft.world.entity.animal.squid.GlowSquid;
+import net.minecraft.world.entity.animal.squid.Squid;
+import net.minecraft.world.entity.animal.turtle.Turtle;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.monster.cubemob.Slime;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -321,8 +319,8 @@ public class AttackAura extends Module {
    public float tick = 0.0F;
    public static float lastYaw;
    public static float lastPitch;
-   public Vec3d targetPoint;
-   public Vec3d currentPoint;
+   public Vec3 targetPoint;
+   public Vec3 currentPoint;
    private int count;
    public boolean justAttacked = false;
    public long attackFlickAt = 0L;
@@ -333,17 +331,17 @@ public class AttackAura extends Module {
    public Timer timeSped1 = new Timer();
    public Timer timeSped2 = new Timer();
    private static final RenderPipeline CUBE_PIPELINE = RenderPipelines.register(
-      RenderPipeline.builder(new Snippet[]{RenderPipelines.POSITION_COLOR_SNIPPET})
-         .withLocation(Identifier.of("client", "pipeline/aura_target_cube"))
-         .withVertexFormat(VertexFormats.POSITION_COLOR, DrawMode.QUADS)
+      ru.white.utils.render.RenderPipelineFactory.builder(new Snippet[]{ru.white.utils.render.RenderPipelineFactory.DEBUG_FILLED_SNIPPET})
+         .withLocation(Identifier.fromNamespaceAndPath("client", "pipeline/aura_target_cube"))
+         .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, PrimitiveTopology.QUADS)
          .withCull(false)
-         .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+         .withDepthTestFunction(CompareOp.ALWAYS_PASS)
          .withDepthWrite(false)
          .withBlend(BlendFunction.TRANSLUCENT)
          .build()
    );
-   private static final RenderLayer CUBE_LAYER = RenderLayer.of(
-      "aura_target_cube", RenderSetup.builder(CUBE_PIPELINE).translucent().expectedBufferSize(16384).build()
+   private static final RenderType CUBE_LAYER = RenderType.create(
+      "aura_target_cube", RenderSetup.builder(CUBE_PIPELINE).sortOnUpload().createRenderSetup()
    );
    private float cubeRotationY;
    private float cubeRotationX;
@@ -353,7 +351,7 @@ public class AttackAura extends Module {
    private int cubePrevHurtTime;
    private long cubeLastUpdate = System.currentTimeMillis();
    private LivingEntity cubeTrackedTarget;
-   private Vec3d cubeLastCenter;
+   private Vec3 cubeLastCenter;
    private float cubeLastHalf = 0.6F;
    private double cubeLastFeetY;
    private boolean cubeShattered;
@@ -361,52 +359,52 @@ public class AttackAura extends Module {
    private final Random cubeRandom = new Random();
    private Matrix4f cubeMatrix;
    public static final RenderPipeline ROMB_ESP_PIPELINE = RenderPipelines.register(
-      RenderPipeline.builder(new Snippet[]{RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET})
+      ru.white.utils.render.RenderPipelineFactory.builder(new Snippet[]{ru.white.utils.render.RenderPipelineFactory.MATRICES_PROJECTION_SNIPPET})
          .withLocation("pipeline/wtex")
          .withVertexShader("core/position_tex_color")
          .withFragmentShader("core/position_tex_color")
          .withSampler("Sampler0")
          .withBlend(BlendFunction.LIGHTNING)
-         .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+         .withDepthTestFunction(CompareOp.ALWAYS_PASS)
          .withCull(false)
-         .withVertexFormat(VertexFormats.POSITION_TEXTURE_COLOR, DrawMode.QUADS)
+         .withVertexFormat(DefaultVertexFormat.POSITION_TEX_COLOR, PrimitiveTopology.QUADS)
          .build()
    );
-   public static final Function<Identifier, RenderLayer> ROMB_ESP = Util.memoize(var0 -> {
-      RenderSetup var1 = RenderSetup.builder(ROMB_ESP_PIPELINE).texture("Sampler0", var0).translucent().expectedBufferSize(1536).build();
-      return RenderLayer.of("wtex", var1);
+   public static final Function<Identifier, RenderType> ROMB_ESP = Util.memoize(var0 -> {
+      RenderSetup var1 = RenderSetup.builder(ROMB_ESP_PIPELINE).withTexture("Sampler0", var0).sortOnUpload().createRenderSetup();
+      return RenderType.create("wtex", var1);
    });
    private static final RenderPipeline RING_FILL_PIPELINE = RenderPipelines.register(
-      RenderPipeline.builder(new Snippet[]{RenderPipelines.POSITION_COLOR_SNIPPET})
-         .withLocation(Identifier.of("client", "ring_esp_fill"))
-         .withVertexFormat(VertexFormats.POSITION_COLOR, DrawMode.QUADS)
+      ru.white.utils.render.RenderPipelineFactory.builder(new Snippet[]{ru.white.utils.render.RenderPipelineFactory.DEBUG_FILLED_SNIPPET})
+         .withLocation(Identifier.fromNamespaceAndPath("client", "ring_esp_fill"))
+         .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, PrimitiveTopology.QUADS)
          .withCull(false)
-         .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+         .withDepthTestFunction(CompareOp.ALWAYS_PASS)
          .withDepthWrite(false)
          .withBlend(BlendFunction.LIGHTNING)
          .build()
    );
    private static final RenderPipeline RING_LINE_PIPELINE = RenderPipelines.register(
-      RenderPipeline.builder(new Snippet[]{RenderPipelines.POSITION_COLOR_SNIPPET})
-         .withLocation(Identifier.of("client", "ring_esp_line"))
-         .withVertexFormat(VertexFormats.POSITION_COLOR, DrawMode.DEBUG_LINES)
+      ru.white.utils.render.RenderPipelineFactory.builder(new Snippet[]{ru.white.utils.render.RenderPipelineFactory.DEBUG_FILLED_SNIPPET})
+         .withLocation(Identifier.fromNamespaceAndPath("client", "ring_esp_line"))
+         .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, PrimitiveTopology.DEBUG_LINES)
          .withCull(false)
-         .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+         .withDepthTestFunction(CompareOp.ALWAYS_PASS)
          .withDepthWrite(false)
          .withBlend(BlendFunction.LIGHTNING)
          .build()
    );
-   private static final RenderLayer RING_FILL_LAYER = RenderLayer.of(
-      "ring_esp_fill", RenderSetup.builder(RING_FILL_PIPELINE).expectedBufferSize(65536).build()
+   private static final RenderType RING_FILL_LAYER = RenderType.create(
+      "ring_esp_fill", RenderSetup.builder(RING_FILL_PIPELINE).createRenderSetup()
    );
-   private static final RenderLayer RING_LINE_LAYER = RenderLayer.of(
-      "ring_esp_line", RenderSetup.builder(RING_LINE_PIPELINE).expectedBufferSize(16384).build()
+   private static final RenderType RING_LINE_LAYER = RenderType.create(
+      "ring_esp_line", RenderSetup.builder(RING_LINE_PIPELINE).createRenderSetup()
    );
    private float animationNurik = 0.0F;
    private long currentTimeSpirits = 0L;
    public Animator alpha = new Animator();
    public Animator alpha_2 = new Animator();
-   private final BufferAllocator targetRenderAllocator = new BufferAllocator(262144);
+   private final StagedImmediateRenderer targetRenderAllocator = new StagedImmediateRenderer(262144);
    private static final int MAX_LIGHTNING_BOLTS = 16;
    private static final long LIGHTNING_SPAWN_INTERVAL = 42L;
    private final Random lightningRandom = new Random();
@@ -460,8 +458,8 @@ public class AttackAura extends Module {
    private boolean checkToAttack() {
       boolean var1 = mc.player.isUsingItem() && this.noattackto.getValue("Используешь еду");
       boolean var2 = this.noattackto.getValue("Открыт контейнер")
-         && mc.currentScreen != null
-         && !(mc.currentScreen instanceof ClickGuiScreen);
+         && mc.gui.screen() != null
+         && !(mc.gui.screen() instanceof ClickGuiScreen);
       return var1 || var2;
    }
 
@@ -494,7 +492,7 @@ public class AttackAura extends Module {
                this.maxDamageManager.beforeAttack(var10, this.maxDamageDelay.getValue(), this.maxDamagePrimary.getValue(), this.maxDamageWeapon.getValue());
 
                try {
-                  CombatUtils.useEntity(target, var8, var9, Hand.MAIN_HAND, false);
+                  CombatUtils.useEntity(target, var8, var9, InteractionHand.MAIN_HAND, false);
                } finally {
                   this.maxDamageManager.afterAttack(var10, this.maxDamageDelay.getValue());
                }
@@ -518,7 +516,7 @@ public class AttackAura extends Module {
    private void setCorrection(MovementStrafe var1) {
       if (target != null
          && mc.player != null
-         && mc.world != null
+         && mc.level != null
          && CombatUtils.resetSprintTick(target, this.getRanges())
          && target != null
          && !PlayerState.hasMovementRestrictions()
@@ -527,40 +525,40 @@ public class AttackAura extends Module {
          var1.setStrafe(0.0F);
       }
 
-      if (target != null && mc.player != null && mc.world != null && this.typeMove.is("Свободная")) {
-         MovementUtils.fixMovement(var1, mc.player.getYaw(), mc.gameRenderer.getCamera().getYaw());
+      if (target != null && mc.player != null && mc.level != null && this.typeMove.is("Свободная")) {
+         MovementUtils.fixMovement(var1, mc.player.getYRot(), mc.gameRenderer.mainCamera().yRot());
       }
 
       if (target != null
          && mc.player != null
-         && mc.world != null
+         && mc.level != null
          && this.typeMove.is("Фокусированная")
          && ServerInfoTracker.isFunTime()
-         && !mc.player.isSubmergedInWater()) {
+         && !mc.player.isUnderWater()) {
          if (ServerInfoTracker.isCopyTime()) {
-            Vec3d var2 = PlayerUtil.getVector2(target);
+            Vec3 var2 = PlayerUtil.getVector2(target);
             float var3 = (float)Math.toDegrees(Math.atan2(-var2.x, var2.z));
-            MovementUtils.fixMovement(var1, mc.player.getYaw(), var3);
+            MovementUtils.fixMovement(var1, mc.player.getYRot(), var3);
          } else {
-            Vec3d var4 = target.getEntityPos().subtract(mc.player.getEyePos()).normalize();
+            Vec3 var4 = target.position().subtract(mc.player.getEyePosition()).normalize();
             float var7 = (float)Math.toDegrees(Math.atan2(-var4.x, var4.z));
-            MovementUtils.fixMovement(var1, mc.player.getYaw(), var7);
+            MovementUtils.fixMovement(var1, mc.player.getYRot(), var7);
          }
       }
 
       if (target != null
          && mc.player != null
-         && mc.world != null
+         && mc.level != null
          && this.typeMove.is("Фокусированная")
          && !ServerInfoTracker.isFunTime()) {
          if (ServerInfoTracker.isCopyTime()) {
-            Vec3d var5 = PlayerUtil.getVector2(target);
+            Vec3 var5 = PlayerUtil.getVector2(target);
             float var8 = (float)Math.toDegrees(Math.atan2(-var5.x, var5.z));
-            MovementUtils.fixMovement(var1, mc.player.getYaw(), var8);
+            MovementUtils.fixMovement(var1, mc.player.getYRot(), var8);
          } else {
-            Vec3d var6 = target.getEntityPos().subtract(mc.player.getEyePos()).normalize();
+            Vec3 var6 = target.position().subtract(mc.player.getEyePosition()).normalize();
             float var9 = (float)Math.toDegrees(Math.atan2(-var6.x, var6.z));
-            MovementUtils.fixMovement(var1, mc.player.getYaw(), var9);
+            MovementUtils.fixMovement(var1, mc.player.getYRot(), var9);
          }
       }
    }
@@ -568,7 +566,7 @@ public class AttackAura extends Module {
    @PriorityAnnotation
    public void onRotate(CooldownTickEvent var1) {
       this.maxDamageManager.tick();
-      if (target != null && mc.player != null && mc.world != null) {
+      if (target != null && mc.player != null && mc.level != null) {
          float[] var2 = this.getRanges();
          var2 = new float[]{var2[0], var2[1], var2[0] + var2[1]};
          boolean var3 = CombatUtils.shouldAttack(target, false, true, true, -350L, var2);
@@ -584,9 +582,9 @@ public class AttackAura extends Module {
 
    @PriorityAnnotation
    private void onResetOnWorld(EmptyBaseEvent var1) {
-      if (mc.player != null && mc.gameRenderer.getCamera() != null && mc.world != null) {
-         lastPitch = mc.gameRenderer.getCamera().getPitch();
-         lastYaw = mc.gameRenderer.getCamera().getYaw();
+      if (mc.player != null && mc.gameRenderer.mainCamera() != null && mc.level != null) {
+         lastPitch = mc.gameRenderer.mainCamera().xRot();
+         lastYaw = mc.gameRenderer.mainCamera().yRot();
       }
 
       target = null;
@@ -601,9 +599,9 @@ public class AttackAura extends Module {
    @Override
    public void onDisable() {
       super.onDisable();
-      if (mc.player != null && mc.gameRenderer.getCamera() != null && mc.world != null) {
-         lastPitch = mc.gameRenderer.getCamera().getPitch();
-         lastYaw = mc.gameRenderer.getCamera().getYaw();
+      if (mc.player != null && mc.gameRenderer.mainCamera() != null && mc.level != null) {
+         lastPitch = mc.gameRenderer.mainCamera().xRot();
+         lastYaw = mc.gameRenderer.mainCamera().yRot();
       }
 
       target = null;
@@ -624,10 +622,10 @@ public class AttackAura extends Module {
       } else {
          LivingEntity var1 = null;
          double var2 = Double.MAX_VALUE;
-         Vec3d var4 = mc.player.getEyePos();
-         Vec3d var5 = mc.player.getRotationVec(1.0F).normalize();
+         Vec3 var4 = mc.player.getEyePosition();
+         Vec3 var5 = mc.player.getViewVector(1.0F).normalize();
 
-         for (Entity var7 : mc.world.getEntities()) {
+         for (Entity var7 : mc.level.entitiesForRendering()) {
             if (var7 instanceof LivingEntity) {
                LivingEntity var8 = (LivingEntity)var7;
                if (this.isValidTarget(var8)) {
@@ -644,17 +642,17 @@ public class AttackAura extends Module {
       }
    }
 
-   private double getTargetPriorityScore(LivingEntity var1, Vec3d var2, Vec3d var3) {
+   private double getTargetPriorityScore(LivingEntity var1, Vec3 var2, Vec3 var3) {
       if (this.targetPriority.is("Дистанция")) {
          return (double)mc.player.distanceTo(var1);
       } else if (this.targetPriority.is("Здоровье")) {
          return (double)(var1.getHealth() + var1.getAbsorptionAmount());
       } else if (this.targetPriority.is("Броня")) {
-         return var1 instanceof PlayerEntity var10 ? (double)var10.getArmor() : 0.0;
+         return var1 instanceof Player var10 ? (double)var10.getArmorValue() : 0.0;
       } else {
-         Vec3d var4 = var1.getEntityPos().add(0.0, (double)var1.getHeight() * 0.5, 0.0);
-         Vec3d var5 = var4.subtract(var2).normalize();
-         double var6 = Math.acos(MathHelper.clamp(var3.dotProduct(var5), -1.0, 1.0));
+         Vec3 var4 = var1.position().add(0.0, (double)var1.getBbHeight() * 0.5, 0.0);
+         Vec3 var5 = var4.subtract(var2).normalize();
+         double var6 = Math.acos(Mth.clamp(var3.dot(var5), -1.0, 1.0));
          double var8 = (double)mc.player.distanceTo(var1);
          return var6 / Math.PI + var8 / (double)Math.max(this.auraDist(), 0.1F);
       }
@@ -665,26 +663,26 @@ public class AttackAura extends Module {
    }
 
    public double getTargetFov(LivingEntity var1) {
-      Vec3d var2 = var1.getEntityPos().add(0.0, (double)var1.getHeight() * 0.5, 0.0);
-      Vec3d var3 = var2.subtract(mc.player.getEyePos());
+      Vec3 var2 = var1.position().add(0.0, (double)var1.getBbHeight() * 0.5, 0.0);
+      Vec3 var3 = var2.subtract(mc.player.getEyePosition());
       float var4 = (float)Math.toDegrees(Math.atan2(-var3.x, var3.z));
-      float var5 = (float)MathHelper.clamp(-Math.toDegrees(Math.atan2(var3.y, Math.hypot(var3.x, var3.z))), -90.0, 90.0);
-      float var6 = MathHelper.wrapDegrees(var4 - RotationState.cameraYaw());
+      float var5 = (float)Mth.clamp(-Math.toDegrees(Math.atan2(var3.y, Math.hypot(var3.x, var3.z))), -90.0, 90.0);
+      float var6 = Mth.wrapDegrees(var4 - RotationState.cameraYaw());
       float var7 = var5 - RotationState.cameraPitch();
       return Math.hypot((double)var6, (double)var7);
    }
 
    private boolean isValidTarget(LivingEntity var1) {
-      if (var1 instanceof ClientPlayerEntity) {
+      if (var1 instanceof LocalPlayer) {
          return false;
       } else if (var1.isInvisible() && !this.targets.getValue("Невидимых")) {
          return false;
       } else if (mc.player.distanceTo(var1) > this.auraDist()) {
          return false;
-      } else if (!this.others.getValue("Бить через блоки") && !mc.player.canSee(var1)) {
+      } else if (!this.others.getValue("Бить через блоки") && !mc.player.hasLineOfSight(var1)) {
          return false;
       } else {
-         if (var1 instanceof PlayerEntity var2) {
+         if (var1 instanceof Player var2) {
             if (AntiBotModule.getInstance().isBot(var2)) {
                return false;
             }
@@ -694,33 +692,33 @@ public class AttackAura extends Module {
             }
          }
 
-         if (var1 instanceof PlayerEntity && !this.targets.getValue("Игроков")) {
+         if (var1 instanceof Player && !this.targets.getValue("Игроков")) {
             return false;
-         } else if (var1 instanceof PlayerEntity && var1.getArmorVisibility() <= 0.0F && !this.targets.getValue("Голых игроков")) {
+         } else if (var1 instanceof Player && var1.getArmorCoverPercentage() <= 0.0F && !this.targets.getValue("Голых игроков")) {
             return false;
-         } else if (var1 instanceof PlayerEntity && ((PlayerEntity)var1).isCreative()) {
+         } else if (var1 instanceof Player && ((Player)var1).isCreative()) {
             return false;
          } else {
             return (
-                     var1 instanceof Monster
-                        || var1 instanceof SlimeEntity
-                        || var1 instanceof VillagerEntity
-                        || var1 instanceof AnimalEntity
-                        || var1 instanceof FishEntity
-                        || var1 instanceof SchoolingFishEntity
-                        || var1 instanceof CodEntity
-                        || var1 instanceof SalmonEntity
-                        || var1 instanceof TropicalFishEntity
-                        || var1 instanceof PufferfishEntity
-                        || var1 instanceof SquidEntity
-                        || var1 instanceof GlowSquidEntity
-                        || var1 instanceof DolphinEntity
-                        || var1 instanceof TurtleEntity
-                        || var1 instanceof AxolotlEntity
+                     var1 instanceof Enemy
+                        || var1 instanceof Slime
+                        || var1 instanceof Villager
+                        || var1 instanceof Animal
+                        || var1 instanceof AbstractFish
+                        || var1 instanceof AbstractSchoolingFish
+                        || var1 instanceof Cod
+                        || var1 instanceof Salmon
+                        || var1 instanceof TropicalFish
+                        || var1 instanceof Pufferfish
+                        || var1 instanceof Squid
+                        || var1 instanceof GlowSquid
+                        || var1 instanceof Dolphin
+                        || var1 instanceof Turtle
+                        || var1 instanceof Axolotl
                   )
                   && !this.targets.getValue("Мобов")
                ? false
-               : !var1.isInvulnerable() && var1.isAlive() && !(var1 instanceof ArmorStandEntity);
+               : !var1.isInvulnerable() && var1.isAlive() && !(var1 instanceof ArmorStand);
          }
       }
    }
@@ -731,16 +729,16 @@ public class AttackAura extends Module {
 
    @PriorityAnnotation
    public void onDisplay(RenderContextEvent var1) {
-      if (mc.player != null && mc.world != null && target != null) {
-         if (!this.typeRotation.is("Snap") || !this.typeSnap.is("Fov") || !this.fovRender.getValue() || mc.player == null || mc.world == null) {
+      if (mc.player != null && mc.level != null && target != null) {
+         if (!this.typeRotation.is("Snap") || !this.typeSnap.is("Fov") || !this.fovRender.getValue() || mc.player == null || mc.level == null) {
             return;
          }
 
          float var2 = 2.0F;
-         float var3 = (float)mc.getWindow().getScaleFactor();
+         float var3 = (float)mc.getWindow().getGuiScale();
          float var4 = var2 / var3;
-         int var5 = (int)((float)mc.getWindow().getScaledWidth() / var4);
-         int var6 = (int)((float)mc.getWindow().getScaledHeight() / var4);
+         int var5 = (int)((float)mc.getWindow().getGuiScaledWidth() / var4);
+         int var6 = (int)((float)mc.getWindow().getGuiScaledHeight() / var4);
          float var7 = (float)var5;
          float var8 = (float)var6;
          float var9 = var7 / 2.0F;
@@ -766,7 +764,7 @@ public class AttackAura extends Module {
          this.updateCubeFragments();
          LivingEntity var2 = this.cubeTrackedTarget;
          if (var2 != null) {
-            boolean var3 = var2.isRemoved() || var2.getHealth() <= 0.0F || var2.isDead();
+            boolean var3 = var2.isRemoved() || var2.getHealth() <= 0.0F || var2.isDeadOrDying();
             if (var3) {
                if (!this.cubeShattered && this.cubeLastCenter != null) {
                   this.shatterCube();
@@ -832,11 +830,11 @@ public class AttackAura extends Module {
       return var4;
    }
 
-   public void renderTargetCube(WorldRenderEvent var1, LivingEntity var2, float var3, Immediate var4) {
-      Vec3d var5 = mc.gameRenderer.getCamera().getCameraPos();
-      Vec3d var6 = var2.getLerpedPos(var1.getTickDelta());
-      float var7 = var2.getHeight();
-      float var8 = var2.getWidth();
+   public void renderTargetCube(WorldRenderEvent var1, LivingEntity var2, float var3, StagedImmediateRenderer var4) {
+      Vec3 var5 = mc.gameRenderer.mainCamera().position();
+      Vec3 var6 = var2.getPosition(var1.getTickDelta());
+      float var7 = var2.getBbHeight();
+      float var8 = var2.getBbWidth();
       if (var2.isAlive()) {
          if (this.cubeTrackedTarget != var2) {
             this.cubePrevHurtTime = var2.hurtTime;
@@ -846,15 +844,15 @@ public class AttackAura extends Module {
          this.cubeShattered = false;
       }
 
-      float var9 = (float)EasingFunctions.SINE_IN_OUT.ease((double)MathHelper.clamp(var3, 0.0F, 1.0F));
+      float var9 = (float)EasingFunctions.SINE_IN_OUT.ease((double)Mth.clamp(var3, 0.0F, 1.0F));
       if (!(var9 <= 0.001F)) {
          float var10 = (var8 * 0.5F + 0.08F) * this.cubeSize.getValue() * (0.55F + 0.45F * var9);
-         Vec3d var11 = var6.add(0.0, (double)var7 * 0.5, 0.0);
+         Vec3 var11 = var6.add(0.0, (double)var7 * 0.5, 0.0);
          this.cubeLastCenter = var11;
          this.cubeLastHalf = var10;
          this.cubeLastFeetY = var6.y;
          long var12 = System.currentTimeMillis();
-         float var14 = MathHelper.clamp((float)(var12 - this.cubeLastUpdate) / 1000.0F, 0.0F, 0.1F);
+         float var14 = Mth.clamp((float)(var12 - this.cubeLastUpdate) / 1000.0F, 0.0F, 0.1F);
          this.cubeLastUpdate = var12;
          float var15 = 1.0F - (float)Math.exp((double)(-(6.0F + this.cubeRotateSpeed.getValue() * 3.0F) * var14));
          this.cubeRotationY = this.cubeRotationY + (this.cubeTargetY - this.cubeRotationY) * var15;
@@ -883,7 +881,7 @@ public class AttackAura extends Module {
          double var21 = var11.x - var5.x;
          double var23 = var11.y - var5.y;
          double var25 = var11.z - var5.z;
-         this.cubeMatrix = var1.getMatrixStack().peek().getPositionMatrix();
+         this.cubeMatrix = var1.getMatrixStack().last().pose();
 
          for (float[] var30 : this.buildCubeArms(var10)) {
             this.drawCubeEdgeBar(var20, var18, var21, var23, var25, var30, var19, var17);
@@ -897,7 +895,7 @@ public class AttackAura extends Module {
             }
          }
 
-         var4.draw(CUBE_LAYER);
+         var4.endBatch(CUBE_LAYER);
          if (this.cubeGlow.getValue()) {
             this.renderCubeGlow(var1, var18, var21, var23, var25, var10, var19, var16, var9, var4);
          }
@@ -914,12 +912,12 @@ public class AttackAura extends Module {
       float var10,
       int var11,
       float var12,
-      Immediate var13
+      StagedImmediateRenderer var13
    ) {
-      RenderLayer var14 = TargetESP.ROMB_ESP.apply(Identifier.of("client", "textures/visuals/particles_2.png"));
+      RenderType var14 = TargetESP.ROMB_ESP.apply(Identifier.fromNamespaceAndPath("client", "textures/visuals/particles_2.png"));
       VertexConsumer var15 = var13.getBuffer(var14);
-      MatrixStack var16 = var1.getMatrixStack();
-      Quaternionf var17 = mc.gameRenderer.getCamera().getRotation();
+      PoseStack var16 = var1.getMatrixStack();
+      Quaternionf var17 = mc.gameRenderer.mainCamera().rotation();
       int var18 = this.multiplyCubeAlpha(this.replaceCubeAlpha(var11, 55), 0.45F * var12);
       float var19 = var10 * 5.0F;
 
@@ -943,30 +941,30 @@ public class AttackAura extends Module {
          }
       }
 
-      var13.draw(var14);
+      var13.endBatch(var14);
    }
 
-   private void drawCubeGlowSprite(VertexConsumer var1, MatrixStack var2, Quaternionf var3, double var4, double var6, double var8, float var10, int var11) {
+   private void drawCubeGlowSprite(VertexConsumer var1, PoseStack var2, Quaternionf var3, double var4, double var6, double var8, float var10, int var11) {
       if ((var11 >> 24 & 0xFF) > 0) {
-         var2.push();
+         var2.pushPose();
          var2.translate(var4, var6, var8);
-         var2.multiply(var3);
-         Matrix4f var12 = var2.peek().getPositionMatrix();
+         var2.rotate(var3);
+         Matrix4f var12 = var2.last().pose();
          this.cubeGlowVertex(var1, var12, -var10, -var10, 0.0F, 0.0F, 1.0F, var11);
          this.cubeGlowVertex(var1, var12, var10, -var10, 0.0F, 1.0F, 1.0F, var11);
          this.cubeGlowVertex(var1, var12, var10, var10, 0.0F, 1.0F, 0.0F, var11);
          this.cubeGlowVertex(var1, var12, -var10, var10, 0.0F, 0.0F, 0.0F, var11);
-         var2.pop();
+         var2.popPose();
       }
    }
 
    private void cubeGlowVertex(VertexConsumer var1, Matrix4f var2, float var3, float var4, float var5, float var6, float var7, int var8) {
-      var1.vertex(var2, var3, var4, var5)
-         .color(var8)
-         .texture(var6, var7)
-         .overlay(OverlayTexture.DEFAULT_UV)
-         .light(15728880)
-         .normal(0.0F, 0.0F, 1.0F);
+      var1.addVertex(var2, var3, var4, var5)
+         .setColor(var8)
+         .setUv(var6, var7)
+         .setOverlay(OverlayTexture.NO_OVERLAY)
+         .setLight(15728880)
+         .setNormal(0.0F, 0.0F, 1.0F);
    }
 
    private void drawCornerCube(
@@ -1036,15 +1034,15 @@ public class AttackAura extends Module {
    }
 
    private void faceCubeQuad(VertexConsumer var1, Matrix4f var2, Vector3f var3, Vector3f var4, Vector3f var5, Vector3f var6, int var7) {
-      var1.vertex(var2, var3.x, var3.y, var3.z).color(var7);
-      var1.vertex(var2, var4.x, var4.y, var4.z).color(var7);
-      var1.vertex(var2, var5.x, var5.y, var5.z).color(var7);
-      var1.vertex(var2, var6.x, var6.y, var6.z).color(var7);
+      var1.addVertex(var2, var3.x, var3.y, var3.z).setColor(var7);
+      var1.addVertex(var2, var4.x, var4.y, var4.z).setColor(var7);
+      var1.addVertex(var2, var5.x, var5.y, var5.z).setColor(var7);
+      var1.addVertex(var2, var6.x, var6.y, var6.z).setColor(var7);
    }
 
    private void shatterCube() {
       float var1 = this.cubeLastHalf;
-      Vec3d var2 = this.cubeLastCenter;
+      Vec3 var2 = this.cubeLastCenter;
       Quaternionf var3 = new Quaternionf()
          .rotateY((float)Math.toRadians((double)this.cubeRotationY))
          .rotateX((float)Math.toRadians((double)this.cubeRotationX));
@@ -1053,20 +1051,20 @@ public class AttackAura extends Module {
       for (float[] var9 : this.buildCubeArms(var1)) {
          Vector3f var10 = var3.transform(new Vector3f(var9[0], var9[1], var9[2]));
          Vector3f var11 = var3.transform(new Vector3f(var9[3], var9[4], var9[5]));
-         Vec3d var12 = var2.add((double)var10.x, (double)var10.y, (double)var10.z);
-         Vec3d var13 = var2.add((double)var11.x, (double)var11.y, (double)var11.z);
-         Vec3d var14 = var12.add(var13).multiply(0.5);
+         Vec3 var12 = var2.add((double)var10.x, (double)var10.y, (double)var10.z);
+         Vec3 var13 = var2.add((double)var11.x, (double)var11.y, (double)var11.z);
+         Vec3 var14 = var12.add(var13).scale(0.5);
          Vector3f var15 = new Vector3f(
             (float)(var13.x - var14.x), (float)(var13.y - var14.y), (float)(var13.z - var14.z)
          );
-         Vec3d var16 = var14.subtract(var2);
-         if (var16.lengthSquared() < 1.0E-6) {
-            var16 = new Vec3d(this.cubeRandom.nextDouble() - 0.5, 0.0, this.cubeRandom.nextDouble() - 0.5);
+         Vec3 var16 = var14.subtract(var2);
+         if (var16.lengthSqr() < 1.0E-6) {
+            var16 = new Vec3(this.cubeRandom.nextDouble() - 0.5, 0.0, this.cubeRandom.nextDouble() - 0.5);
          }
 
          var16 = var16.normalize();
          double var17 = 0.12 + this.cubeRandom.nextDouble() * 0.14;
-         Vec3d var19 = var16.multiply(var17)
+         Vec3 var19 = var16.scale(var17)
             .add((this.cubeRandom.nextDouble() - 0.5) * 0.06, 0.08 + this.cubeRandom.nextDouble() * 0.16, (this.cubeRandom.nextDouble() - 0.5) * 0.06);
          Vector3f var20 = new Vector3f(this.cubeRandom.nextFloat() - 0.5F, this.cubeRandom.nextFloat() - 0.5F, this.cubeRandom.nextFloat() - 0.5F);
          if (var20.lengthSquared() < 1.0E-6F) {
@@ -1089,10 +1087,10 @@ public class AttackAura extends Module {
          var2.previousCenter = var2.center;
          var2.previousOffset = new Vector3f(var2.offset);
          var2.center = var2.center.add(var2.velocity);
-         var2.velocity = new Vec3d(var2.velocity.x * 0.98, var2.velocity.y - 0.028, var2.velocity.z * 0.98);
+         var2.velocity = new Vec3(var2.velocity.x * 0.98, var2.velocity.y - 0.028, var2.velocity.z * 0.98);
          if (var2.center.y <= var2.groundY && var2.velocity.y < 0.0) {
-            var2.center = new Vec3d(var2.center.x, var2.groundY, var2.center.z);
-            var2.velocity = new Vec3d(var2.velocity.x * 0.55, -var2.velocity.y * 0.38, var2.velocity.z * 0.55);
+            var2.center = new Vec3(var2.center.x, var2.groundY, var2.center.z);
+            var2.velocity = new Vec3(var2.velocity.x * 0.55, -var2.velocity.y * 0.38, var2.velocity.z * 0.55);
             var2.angularSpeed *= 0.6F;
          }
 
@@ -1105,22 +1103,22 @@ public class AttackAura extends Module {
       }
    }
 
-   public void renderTargetCubeFragments(WorldRenderEvent var1, Immediate var2) {
+   public void renderTargetCubeFragments(WorldRenderEvent var1, StagedImmediateRenderer var2) {
       if (!this.cubeFragments.isEmpty()) {
-         Vec3d var3 = mc.gameRenderer.getCamera().getCameraPos();
+         Vec3 var3 = mc.gameRenderer.mainCamera().position();
          int var4 = this.getCubeEspColor();
          VertexConsumer var5 = var2.getBuffer(CUBE_LAYER);
-         this.cubeMatrix = var1.getMatrixStack().peek().getPositionMatrix();
+         this.cubeMatrix = var1.getMatrixStack().last().pose();
          float var6 = var1.getTickDelta();
 
          for (AttackAura.MoluchClient var8 : this.cubeFragments) {
             float var9 = 1.0F - (float)var8.age / (float)Math.max(1, var8.maxAge);
             float var10 = var9 > 0.3F ? 1.0F : Math.max(0.0F, var9 / 0.3F);
             if (!(var10 <= 0.0F)) {
-               Vec3d var11 = new Vec3d(
-                  MathHelper.lerp((double)var6, var8.previousCenter.x, var8.center.x),
-                  MathHelper.lerp((double)var6, var8.previousCenter.y, var8.center.y),
-                  MathHelper.lerp((double)var6, var8.previousCenter.z, var8.center.z)
+               Vec3 var11 = new Vec3(
+                  Mth.lerp((double)var6, var8.previousCenter.x, var8.center.x),
+                  Mth.lerp((double)var6, var8.previousCenter.y, var8.center.y),
+                  Mth.lerp((double)var6, var8.previousCenter.z, var8.center.z)
                );
                Vector3f var12 = new Vector3f(var8.previousOffset).lerp(var8.offset, var6);
                double var13 = var11.x - var3.x;
@@ -1142,7 +1140,7 @@ public class AttackAura extends Module {
             }
          }
 
-         var2.draw(CUBE_LAYER);
+         var2.endBatch(CUBE_LAYER);
       }
    }
 
@@ -1171,7 +1169,7 @@ public class AttackAura extends Module {
       }
    }
 
-   private float getCubeDistanceScale(Vec3d var1, double var2, double var4, double var6) {
+   private float getCubeDistanceScale(Vec3 var1, double var2, double var4, double var6) {
       double var8 = var2 - var1.x;
       double var10 = var4 - var1.y;
       double var12 = var6 - var1.z;
@@ -1189,16 +1187,16 @@ public class AttackAura extends Module {
    }
 
    private int multiplyCubeAlpha(int var1, float var2) {
-      int var3 = MathHelper.clamp((int)((float)(var1 >> 24 & 0xFF) * var2), 0, 255);
+      int var3 = Mth.clamp((int)((float)(var1 >> 24 & 0xFF) * var2), 0, 255);
       return var3 << 24 | var1 & 16777215;
    }
 
    private int replaceCubeAlpha(int var1, int var2) {
-      return MathHelper.clamp(var2, 0, 255) << 24 | var1 & 16777215;
+      return Mth.clamp(var2, 0, 255) << 24 | var1 & 16777215;
    }
 
    private int blendCubeColor(int var1, int var2, float var3) {
-      float var4 = MathHelper.clamp(var3, 0.0F, 1.0F);
+      float var4 = Mth.clamp(var3, 0.0F, 1.0F);
       int var5 = var1 >> 16 & 0xFF;
       int var6 = var1 >> 8 & 0xFF;
       int var7 = var1 & 0xFF;
@@ -1215,34 +1213,34 @@ public class AttackAura extends Module {
    }
 
    private static void drawGradientQuad(VertexConsumer var0, Matrix4f var1, int var2, int var3, int var4, int var5, int var6) {
-      var0.vertex(var1, -0.5F, -0.5F, 0.0F)
-         .color(ColorUtils.replAlpha(var2, var6))
-         .texture(0.0F, 1.0F)
-         .overlay(OverlayTexture.DEFAULT_UV)
-         .light(15728880)
-         .normal(0.0F, 0.0F, 1.0F);
-      var0.vertex(var1, 0.5F, -0.5F, 0.0F)
-         .color(ColorUtils.replAlpha(var3, var6))
-         .texture(1.0F, 1.0F)
-         .overlay(OverlayTexture.DEFAULT_UV)
-         .light(15728880)
-         .normal(0.0F, 0.0F, 1.0F);
-      var0.vertex(var1, 0.5F, 0.5F, 0.0F)
-         .color(ColorUtils.replAlpha(var4, var6))
-         .texture(1.0F, 0.0F)
-         .overlay(OverlayTexture.DEFAULT_UV)
-         .light(15728880)
-         .normal(0.0F, 0.0F, 1.0F);
-      var0.vertex(var1, -0.5F, 0.5F, 0.0F)
-         .color(ColorUtils.replAlpha(var5, var6))
-         .texture(0.0F, 0.0F)
-         .overlay(OverlayTexture.DEFAULT_UV)
-         .light(15728880)
-         .normal(0.0F, 0.0F, 1.0F);
+      var0.addVertex(var1, -0.5F, -0.5F, 0.0F)
+         .setColor(ColorUtils.replAlpha(var2, var6))
+         .setUv(0.0F, 1.0F)
+         .setOverlay(OverlayTexture.NO_OVERLAY)
+         .setLight(15728880)
+         .setNormal(0.0F, 0.0F, 1.0F);
+      var0.addVertex(var1, 0.5F, -0.5F, 0.0F)
+         .setColor(ColorUtils.replAlpha(var3, var6))
+         .setUv(1.0F, 1.0F)
+         .setOverlay(OverlayTexture.NO_OVERLAY)
+         .setLight(15728880)
+         .setNormal(0.0F, 0.0F, 1.0F);
+      var0.addVertex(var1, 0.5F, 0.5F, 0.0F)
+         .setColor(ColorUtils.replAlpha(var4, var6))
+         .setUv(1.0F, 0.0F)
+         .setOverlay(OverlayTexture.NO_OVERLAY)
+         .setLight(15728880)
+         .setNormal(0.0F, 0.0F, 1.0F);
+      var0.addVertex(var1, -0.5F, 0.5F, 0.0F)
+         .setColor(ColorUtils.replAlpha(var5, var6))
+         .setUv(0.0F, 0.0F)
+         .setOverlay(OverlayTexture.NO_OVERLAY)
+         .setLight(15728880)
+         .setNormal(0.0F, 0.0F, 1.0F);
    }
 
    public void renderTargetEffects(WorldRenderEvent var1, LivingEntity var2) {
-      if (mc.player != null && mc.world != null) {
+      if (mc.player != null && mc.level != null) {
          boolean var3 = this.typeiiliilliliiliil.is("Духи")
             || this.typeiiliilliliiliil.is("Молнии")
             || this.typeiiliilliliiliil.is("Бублик")
@@ -1254,7 +1252,7 @@ public class AttackAura extends Module {
             float var4 = this.alpha.get();
             if (!(var4 <= 0.001F) && var2 != null) {
                this.targetRenderAllocator.clear();
-               Immediate var5 = VertexConsumerProvider.immediate(this.targetRenderAllocator);
+               StagedImmediateRenderer var5 = this.targetRenderAllocator;
                this.renderGhosts(var1, var5, var2, var4);
                this.renderBublik(var1, var5, var2, var4);
                this.renderLightning(var1, var5, var2, var4);
@@ -1263,23 +1261,23 @@ public class AttackAura extends Module {
                this.renderCrystalRing(var1, var5, var2, var4);
                this.renderRing(var1, var5, var2, var4);
                this.renderCubes(var1, var5, var2, var4);
-               var5.draw();
+               var5.endBatch();
             }
          }
       }
    }
 
-   private void renderModelScan(WorldRenderEvent var1, Immediate var2, LivingEntity var3, float var4) {
+   private void renderModelScan(WorldRenderEvent var1, StagedImmediateRenderer var2, LivingEntity var3, float var4) {
       if (this.typeiiliilliliiliil.is("Скан модели")) {
-         Vec3d var5 = var3.getLerpedPos(var1.getTickDelta());
-         Vec3d var6 = mc.gameRenderer.getCamera().getCameraPos();
-         float var7 = var3.getHeight();
-         float var8 = var3.getWidth() / 0.6F;
+         Vec3 var5 = var3.getPosition(var1.getTickDelta());
+         Vec3 var6 = mc.gameRenderer.mainCamera().position();
+         float var7 = var3.getBbHeight();
+         float var8 = var3.getBbWidth() / 0.6F;
          double var9 = (double)System.currentTimeMillis() * 3.5E-4 * (double)this.scanSpeed.getValue().floatValue() % 2.0;
          float var11 = (float)(1.0 - Math.abs(var9 - 1.0));
          float var12 = 0.04F + var11 * Math.max(0.08F, var7 - 0.08F);
          float var13 = var7 / 1.8F;
-         float var14 = MathHelper.clamp((float)Math.sin((double)var3.hurtTime * Math.PI / 10.0), 0.0F, 1.0F);
+         float var14 = Mth.clamp((float)Math.sin((double)var3.hurtTime * Math.PI / 10.0), 0.0F, 1.0F);
          int var15 = ColorUtils.overCol(ColorUtils.fade((int)(var11 * 360.0F)), ColorUtils.getColor(255, 95, 115, 255), var14);
          float var16 = 0.055F + this.scanGlow.getValue() * 0.045F;
          float[][] var17 = new float[][]{
@@ -1290,17 +1288,17 @@ public class AttackAura extends Module {
             {-0.24F, -0.02F, 0.0F, 0.75F},
             {0.02F, 0.24F, 0.0F, 0.75F}
          };
-         float var18 = var3.limbAnimator.getAnimationProgress(var1.getTickDelta());
-         float var19 = Math.min(var3.limbAnimator.getSpeed(), 1.0F);
-         float var20 = MathHelper.cos((double)(var18 * 0.6662F)) * 2.0F * var19 * 0.5F;
-         float var21 = MathHelper.cos((double)(var18 * 0.6662F + (float) Math.PI)) * 2.0F * var19 * 0.5F;
-         float var22 = MathHelper.cos((double)(var18 * 0.6662F + (float) Math.PI)) * 1.4F * var19;
-         float var23 = MathHelper.cos((double)(var18 * 0.6662F)) * 1.4F * var19;
-         float var24 = var3.getBodyYaw();
-         float var25 = MathHelper.clamp(MathHelper.wrapDegrees(var3.getHeadYaw() - var24), -75.0F, 75.0F);
-         float[] var26 = new float[]{var3.getPitch(var1.getTickDelta()), 0.0F, var21, var20, var23, var22};
+         float var18 = var3.walkAnimation.position(var1.getTickDelta());
+         float var19 = Math.min(var3.walkAnimation.speed(), 1.0F);
+         float var20 = Mth.cos((double)(var18 * 0.6662F)) * 2.0F * var19 * 0.5F;
+         float var21 = Mth.cos((double)(var18 * 0.6662F + (float) Math.PI)) * 2.0F * var19 * 0.5F;
+         float var22 = Mth.cos((double)(var18 * 0.6662F + (float) Math.PI)) * 1.4F * var19;
+         float var23 = Mth.cos((double)(var18 * 0.6662F)) * 1.4F * var19;
+         float var24 = var3.getVisualRotationYInDegrees();
+         float var25 = Mth.clamp(Mth.wrapDegrees(var3.getYHeadRot() - var24), -75.0F, 75.0F);
+         float[] var26 = new float[]{var3.getViewXRot(var1.getTickDelta()), 0.0F, var21, var20, var23, var22};
          float[] var27 = new float[]{var25, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F};
-         MatrixStack var28 = var1.getMatrixStack();
+         PoseStack var28 = var1.getMatrixStack();
 
          for (int var29 = 0; var29 < var17.length; var29++) {
             float[] var30 = var17[var29];
@@ -1336,31 +1334,31 @@ public class AttackAura extends Module {
    }
 
    private void renderGlowSprite(
-      MatrixStack var1, Immediate var2, Vec3d var3, Vec3d var4, double var5, double var7, double var9, float var11, int var12, float var13
+      PoseStack var1, StagedImmediateRenderer var2, Vec3 var3, Vec3 var4, double var5, double var7, double var9, float var11, int var12, float var13
    ) {
       if (!(var13 <= 0.001F)) {
-         var1.push();
+         var1.pushPose();
          var1.translate(var3.x - var4.x + var5, var3.y - var4.y + var7, var3.z - var4.z + var9);
          this.renderGlowSpriteContent(var1, var2, var11, var12, var13);
-         var1.pop();
+         var1.popPose();
       }
    }
 
-   private void renderLocalGlowSprite(MatrixStack var1, Immediate var2, double var3, double var5, double var7, float var9, int var10, float var11) {
+   private void renderLocalGlowSprite(PoseStack var1, StagedImmediateRenderer var2, double var3, double var5, double var7, float var9, int var10, float var11) {
       if (!(var11 <= 0.001F)) {
-         var1.push();
+         var1.pushPose();
          var1.translate(var3, var5, var7);
          this.renderGlowSpriteContent(var1, var2, var9, var10, var11);
-         var1.pop();
+         var1.popPose();
       }
    }
 
-   private void renderGlowSpriteContent(MatrixStack var1, Immediate var2, float var3, int var4, float var5) {
-      var1.multiply(mc.gameRenderer.getCamera().getRotation());
+   private void renderGlowSpriteContent(PoseStack var1, StagedImmediateRenderer var2, float var3, int var4, float var5) {
+      var1.rotate(mc.gameRenderer.mainCamera().rotation());
       var1.scale(var3 * 2.8F, var3 * 2.8F, var3 * 2.8F);
       drawGradientQuad(
-         var2.getBuffer(ROMB_ESP.apply(Identifier.of("client", "textures/visuals/particles_2.png"))),
-         var1.peek().getPositionMatrix(),
+         var2.getBuffer(ROMB_ESP.apply(Identifier.fromNamespaceAndPath("client", "textures/visuals/particles_2.png"))),
+         var1.last().pose(),
          var4,
          var4,
          var4,
@@ -1369,8 +1367,8 @@ public class AttackAura extends Module {
       );
       var1.scale(0.32F, 0.32F, 0.32F);
       drawGradientQuad(
-         var2.getBuffer(ROMB_ESP.apply(Identifier.of("client", "textures/visuals/particles_3.png"))),
-         var1.peek().getPositionMatrix(),
+         var2.getBuffer(ROMB_ESP.apply(Identifier.fromNamespaceAndPath("client", "textures/visuals/particles_3.png"))),
+         var1.last().pose(),
          var4,
          var4,
          var4,
@@ -1379,16 +1377,16 @@ public class AttackAura extends Module {
       );
    }
 
-   private void renderEnergyGlow(WorldRenderEvent var1, Immediate var2, LivingEntity var3, float var4) {
+   private void renderEnergyGlow(WorldRenderEvent var1, StagedImmediateRenderer var2, LivingEntity var3, float var4) {
       if (this.isEnergyTargetMode()) {
-         MatrixStack var5 = var1.getMatrixStack();
-         Vec3d var6 = var3.getLerpedPos(var1.getTickDelta());
-         Vec3d var7 = mc.gameRenderer.getCamera().getCameraPos();
-         float var8 = var3.getHeight();
-         float var9 = var3.getWidth();
+         PoseStack var5 = var1.getMatrixStack();
+         Vec3 var6 = var3.getPosition(var1.getTickDelta());
+         Vec3 var7 = mc.gameRenderer.mainCamera().position();
+         float var8 = var3.getBbHeight();
+         float var9 = var3.getBbWidth();
          float var10 = this.energySize.getValue();
          double var11 = (double)System.currentTimeMillis() * 0.001 * (double)this.energySpeed.getValue().floatValue();
-         float var13 = MathHelper.clamp((float)Math.sin((double)var3.hurtTime * Math.PI / 10.0), 0.0F, 1.0F);
+         float var13 = Mth.clamp((float)Math.sin((double)var3.hurtTime * Math.PI / 10.0), 0.0F, 1.0F);
          int var14 = this.typeiiliilliliiliil.is("Нимб") ? 72 : 64;
          if (!this.typeiiliilliliiliil.is("Кристалл")) {
             for (int var15 = 0; var15 < var14; var15++) {
@@ -1430,15 +1428,15 @@ public class AttackAura extends Module {
                int var39 = ColorUtils.overCol(var36, var37, var13);
                float var28 = 0.9F + 0.18F * (float)Math.sin(var11 * 3.0 + (double)var15 * 0.7);
                float var29 = 0.13F * var10 * var28 * var4;
-               var5.push();
+               var5.pushPose();
                var5.translate(
                   var6.x - var7.x + var19, var6.y - var7.y + var21, var6.z - var7.z + var23
                );
-               var5.multiply(mc.gameRenderer.getCamera().getRotation());
+               var5.rotate(mc.gameRenderer.mainCamera().rotation());
                var5.scale(var29 * 3.2F, var29 * 3.2F, var29 * 3.2F);
                drawGradientQuad(
-                  var2.getBuffer(ROMB_ESP.apply(Identifier.of("client", "textures/visuals/particles_2.png"))),
-                  var5.peek().getPositionMatrix(),
+                  var2.getBuffer(ROMB_ESP.apply(Identifier.fromNamespaceAndPath("client", "textures/visuals/particles_2.png"))),
+                  var5.last().pose(),
                   var39,
                   var39,
                   var39,
@@ -1447,29 +1445,29 @@ public class AttackAura extends Module {
                );
                var5.scale(0.34F, 0.34F, 0.34F);
                drawGradientQuad(
-                  var2.getBuffer(ROMB_ESP.apply(Identifier.of("client", "textures/visuals/particles_3.png"))),
-                  var5.peek().getPositionMatrix(),
+                  var2.getBuffer(ROMB_ESP.apply(Identifier.fromNamespaceAndPath("client", "textures/visuals/particles_3.png"))),
+                  var5.last().pose(),
                   var39,
                   var39,
                   var39,
                   var39,
                   (int)(235.0F * var4)
                );
-               var5.pop();
+               var5.popPose();
             }
          }
       }
    }
 
-   private void renderCrystalRing(WorldRenderEvent var1, Immediate var2, LivingEntity var3, float var4) {
+   private void renderCrystalRing(WorldRenderEvent var1, StagedImmediateRenderer var2, LivingEntity var3, float var4) {
       if (this.typeiiliilliliiliil.is("Кристалл")) {
-         MatrixStack var5 = var1.getMatrixStack();
-         Vec3d var6 = var3.getLerpedPos(var1.getTickDelta());
-         Vec3d var7 = mc.gameRenderer.getCamera().getCameraPos();
-         float var8 = var3.getWidth() * 1.5F * this.energySize.getValue();
+         PoseStack var5 = var1.getMatrixStack();
+         Vec3 var6 = var3.getPosition(var1.getTickDelta());
+         Vec3 var7 = mc.gameRenderer.mainCamera().position();
+         float var8 = var3.getBbWidth() * 1.5F * this.energySize.getValue();
          float var9 = 1.25F - 0.5F * var4;
          float var10 = (float)(System.currentTimeMillis() % 360000L) / 2.5F;
-         float var11 = MathHelper.clamp((float)Math.sin((double)var3.hurtTime * Math.PI / 20.0), 0.0F, 1.0F);
+         float var11 = Mth.clamp((float)Math.sin((double)var3.hurtTime * Math.PI / 20.0), 0.0F, 1.0F);
          int var12 = ColorUtils.overCol(ColorUtils.fade((int)var10), ColorUtils.getColor(255, 80, 90, 255), var11);
          int var13 = ColorUtils.overCol(ColorUtils.fade(((int)var10 + 120) % 360), ColorUtils.getColor(255, 60, 70, 255), var11);
 
@@ -1477,35 +1475,35 @@ public class AttackAura extends Module {
             float var15 = (float)Math.toRadians((double)((float)var14 + var10 * 0.3F));
             float var16 = (float)Math.sin((double)var15) * var8 * var9;
             float var17 = (float)Math.cos((double)var15) * var8 * var9;
-            float var18 = 0.1F + var3.getHeight() * Math.abs((float)Math.sin((double)var14));
-            Vec3d var19 = var6.add((double)var16, (double)var18, (double)var17);
-            var5.push();
+            float var18 = 0.1F + var3.getBbHeight() * Math.abs((float)Math.sin((double)var14));
+            Vec3 var19 = var6.add((double)var16, (double)var18, (double)var17);
+            var5.pushPose();
             var5.translate(var19.x - var7.x, var19.y - var7.y, var19.z - var7.z);
-            var5.push();
-            var5.multiply(mc.gameRenderer.getCamera().getRotation());
+            var5.pushPose();
+            var5.rotate(mc.gameRenderer.mainCamera().rotation());
             float var20 = (0.42F + 0.5F * var11) * this.energySize.getValue() * (0.9F + 0.12F * (float)Math.sin((double)(var10 * 2.2F + (float)var14)));
             var5.scale(var20, var20, var20);
             drawGradientQuad(
-               var2.getBuffer(ROMB_ESP.apply(Identifier.of("client", "textures/visuals/particles_2.png"))),
-               var5.peek().getPositionMatrix(),
+               var2.getBuffer(ROMB_ESP.apply(Identifier.fromNamespaceAndPath("client", "textures/visuals/particles_2.png"))),
+               var5.last().pose(),
                var13,
                var13,
                var13,
                var13,
                (int)(95.0F * var4)
             );
-            var5.pop();
+            var5.popPose();
             Vector3f var21 = new Vector3f(
                   (float)(var6.x - var19.x),
-                  (float)(var6.y + (double)(var3.getHeight() * 0.5F) - var19.y),
+                  (float)(var6.y + (double)(var3.getBbHeight() * 0.5F) - var19.y),
                   (float)(var6.z - var19.z)
                )
                .normalize();
-            var5.multiply(new Quaternionf().rotationTo(new Vector3f(0.0F, 1.0F, 0.0F), var21));
+            var5.rotate(new Quaternionf().rotationTo(new Vector3f(0.0F, 1.0F, 0.0F), var21));
             float var22 = 0.1F * this.energySize.getValue() * (1.0F + 0.25F * var11);
             var5.scale(var22, var22, var22);
-            this.drawCrystalVertices(var5.peek().getPositionMatrix(), var2.getBuffer(RING_FILL_LAYER), var12, (int)(255.0F * var4));
-            var5.pop();
+            this.drawCrystalVertices(var5.last().pose(), var2.getBuffer(RING_FILL_LAYER), var12, (int)(255.0F * var4));
+            var5.popPose();
          }
       }
    }
@@ -1529,12 +1527,12 @@ public class AttackAura extends Module {
          );
 
          for (int var16 : var8[var11]) {
-            var2.vertex(var1, var9[var16][0], var9[var16][1], var9[var16][2]).color(var12);
+            var2.addVertex(var1, var9[var16][0], var9[var16][1], var9[var16][2]).setColor(var12);
          }
       }
    }
 
-   private void renderImage(WorldRenderEvent var1, Immediate var2, LivingEntity var3, float var4) {
+   private void renderImage(WorldRenderEvent var1, StagedImmediateRenderer var2, LivingEntity var3, float var4) {
       if (this.typeiiliilliliiliil.is("Картинка")) {
          int var5 = var3.hurtTime;
          float var6 = (float)Math.sin((double)var5 * (Math.PI / 20));
@@ -1545,36 +1543,36 @@ public class AttackAura extends Module {
          int var9 = ColorUtils.overCol(ColorUtils.multAlpha(ColorUtils.fade(90), var4), var7, this.alpha_2.get());
          int var10 = ColorUtils.overCol(ColorUtils.multAlpha(ColorUtils.fade(180), var4), var7, this.alpha_2.get());
          int var11 = ColorUtils.overCol(ColorUtils.multAlpha(ColorUtils.fade(360), var4), var7, this.alpha_2.get());
-         MatrixStack var12 = var1.getMatrixStack();
-         Vec3d var13 = var3.getLerpedPos(var1.getTickDelta());
-         Vec3d var14 = mc.gameRenderer.getCamera().getCameraPos();
+         PoseStack var12 = var1.getMatrixStack();
+         Vec3 var13 = var3.getPosition(var1.getTickDelta());
+         Vec3 var14 = mc.gameRenderer.mainCamera().position();
          String var16 = this.typeImages.getValue();
 
          Identifier var15 = switch (var16) {
-            case "2" -> Identifier.of("client", "textures/visuals/particles_1.png");
-            case "3" -> Identifier.of("client", "textures/visuals/particles_3.png");
-            case "4" -> Identifier.of("client", "textures/visuals/particles_4.png");
-            default -> Identifier.of("client", "textures/visuals/marker.png");
+            case "2" -> Identifier.fromNamespaceAndPath("client", "textures/visuals/particles_1.png");
+            case "3" -> Identifier.fromNamespaceAndPath("client", "textures/visuals/particles_3.png");
+            case "4" -> Identifier.fromNamespaceAndPath("client", "textures/visuals/particles_4.png");
+            default -> Identifier.fromNamespaceAndPath("client", "textures/visuals/marker.png");
          };
          VertexConsumer var19 = var2.getBuffer(ROMB_ESP.apply(var15));
-         var12.push();
+         var12.pushPose();
          var12.translate(
             var13.x - var14.x,
-            var13.y - var14.y + (double)(var3.getHeight() / 1.75F),
+            var13.y - var14.y + (double)(var3.getBbHeight() / 1.75F),
             var13.z - var14.z
          );
-         var12.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(-mc.gameRenderer.getCamera().getYaw()));
-         var12.multiply(RotationAxis.POSITIVE_X.rotationDegrees(mc.gameRenderer.getCamera().getPitch()));
+         var12.rotate(Axis.YP.rotationDegrees(-mc.gameRenderer.mainCamera().yRot()));
+         var12.rotate(Axis.XP.rotationDegrees(mc.gameRenderer.mainCamera().xRot()));
          float var20 = (float)((Math.sin((double)System.currentTimeMillis() / this.imageSpeed.getValue().doubleValue()) + 1.0) / 2.0) * 720.0F;
-         var12.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(var20));
+         var12.rotate(Axis.ZP.rotationDegrees(var20));
          float var18 = this.imageSize.getValue() - this.imageSize.getValue() * 0.4F * this.alpha_2.get() + 0.8F - 0.8F * var4;
          var12.scale(var18, var18, 1.0F);
-         drawGradientQuad(var19, var12.peek().getPositionMatrix(), var8, var9, var10, var11, (int)(255.0F * var4));
-         var12.pop();
+         drawGradientQuad(var19, var12.last().pose(), var8, var9, var10, var11, (int)(255.0F * var4));
+         var12.popPose();
       }
    }
 
-   private void renderGhosts(WorldRenderEvent var1, Immediate var2, LivingEntity var3, float var4) {
+   private void renderGhosts(WorldRenderEvent var1, StagedImmediateRenderer var2, LivingEntity var3, float var4) {
       if (this.typeiiliilliliiliil.is("Духи")) {
          long var5 = System.currentTimeMillis();
          if (this.currentTimeSpirits == 0L) {
@@ -1594,10 +1592,10 @@ public class AttackAura extends Module {
          int var13 = ColorUtils.overCol(ColorUtils.multAlpha(ColorUtils.fade(90), var4), var11, var10);
          int var14 = ColorUtils.overCol(ColorUtils.multAlpha(ColorUtils.fade(180), var4), var11, var10);
          int var15 = ColorUtils.overCol(ColorUtils.multAlpha(ColorUtils.fade(360), var4), var11, var10);
-         MatrixStack var16 = var1.getMatrixStack();
-         Vec3d var17 = var3.getLerpedPos(var1.getTickDelta());
-         Vec3d var18 = mc.gameRenderer.getCamera().getCameraPos();
-         float var19 = var3.getWidth() * 0.5F + 0.45F;
+         PoseStack var16 = var1.getMatrixStack();
+         Vec3 var17 = var3.getPosition(var1.getTickDelta());
+         Vec3 var18 = mc.gameRenderer.mainCamera().position();
+         float var19 = var3.getBbWidth() * 0.5F + 0.45F;
          String var20 = this.typeGhost.getValue();
          double var21 = Math.max(1.0, this.ghostSpeed.getValue().doubleValue());
          if (var20.equals("Обычный")) {
@@ -1622,7 +1620,7 @@ public class AttackAura extends Module {
                   var17,
                   var18,
                   Math.cos(var38) * (double)var19,
-                  (double)(var43 * var3.getHeight()),
+                  (double)(var43 * var3.getBbHeight()),
                   Math.sin(var38) * (double)var19,
                   0.105F,
                   var12,
@@ -1642,7 +1640,7 @@ public class AttackAura extends Module {
                   var17,
                   var18,
                   Math.cos(var39) * (double)(var19 + 0.12F * var44),
-                  (double)(var3.getHeight() * (0.25F + 0.5F * var44)),
+                  (double)(var3.getBbHeight() * (0.25F + 0.5F * var44)),
                   Math.sin(var39) * (double)(var19 + 0.12F * var44),
                   0.13F,
                   var12,
@@ -1661,7 +1659,7 @@ public class AttackAura extends Module {
                   var17,
                   var18,
                   Math.cos(var40) * (double)var19,
-                  (double)(var3.getHeight() * 0.58F + (float)Math.sin(var40 * 2.0) * 0.14F),
+                  (double)(var3.getBbHeight() * 0.58F + (float)Math.sin(var40 * 2.0) * 0.14F),
                   Math.sin(var40) * (double)var19,
                   0.18F,
                   var12,
@@ -1681,7 +1679,7 @@ public class AttackAura extends Module {
                   var17,
                   var18,
                   Math.cos(var42) * (double)var19,
-                  (double)(var41 * (var3.getHeight() + 0.35F)),
+                  (double)(var41 * (var3.getBbHeight() + 0.35F)),
                   Math.sin(var42) * (double)var19,
                   0.11F,
                   var12,
@@ -1696,10 +1694,10 @@ public class AttackAura extends Module {
    }
 
    private void renderGhostParticle(
-      MatrixStack var1,
-      Immediate var2,
-      Vec3d var3,
-      Vec3d var4,
+      PoseStack var1,
+      StagedImmediateRenderer var2,
+      Vec3 var3,
+      Vec3 var4,
       double var5,
       double var7,
       double var9,
@@ -1711,15 +1709,15 @@ public class AttackAura extends Module {
       float var16
    ) {
       if (!(var16 <= 0.001F)) {
-         var1.push();
+         var1.pushPose();
          var1.translate(var3.x - var4.x + var5, var3.y - var4.y + var7, var3.z - var4.z + var9);
-         var1.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(-mc.gameRenderer.getCamera().getYaw()));
-         var1.multiply(RotationAxis.POSITIVE_X.rotationDegrees(mc.gameRenderer.getCamera().getPitch()));
+         var1.rotate(Axis.YP.rotationDegrees(-mc.gameRenderer.mainCamera().yRot()));
+         var1.rotate(Axis.XP.rotationDegrees(mc.gameRenderer.mainCamera().xRot()));
          float var17 = 2.2F + this.ghostGlowOff.getValue() * 3.0F;
          var1.scale(var11 * var17, var11 * var17, var11 * var17);
          drawGradientQuad(
-            var2.getBuffer(ROMB_ESP.apply(Identifier.of("client", "textures/visuals/particles_2.png"))),
-            var1.peek().getPositionMatrix(),
+            var2.getBuffer(ROMB_ESP.apply(Identifier.fromNamespaceAndPath("client", "textures/visuals/particles_2.png"))),
+            var1.last().pose(),
             var12,
             var13,
             var14,
@@ -1728,9 +1726,9 @@ public class AttackAura extends Module {
          );
          float var18 = 1.0F / var17;
          var1.scale(var18, var18, var18);
-         Matrix4f var19 = var1.peek().getPositionMatrix();
+         Matrix4f var19 = var1.last().pose();
          drawGradientQuad(
-            var2.getBuffer(ROMB_ESP.apply(Identifier.of("client", "textures/visuals/particles_3.png"))),
+            var2.getBuffer(ROMB_ESP.apply(Identifier.fromNamespaceAndPath("client", "textures/visuals/particles_3.png"))),
             var19,
             var12,
             var13,
@@ -1740,19 +1738,19 @@ public class AttackAura extends Module {
          );
          var1.scale(0.45F, 0.45F, 0.45F);
          drawGradientQuad(
-            var2.getBuffer(ROMB_ESP.apply(Identifier.of("client", "textures/visuals/particles_2.png"))),
-            var1.peek().getPositionMatrix(),
+            var2.getBuffer(ROMB_ESP.apply(Identifier.fromNamespaceAndPath("client", "textures/visuals/particles_2.png"))),
+            var1.last().pose(),
             var12,
             var13,
             var14,
             var15,
             (int)(120.0F * var16)
          );
-         var1.pop();
+         var1.popPose();
       }
    }
 
-   private void renderBublik(WorldRenderEvent var1, Immediate var2, LivingEntity var3, float var4) {
+   private void renderBublik(WorldRenderEvent var1, StagedImmediateRenderer var2, LivingEntity var3, float var4) {
       if (this.typeiiliilliliiliil.is("Бублик")) {
          int var5 = var3.hurtTime;
          float var6 = (float)Math.sin((double)var5 * (Math.PI / 20));
@@ -1767,15 +1765,15 @@ public class AttackAura extends Module {
          double var17 = var14 / (var12 / 2.0);
          var17 = var16 ? var17 - 1.0 : 1.0 - var17;
          double var19 = var17 < 0.5 ? 2.0 * var17 * var17 : 1.0 - Math.pow(-2.0 * var17 + 2.0, 2.0) / 2.0;
-         float var21 = var3.getHeight();
+         float var21 = var3.getBbHeight();
          float var22 = 0.12F + (float)var19 * Math.max(0.2F, var21 - 0.24F);
          float var23 = var16 ? -1.0F : 1.0F;
          double var24 = (double)System.currentTimeMillis() / (this.bublikSpeed.getValue().doubleValue() * 0.55);
-         float var26 = var3.getWidth() - 0.15F;
+         float var26 = var3.getBbWidth() - 0.15F;
          int var27 = Math.max(1, (int)(144.0F * var4));
-         MatrixStack var28 = var1.getMatrixStack();
-         Vec3d var29 = var3.getLerpedPos(var1.getTickDelta());
-         Vec3d var30 = mc.gameRenderer.getCamera().getCameraPos();
+         PoseStack var28 = var1.getMatrixStack();
+         Vec3 var29 = var3.getPosition(var1.getTickDelta());
+         Vec3 var30 = mc.gameRenderer.mainCamera().position();
 
          for (int var31 = 2; var31 >= 0; var31--) {
             float var32 = var4 * (1.0F - (float)var31 * 0.28F);
@@ -1789,33 +1787,33 @@ public class AttackAura extends Module {
                double var41 = Math.sin(var37) * (double)var34;
                float var43 = (0.2F + (float)var31 * 0.018F) * this.bublikSize.getValue();
                if (var31 == 0) {
-                  var28.push();
+                  var28.pushPose();
                   var28.translate(
                      var29.x - var30.x + var39,
                      var29.y - var30.y + (double)var33,
                      var29.z - var30.z + var41
                   );
-                  var28.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(-mc.gameRenderer.getCamera().getYaw()));
-                  var28.multiply(RotationAxis.POSITIVE_X.rotationDegrees(mc.gameRenderer.getCamera().getPitch()));
-                  var28.multiply(RotationAxis.POSITIVE_Z.rotationDegrees((float)Math.toDegrees(-var37) + (float)(var24 * 80.0)));
+                  var28.rotate(Axis.YP.rotationDegrees(-mc.gameRenderer.mainCamera().yRot()));
+                  var28.rotate(Axis.XP.rotationDegrees(mc.gameRenderer.mainCamera().xRot()));
+                  var28.rotate(Axis.ZP.rotationDegrees((float)Math.toDegrees(-var37) + (float)(var24 * 80.0)));
                   var28.scale(var43 * 1.25F, var43 * 1.25F, var43);
                   drawGradientQuad(
-                     var2.getBuffer(ROMB_ESP.apply(Identifier.of("client", "textures/visuals/particles_3.png"))),
-                     var28.peek().getPositionMatrix(),
+                     var2.getBuffer(ROMB_ESP.apply(Identifier.fromNamespaceAndPath("client", "textures/visuals/particles_3.png"))),
+                     var28.last().pose(),
                      var8,
                      var9,
                      var10,
                      var11,
                      (int)((float)(var31 == 0 ? 255 : 105) * var32)
                   );
-                  var28.pop();
+                  var28.popPose();
                }
             }
          }
       }
    }
 
-   private void renderLightning(WorldRenderEvent var1, Immediate var2, LivingEntity var3, float var4) {
+   private void renderLightning(WorldRenderEvent var1, StagedImmediateRenderer var2, LivingEntity var3, float var4) {
       if (this.typeiiliilliliiliil.is("Молнии")) {
          long var5 = System.currentTimeMillis();
          if (var5 - this.lastLightningSpawn >= 42L && this.lightningBolts.size() < 16) {
@@ -1829,52 +1827,52 @@ public class AttackAura extends Module {
 
          this.lightningBolts.removeIf(var2x -> var5 - var2x.spawnTime > var2x.lifetime);
          if (!this.lightningBolts.isEmpty()) {
-            float var7 = MathHelper.clamp((float)Math.sin((double)var3.hurtTime * Math.PI / 20.0), 0.0F, 1.0F);
+            float var7 = Mth.clamp((float)Math.sin((double)var3.hurtTime * Math.PI / 20.0), 0.0F, 1.0F);
             int var8 = ColorUtils.overCol(
                ColorUtils.multBright(ColorUtils.fade(1), 0.7F), ColorUtils.getColor(255, 100, 100, 255), var7
             );
             int var9 = ColorUtils.overCol(
                ColorUtils.getColor(255, 255, 255, 255), ColorUtils.getColor(255, 55, 55, 255), var7 * 0.9F
             );
-            MatrixStack var10 = var1.getMatrixStack();
-            Vec3d var11 = var3.getLerpedPos(var1.getTickDelta());
-            Vec3d var12 = mc.gameRenderer.getCamera().getCameraPos();
-            var10.push();
+            PoseStack var10 = var1.getMatrixStack();
+            Vec3 var11 = var3.getPosition(var1.getTickDelta());
+            Vec3 var12 = mc.gameRenderer.mainCamera().position();
+            var10.pushPose();
             var10.translate(var11.x - var12.x, var11.y - var12.y, var11.z - var12.z);
-            Matrix4f var13 = var10.peek().getPositionMatrix();
+            Matrix4f var13 = var10.last().pose();
 
             for (AttackAura.iiliilliliilliliilliliillilliililliililiililli var15 : this.lightningBolts) {
                float var16 = (float)(var5 - var15.spawnTime) / (float)var15.lifetime;
-               float var17 = MathHelper.clamp(1.0F - var16, 0.0F, 1.0F) * var4;
+               float var17 = Mth.clamp(1.0F - var16, 0.0F, 1.0F) * var4;
                int var18 = ColorUtils.replAlpha(var8, (int)(160.0F * var17));
                int var19 = ColorUtils.replAlpha(var9, (int)(255.0F * var17));
 
                for (int var20 = 0; var20 < var15.points.size() - 1; var20++) {
-                  Vec3d var21 = var15.points.get(var20);
-                  Vec3d var22 = var15.points.get(var20 + 1);
-                  Vec3d var23 = var21.add(var22).multiply(0.5);
+                  Vec3 var21 = var15.points.get(var20);
+                  Vec3 var22 = var15.points.get(var20 + 1);
+                  Vec3 var23 = var21.add(var22).scale(0.5);
                   float var24 = 0.055F + (float)var21.distanceTo(var22) * 0.2F;
                   this.renderLocalGlowSprite(var10, var2, var23.x, var23.y, var23.z, var24, var8, var17 * 0.85F);
                   VertexConsumer var25 = var2.getBuffer(RING_LINE_LAYER);
-                  var25.vertex(var13, (float)var21.x, (float)var21.y, (float)var21.z).color(var18);
-                  var25.vertex(var13, (float)var22.x, (float)var22.y, (float)var22.z).color(var18);
-                  var25.vertex(var13, (float)var21.x, (float)var21.y, (float)var21.z).color(var19);
-                  var25.vertex(var13, (float)var22.x, (float)var22.y, (float)var22.z).color(var19);
+                  var25.addVertex(var13, (float)var21.x, (float)var21.y, (float)var21.z).setColor(var18);
+                  var25.addVertex(var13, (float)var22.x, (float)var22.y, (float)var22.z).setColor(var18);
+                  var25.addVertex(var13, (float)var21.x, (float)var21.y, (float)var21.z).setColor(var19);
+                  var25.addVertex(var13, (float)var22.x, (float)var22.y, (float)var22.z).setColor(var19);
                }
             }
 
-            var10.pop();
+            var10.popPose();
          }
       }
    }
 
    private AttackAura.iiliilliliilliliilliliillilliililliililiililli spawnLightningBolt(LivingEntity var1, long var2) {
-      double var4 = (double)var1.getWidth() * 0.5 + 0.04;
+      double var4 = (double)var1.getBbWidth() * 0.5 + 0.04;
       double var6 = this.lightningRandom.nextDouble() * (float) (Math.PI * 2);
-      Vec3d var8 = new Vec3d(Math.cos(var6) * var4, this.lightningRandom.nextDouble() * (double)var1.getHeight(), Math.sin(var6) * var4);
-      Vec3d var9 = new Vec3d(this.lightningRandom.nextDouble() - 0.5, this.lightningRandom.nextDouble() - 0.5, this.lightningRandom.nextDouble() - 0.5)
+      Vec3 var8 = new Vec3(Math.cos(var6) * var4, this.lightningRandom.nextDouble() * (double)var1.getBbHeight(), Math.sin(var6) * var4);
+      Vec3 var9 = new Vec3(this.lightningRandom.nextDouble() - 0.5, this.lightningRandom.nextDouble() - 0.5, this.lightningRandom.nextDouble() - 0.5)
          .normalize();
-      Vec3d var10 = var8.add(var9.multiply(0.25 + this.lightningRandom.nextDouble() * 0.3));
+      Vec3 var10 = var8.add(var9.scale(0.25 + this.lightningRandom.nextDouble() * 0.3));
       AttackAura.iiliilliliilliliilliliillilliililliililiililli var11 = new AttackAura.iiliilliliilliliilliliillilliililliililiililli();
       var11.points = this.lightningPath(var8, var10, 4, 0.12);
       var11.spawnTime = var2;
@@ -1882,14 +1880,14 @@ public class AttackAura extends Module {
       return var11;
    }
 
-   private List<Vec3d> lightningPath(Vec3d var1, Vec3d var2, int var3, double var4) {
+   private List<Vec3> lightningPath(Vec3 var1, Vec3 var2, int var3, double var4) {
       if (var3 <= 0) {
          return new ArrayList<>(List.of(var1, var2));
       } else {
-         Vec3d var6 = var2.subtract(var1);
-         Vec3d var7 = var1.add(var6.multiply(0.5));
-         Vec3d var8 = var6.crossProduct(Math.abs(var6.y) < 0.9 ? new Vec3d(0.0, 1.0, 0.0) : new Vec3d(1.0, 0.0, 0.0)).normalize();
-         var7 = var7.add(var8.multiply((this.lightningRandom.nextDouble() - 0.5) * 2.0 * var4));
+         Vec3 var6 = var2.subtract(var1);
+         Vec3 var7 = var1.add(var6.scale(0.5));
+         Vec3 var8 = var6.cross(Math.abs(var6.y) < 0.9 ? new Vec3(0.0, 1.0, 0.0) : new Vec3(1.0, 0.0, 0.0)).normalize();
+         var7 = var7.add(var8.scale((this.lightningRandom.nextDouble() - 0.5) * 2.0 * var4));
          List var9 = this.lightningPath(var1, var7, var3 - 1, var4 * 0.5);
          List var10 = this.lightningPath(var7, var2, var3 - 1, var4 * 0.5);
          var9.remove(var9.size() - 1);
@@ -1898,7 +1896,7 @@ public class AttackAura extends Module {
       }
    }
 
-   private void renderRing(WorldRenderEvent var1, Immediate var2, LivingEntity var3, float var4) {
+   private void renderRing(WorldRenderEvent var1, StagedImmediateRenderer var2, LivingEntity var3, float var4) {
       if (this.typeiiliilliliiliil.is("Кольцо")) {
          int var5 = var3.hurtTime;
          float var6 = (float)Math.sin((double)var5 * (Math.PI / 10));
@@ -1909,15 +1907,15 @@ public class AttackAura extends Module {
          double var13 = var10 / (var8 / 2.0);
          var13 = var12 ? var13 - 1.0 : 1.0 - var13;
          double var15 = var13 < 0.5 ? 2.0 * var13 * var13 : 1.0 - Math.pow(-2.0 * var13 + 2.0, 2.0) / 2.0;
-         float var17 = var3.getHeight();
+         float var17 = var3.getBbHeight();
          double var18 = (double)var17 / 1.7 * (var15 > 0.5 ? 1.0 - var15 : var15) * (double)(var12 ? -1 : 1) / 0.7;
-         MatrixStack var20 = var1.getMatrixStack();
-         Vec3d var21 = var3.getLerpedPos(var1.getTickDelta());
-         Vec3d var22 = mc.gameRenderer.getCamera().getCameraPos();
-         var20.push();
+         PoseStack var20 = var1.getMatrixStack();
+         Vec3 var21 = var3.getPosition(var1.getTickDelta());
+         Vec3 var22 = mc.gameRenderer.mainCamera().position();
+         var20.pushPose();
          var20.translate(var21.x - var22.x, var21.y - var22.y, var21.z - var22.z);
-         Matrix4f var23 = var20.peek().getPositionMatrix();
-         float var24 = var3.getWidth() - 0.1F + 0.35F - 0.35F * var4;
+         Matrix4f var23 = var20.last().pose();
+         float var24 = var3.getBbWidth() - 0.1F + 0.35F - 0.35F * var4;
          float var25 = (float)((double)var17 * var15);
          float var26 = (float)((double)var17 * var15 + var18);
          VertexConsumer var27 = var2.getBuffer(RING_FILL_LAYER);
@@ -1931,10 +1929,10 @@ public class AttackAura extends Module {
             float var34 = (float)(Math.sin((double)var29) * (double)var24);
             float var35 = (float)(Math.cos((double)var30) * (double)var24);
             float var36 = (float)(Math.sin((double)var30) * (double)var24);
-            var27.vertex(var23, var33, var25, var34).color(ColorUtils.replAlpha(var31, (int)(120.0F * var4)));
-            var27.vertex(var23, var35, var25, var36).color(ColorUtils.replAlpha(var32, (int)(120.0F * var4)));
-            var27.vertex(var23, var35, var26, var36).color(ColorUtils.replAlpha(var32, 0));
-            var27.vertex(var23, var33, var26, var34).color(ColorUtils.replAlpha(var31, 0));
+            var27.addVertex(var23, var33, var25, var34).setColor(ColorUtils.replAlpha(var31, (int)(120.0F * var4)));
+            var27.addVertex(var23, var35, var25, var36).setColor(ColorUtils.replAlpha(var32, (int)(120.0F * var4)));
+            var27.addVertex(var23, var35, var26, var36).setColor(ColorUtils.replAlpha(var32, 0));
+            var27.addVertex(var23, var33, var26, var34).setColor(ColorUtils.replAlpha(var31, 0));
          }
 
          VertexConsumer var38 = var2.getBuffer(RING_LINE_LAYER);
@@ -1945,17 +1943,17 @@ public class AttackAura extends Module {
             int var42 = ColorUtils.multAlpha(
                ColorUtils.overCol(ColorUtils.multBright(ColorUtils.fade(1), 0.7F), var7, var6), var4
             );
-            var38.vertex(var23, (float)(Math.cos((double)var40) * (double)var24), var25, (float)(Math.sin((double)var40) * (double)var24))
-               .color(ColorUtils.replAlpha(var42, (int)(150.0F * var4)));
-            var38.vertex(var23, (float)(Math.cos((double)var41) * (double)var24), var25, (float)(Math.sin((double)var41) * (double)var24))
-               .color(ColorUtils.replAlpha(var42, (int)(150.0F * var4)));
+            var38.addVertex(var23, (float)(Math.cos((double)var40) * (double)var24), var25, (float)(Math.sin((double)var40) * (double)var24))
+               .setColor(ColorUtils.replAlpha(var42, (int)(150.0F * var4)));
+            var38.addVertex(var23, (float)(Math.cos((double)var41) * (double)var24), var25, (float)(Math.sin((double)var41) * (double)var24))
+               .setColor(ColorUtils.replAlpha(var42, (int)(150.0F * var4)));
          }
 
-         var20.pop();
+         var20.popPose();
       }
    }
 
-   private void renderCubes(WorldRenderEvent var1, Immediate var2, LivingEntity var3, float var4) {
+   private void renderCubes(WorldRenderEvent var1, StagedImmediateRenderer var2, LivingEntity var3, float var4) {
       if (this.typeiiliilliliiliil.is("Кубики")) {
          int var5 = var3.hurtTime;
          float var6 = (float)Math.sin((double)var5 * (Math.PI / 10));
@@ -1963,14 +1961,14 @@ public class AttackAura extends Module {
          this.alpha_2.run((double)var6, 0.1F, EasingFunctions.SINE_OUT);
          int var7 = ColorUtils.getColor(255, 100, 100, (int)(255.0F * var4));
          int var8 = ColorUtils.overCol(ColorUtils.multAlpha(ColorUtils.fade(1), var4), var7, this.alpha_2.get());
-         MatrixStack var9 = var1.getMatrixStack();
-         Vec3d var10 = mc.gameRenderer.getCamera().getCameraPos();
-         Vec3d var11 = var3.getLerpedPos(var1.getTickDelta());
+         PoseStack var9 = var1.getMatrixStack();
+         Vec3 var10 = mc.gameRenderer.mainCamera().position();
+         Vec3 var11 = var3.getPosition(var1.getTickDelta());
          float var12 = (float)(Math.cos((double)System.currentTimeMillis() / 2000.0) * 360.0 + (double)(this.alpha_2.get() * 20.0F));
          byte var13 = 12;
-         float var14 = var3.getWidth() * 1.5F;
+         float var14 = var3.getBbWidth() * 1.5F;
          float var15 = (1.0F - 0.3F * this.alpha_2.get()) * var4;
-         Camera var16 = mc.gameRenderer.getCamera();
+         Camera var16 = mc.gameRenderer.mainCamera();
 
          for (byte var17 = 0; var17 < 360; var17 += var13) {
             float var18 = 0.7F;
@@ -1978,21 +1976,21 @@ public class AttackAura extends Module {
             float var20 = (float)(Math.cos(Math.toRadians((double)((float)var17 + var12))) * (double)var14 * (double)var18);
             double var21 = var11.x + (double)var19;
             double var23 = var11.z + (double)var20;
-            double var25 = var11.y + (double)var3.getHeight() * Math.abs(RenderMathUtils.sin((double)var17));
-            Vec3d var27 = new Vec3d(var21, var25, var23);
+            double var25 = var11.y + (double)var3.getBbHeight() * Math.abs(RenderMathUtils.sin((double)var17));
+            Vec3 var27 = new Vec3(var21, var25, var23);
             Vector3f var28 = new Vector3f(
                   (float)(var11.x - var27.x), (float)(var11.y - var27.y), (float)(var11.z - var27.z)
                )
                .normalize();
-            var9.push();
+            var9.pushPose();
             var9.translate(var21 - var10.x, var25 - var10.y, var23 - var10.z);
             if (var17 % 30 < 15) {
-               var9.multiply(var16.getRotation());
+               var9.rotate(var16.rotation());
                float var29 = 0.6F * var15;
                var9.scale(var29, var29, var29);
                drawGradientQuad(
-                  var2.getBuffer(ROMB_ESP.apply(Identifier.of("client", "textures/visuals/particles_1.png"))),
-                  var9.peek().getPositionMatrix(),
+                  var2.getBuffer(ROMB_ESP.apply(Identifier.fromNamespaceAndPath("client", "textures/visuals/particles_1.png"))),
+                  var9.last().pose(),
                   ColorUtils.multAlpha(var8, 0.3F),
                   ColorUtils.multAlpha(var8, 0.3F),
                   ColorUtils.multAlpha(var8, 0.3F),
@@ -2000,8 +1998,8 @@ public class AttackAura extends Module {
                   (int)(var4 * 0.35F * 255.0F)
                );
             } else {
-               var9.multiply(new Quaternionf().rotationTo(new Vector3f(0.0F, 1.0F, 0.0F), var28));
-               Matrix4f var33 = var9.peek().getPositionMatrix();
+               var9.rotate(new Quaternionf().rotationTo(new Vector3f(0.0F, 1.0F, 0.0F), var28));
+               Matrix4f var33 = var9.last().pose();
                float var30 = 0.06F * var15;
                VertexConsumer var31 = var2.getBuffer(RING_FILL_LAYER);
                this.drawCubeFill(var31, var33, var30, ColorUtils.replAlpha(var8, (int)(var4 * 0.2F * 255.0F)));
@@ -2009,86 +2007,86 @@ public class AttackAura extends Module {
                this.drawCubeOutline(var32, var33, var30, ColorUtils.replAlpha(var8, (int)(var4 * 255.0F)));
             }
 
-            var9.pop();
+            var9.popPose();
          }
       }
    }
 
    private void drawCubeFill(VertexConsumer var1, Matrix4f var2, float var3, int var4) {
-      var1.vertex(var2, -var3, var3, -var3).color(var4);
-      var1.vertex(var2, var3, var3, -var3).color(var4);
-      var1.vertex(var2, var3, var3, var3).color(var4);
-      var1.vertex(var2, -var3, var3, var3).color(var4);
-      var1.vertex(var2, -var3, -var3, var3).color(var4);
-      var1.vertex(var2, var3, -var3, var3).color(var4);
-      var1.vertex(var2, var3, -var3, -var3).color(var4);
-      var1.vertex(var2, -var3, -var3, -var3).color(var4);
-      var1.vertex(var2, var3, -var3, -var3).color(var4);
-      var1.vertex(var2, var3, -var3, var3).color(var4);
-      var1.vertex(var2, var3, var3, var3).color(var4);
-      var1.vertex(var2, var3, var3, -var3).color(var4);
-      var1.vertex(var2, -var3, -var3, var3).color(var4);
-      var1.vertex(var2, -var3, -var3, -var3).color(var4);
-      var1.vertex(var2, -var3, var3, -var3).color(var4);
-      var1.vertex(var2, -var3, var3, var3).color(var4);
-      var1.vertex(var2, -var3, -var3, var3).color(var4);
-      var1.vertex(var2, var3, -var3, var3).color(var4);
-      var1.vertex(var2, var3, var3, var3).color(var4);
-      var1.vertex(var2, -var3, var3, var3).color(var4);
-      var1.vertex(var2, var3, -var3, -var3).color(var4);
-      var1.vertex(var2, -var3, -var3, -var3).color(var4);
-      var1.vertex(var2, -var3, var3, -var3).color(var4);
-      var1.vertex(var2, var3, var3, -var3).color(var4);
+      var1.addVertex(var2, -var3, var3, -var3).setColor(var4);
+      var1.addVertex(var2, var3, var3, -var3).setColor(var4);
+      var1.addVertex(var2, var3, var3, var3).setColor(var4);
+      var1.addVertex(var2, -var3, var3, var3).setColor(var4);
+      var1.addVertex(var2, -var3, -var3, var3).setColor(var4);
+      var1.addVertex(var2, var3, -var3, var3).setColor(var4);
+      var1.addVertex(var2, var3, -var3, -var3).setColor(var4);
+      var1.addVertex(var2, -var3, -var3, -var3).setColor(var4);
+      var1.addVertex(var2, var3, -var3, -var3).setColor(var4);
+      var1.addVertex(var2, var3, -var3, var3).setColor(var4);
+      var1.addVertex(var2, var3, var3, var3).setColor(var4);
+      var1.addVertex(var2, var3, var3, -var3).setColor(var4);
+      var1.addVertex(var2, -var3, -var3, var3).setColor(var4);
+      var1.addVertex(var2, -var3, -var3, -var3).setColor(var4);
+      var1.addVertex(var2, -var3, var3, -var3).setColor(var4);
+      var1.addVertex(var2, -var3, var3, var3).setColor(var4);
+      var1.addVertex(var2, -var3, -var3, var3).setColor(var4);
+      var1.addVertex(var2, var3, -var3, var3).setColor(var4);
+      var1.addVertex(var2, var3, var3, var3).setColor(var4);
+      var1.addVertex(var2, -var3, var3, var3).setColor(var4);
+      var1.addVertex(var2, var3, -var3, -var3).setColor(var4);
+      var1.addVertex(var2, -var3, -var3, -var3).setColor(var4);
+      var1.addVertex(var2, -var3, var3, -var3).setColor(var4);
+      var1.addVertex(var2, var3, var3, -var3).setColor(var4);
    }
 
    private void drawCubeOutline(VertexConsumer var1, Matrix4f var2, float var3, int var4) {
-      var1.vertex(var2, -var3, -var3, -var3).color(var4);
-      var1.vertex(var2, var3, -var3, -var3).color(var4);
-      var1.vertex(var2, var3, -var3, -var3).color(var4);
-      var1.vertex(var2, var3, -var3, var3).color(var4);
-      var1.vertex(var2, var3, -var3, var3).color(var4);
-      var1.vertex(var2, -var3, -var3, var3).color(var4);
-      var1.vertex(var2, -var3, -var3, var3).color(var4);
-      var1.vertex(var2, -var3, -var3, -var3).color(var4);
-      var1.vertex(var2, -var3, var3, -var3).color(var4);
-      var1.vertex(var2, var3, var3, -var3).color(var4);
-      var1.vertex(var2, var3, var3, -var3).color(var4);
-      var1.vertex(var2, var3, var3, var3).color(var4);
-      var1.vertex(var2, var3, var3, var3).color(var4);
-      var1.vertex(var2, -var3, var3, var3).color(var4);
-      var1.vertex(var2, -var3, var3, var3).color(var4);
-      var1.vertex(var2, -var3, var3, -var3).color(var4);
-      var1.vertex(var2, -var3, -var3, -var3).color(var4);
-      var1.vertex(var2, -var3, var3, -var3).color(var4);
-      var1.vertex(var2, var3, -var3, -var3).color(var4);
-      var1.vertex(var2, var3, var3, -var3).color(var4);
-      var1.vertex(var2, var3, -var3, var3).color(var4);
-      var1.vertex(var2, var3, var3, var3).color(var4);
-      var1.vertex(var2, -var3, -var3, var3).color(var4);
-      var1.vertex(var2, -var3, var3, var3).color(var4);
+      var1.addVertex(var2, -var3, -var3, -var3).setColor(var4);
+      var1.addVertex(var2, var3, -var3, -var3).setColor(var4);
+      var1.addVertex(var2, var3, -var3, -var3).setColor(var4);
+      var1.addVertex(var2, var3, -var3, var3).setColor(var4);
+      var1.addVertex(var2, var3, -var3, var3).setColor(var4);
+      var1.addVertex(var2, -var3, -var3, var3).setColor(var4);
+      var1.addVertex(var2, -var3, -var3, var3).setColor(var4);
+      var1.addVertex(var2, -var3, -var3, -var3).setColor(var4);
+      var1.addVertex(var2, -var3, var3, -var3).setColor(var4);
+      var1.addVertex(var2, var3, var3, -var3).setColor(var4);
+      var1.addVertex(var2, var3, var3, -var3).setColor(var4);
+      var1.addVertex(var2, var3, var3, var3).setColor(var4);
+      var1.addVertex(var2, var3, var3, var3).setColor(var4);
+      var1.addVertex(var2, -var3, var3, var3).setColor(var4);
+      var1.addVertex(var2, -var3, var3, var3).setColor(var4);
+      var1.addVertex(var2, -var3, var3, -var3).setColor(var4);
+      var1.addVertex(var2, -var3, -var3, -var3).setColor(var4);
+      var1.addVertex(var2, -var3, var3, -var3).setColor(var4);
+      var1.addVertex(var2, var3, -var3, -var3).setColor(var4);
+      var1.addVertex(var2, var3, var3, -var3).setColor(var4);
+      var1.addVertex(var2, var3, -var3, var3).setColor(var4);
+      var1.addVertex(var2, var3, var3, var3).setColor(var4);
+      var1.addVertex(var2, -var3, -var3, var3).setColor(var4);
+      var1.addVertex(var2, -var3, var3, var3).setColor(var4);
    }
 
    @Environment(EnvType.CLIENT)
    static class iiliilliliilliliilliliillilliililliililiililli {
-      List<Vec3d> points;
+      List<Vec3> points;
       long spawnTime;
       long lifetime;
    }
 
    @Environment(EnvType.CLIENT)
    static class MoluchClient {
-      Vec3d previousCenter;
-      Vec3d center;
+      Vec3 previousCenter;
+      Vec3 center;
       Vector3f previousOffset;
       Vector3f offset;
-      Vec3d velocity;
+      Vec3 velocity;
       final Vector3f axis;
       float angularSpeed;
       final double groundY;
       final int maxAge;
       int age;
 
-      MoluchClient(Vec3d var1, Vector3f var2, Vec3d var3, Vector3f var4, float var5, double var6, int var8) {
+      MoluchClient(Vec3 var1, Vector3f var2, Vec3 var3, Vector3f var4, float var5, double var6, int var8) {
          this.previousCenter = var1;
          this.center = var1;
          this.previousOffset = new Vector3f(var2);

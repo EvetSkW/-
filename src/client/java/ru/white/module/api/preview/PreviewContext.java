@@ -2,23 +2,23 @@ package ru.white.module.api.preview;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.network.OtherClientPlayerEntity;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.player.RemotePlayer;
+import net.minecraft.world.phys.Vec3;
 
 @Environment(EnvType.CLIENT)
 public final class PreviewContext {
-   private OtherClientPlayerEntity dummy;
-   private Vec3d anchor = Vec3d.ZERO;
+   private RemotePlayer dummy;
+   private Vec3 anchor = Vec3.ZERO;
    private float distance;
    private float height;
    private int phase;
    private long startedAt = System.currentTimeMillis();
 
-   public OtherClientPlayerEntity dummy() {
+   public RemotePlayer dummy() {
       return this.dummy;
    }
 
-   public Vec3d anchor() {
+   public Vec3 anchor() {
       return this.anchor;
    }
 
@@ -38,11 +38,11 @@ public final class PreviewContext {
       return System.currentTimeMillis() - this.startedAt;
    }
 
-   public void setDummy(OtherClientPlayerEntity var1) {
+   public void setDummy(RemotePlayer var1) {
       this.dummy = var1;
    }
 
-   public void setAnchor(Vec3d var1) {
+   public void setAnchor(Vec3 var1) {
       this.anchor = var1;
    }
 
@@ -60,7 +60,7 @@ public final class PreviewContext {
 
    public void reset() {
       this.dummy = null;
-      this.anchor = Vec3d.ZERO;
+      this.anchor = Vec3.ZERO;
       this.phase = 0;
       this.startedAt = System.currentTimeMillis();
    }

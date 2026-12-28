@@ -26,13 +26,13 @@ import java.util.Map;
 import java.util.Set;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gui.Click;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.input.CharInput;
-import net.minecraft.client.input.KeyInput;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 
 @Environment(EnvType.CLIENT)
 public class AltManagerScreen extends Screen implements MinecraftAccessor {
@@ -97,7 +97,7 @@ public class AltManagerScreen extends Screen implements MinecraftAccessor {
    private static final float ROW_GAP = 4.0F;
 
    public AltManagerScreen(Screen var1) {
-      super(Text.literal("AltManager"));
+      super(Component.literal("AltManager"));
       this.parent = var1;
    }
 
@@ -106,21 +106,21 @@ public class AltManagerScreen extends Screen implements MinecraftAccessor {
       this.alpha.run(1.0, 0.5, EasingFunctions.BACK_OUT);
    }
 
-   public void renderBackground(DrawContext var1, int var2, int var3, float var4) {
+   public void extractBackground(GuiGraphicsExtractor var1, int var2, int var3, float var4) {
    }
 
-   public void render(DrawContext var1, int var2, int var3, float var4) {
+   public void extractRenderState(GuiGraphicsExtractor var1, int var2, int var3, float var4) {
       this.mouseX = (float)var2 / this.scaleFix;
       this.mouseY = (float)var3 / this.scaleFix;
       this.alpha.update();
       this.settingsAnim.update();
       float var5 = 2.0F;
-      float var6 = (float)mc.getWindow().getScaleFactor();
+      float var6 = (float)mc.getWindow().getGuiScale();
       this.scaleFix = var5 / var6;
-      int var7 = (int)((float)mc.getWindow().getScaledWidth() / this.scaleFix);
-      int var8 = (int)((float)mc.getWindow().getScaledHeight() / this.scaleFix);
+      int var7 = (int)((float)mc.getWindow().getGuiScaledWidth() / this.scaleFix);
+      int var8 = (int)((float)mc.getWindow().getGuiScaledHeight() / this.scaleFix);
       if (var1 != null) {
-         var1.getMatrices().pushMatrix();
+         var1.pose().pushMatrix();
       }
 
       Render2D.beginOverlay();
@@ -134,7 +134,7 @@ public class AltManagerScreen extends Screen implements MinecraftAccessor {
       float var16 = ((float)var7 - var14) / 2.0F + var11;
       float var17 = ((float)var8 - var15) / 2.0F + var12;
       DrawUtils.Texture.texture(
-         Identifier.of("client", "textures/frame/menu.png"), var16, var17, var14, var15, ColorUtils.getColor(255, var9)
+         Identifier.fromNamespaceAndPath("client", "textures/frame/menu.png"), var16, var17, var14, var15, ColorUtils.getColor(255, var9)
       );
       ScreenBlur.capture(2);
       DrawUtils.Blur.blur(0.0F, 0.0F, (float)var7, (float)var8, var9, ColorUtils.getColor(0, var9 * 0.2F));
@@ -393,7 +393,7 @@ public class AltManagerScreen extends Screen implements MinecraftAccessor {
       );
       Render2D.endOverlay();
       if (var1 != null) {
-         var1.getMatrices().popMatrix();
+         var1.pose().popMatrix();
       }
    }
 
@@ -473,7 +473,7 @@ public class AltManagerScreen extends Screen implements MinecraftAccessor {
       return this.mouseY;
    }
 
-   public boolean mouseClicked(Click var1, boolean var2) {
+   public boolean mouseClicked(MouseButtonEvent var1, boolean var2) {
       float var3 = (float)(var1.x() / (double)this.scaleFix);
       float var4 = (float)(var1.y() / (double)this.scaleFix);
       if (var1.button() != 0) {
@@ -481,7 +481,7 @@ public class AltManagerScreen extends Screen implements MinecraftAccessor {
       } else {
          boolean var5 = this.settingsOpen && RenderMathUtils.isHovered(var3, var4, this.sideX, this.sideY, this.sideW, this.sideH);
          if (!RenderMathUtils.isHovered(var3, var4, this.panelX, this.panelY, this.panelW, this.panelH) && !var5) {
-            mc.setScreen(this.parent);
+            mc.gui.setScreen(this.parent);
             return true;
          } else if (var5) {
             if (RenderMathUtils.isHovered(var3, var4, this.baseX, this.baseY, this.baseW, this.baseH)) {
@@ -550,7 +550,7 @@ public class AltManagerScreen extends Screen implements MinecraftAccessor {
       }
    }
 
-   public boolean keyPressed(KeyInput var1) {
+   public boolean keyPressed(KeyEvent var1) {
       int var2 = var1.key();
       if (!this.baseFocused) {
          if (this.inputFocused) {
@@ -568,7 +568,7 @@ public class AltManagerScreen extends Screen implements MinecraftAccessor {
                this.settingsOpen = false;
                return true;
             } else {
-               mc.setScreen(this.parent);
+               mc.gui.setScreen(this.parent);
                return true;
             }
          } else {
@@ -585,9 +585,9 @@ public class AltManagerScreen extends Screen implements MinecraftAccessor {
       }
    }
 
-   public boolean charTyped(CharInput var1) {
-      if (this.baseFocused && var1.isValidChar() && this.randomBase.length() < 12) {
-         String var5 = var1.asString();
+   public boolean charTyped(CharacterEvent var1) {
+      if (this.baseFocused && var1.isAllowedChatCharacter() && this.randomBase.length() < 12) {
+         String var5 = var1.codepointAsString();
 
          for (int var6 = 0; var6 < var5.length(); var6++) {
             char var7 = var5.charAt(var6);
@@ -597,8 +597,8 @@ public class AltManagerScreen extends Screen implements MinecraftAccessor {
          }
 
          return true;
-      } else if (this.inputFocused && var1.isValidChar() && this.inputText.length() < 16) {
-         String var2 = var1.asString();
+      } else if (this.inputFocused && var1.isAllowedChatCharacter() && this.inputText.length() < 16) {
+         String var2 = var1.codepointAsString();
 
          for (int var3 = 0; var3 < var2.length(); var3++) {
             char var4 = var2.charAt(var3);
@@ -618,7 +618,7 @@ public class AltManagerScreen extends Screen implements MinecraftAccessor {
       return true;
    }
 
-   public boolean shouldPause() {
+   public boolean isPauseScreen() {
       return false;
    }
 

@@ -2,13 +2,15 @@ package ru.white.mixin;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.effect.StatusEffect;
-import net.minecraft.entity.effect.StatusEffectInstance;
-import net.minecraft.entity.effect.StatusEffectUtil;
-import net.minecraft.entity.effect.StatusEffects;
-import net.minecraft.registry.entry.RegistryEntry;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.Holder;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffectUtil;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.LivingEntity.SwingDescription;
+import net.minecraft.world.item.component.SwingAnimation;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -28,21 +30,21 @@ import ru.white.utils.MinecraftAccessor;
 @Mixin({LivingEntity.class})
 public abstract class LivingEntityMixin implements MinecraftAccessor {
    @Shadow
-   public abstract boolean hasStatusEffect(RegistryEntry<StatusEffect> var1);
+   public abstract boolean hasEffect(Holder<MobEffect> var1);
 
    @Shadow
    @Nullable
-   public abstract StatusEffectInstance getStatusEffect(RegistryEntry<StatusEffect> var1);
+   public abstract MobEffectInstance getEffect(Holder<MobEffect> var1);
 
    @ModifyConstant(
-      method = {"tickMovement"},
+      method = {"aiStep"},
       constant = {@Constant(
          intValue = 10
       )}
    )
    private int modifyJumpTicks(int var1) {
        LivingEntity var2 = ((LivingEntity)(Object)this);
-       if (var2 instanceof ClientPlayerEntity) {
+       if (var2 instanceof LocalPlayer) {
           NoDelayModule var3 = NoDelayModule.get();
          if (var3 != null && var3.isEnabled() && var3.jump.getValue()) {
             return RenderMathUtils.randomInt(0, 3);
@@ -53,34 +55,38 @@ public abstract class LivingEntityMixin implements MinecraftAccessor {
    }
 
    @Inject(
-      method = {"getHandSwingDuration"},
-      at = {@At("HEAD")},
+      method = {"getCurrentSwing"},
+      at = {@At("RETURN")},
       cancellable = true
    )
-   private void swingProgressHook(CallbackInfoReturnable<Integer> var1) {
+   private void swingProgressHook(CallbackInfoReturnable<SwingDescription> var1) {
        if ((Object)this == mc.player) {
          SwingDurationEvent var2 = new SwingDurationEvent();
          var2.hook();
          if (var2.isCancelled()) {
             float var3 = var2.getAnimation();
-            if (StatusEffectUtil.hasHaste(mc.player)) {
-               var3 *= (float)(6 - (1 + StatusEffectUtil.getHasteAmplifier(mc.player)));
+            if (MobEffectUtil.hasDigSpeed(mc.player)) {
+               var3 *= (float)(6 - (1 + MobEffectUtil.getDigSpeedAmplification(mc.player)));
             } else {
-               var3 *= (float)(this.hasStatusEffect(StatusEffects.MINING_FATIGUE) ? 6 + (1 + this.getStatusEffect(StatusEffects.MINING_FATIGUE).getAmplifier()) * 2 : 6);
+               var3 *= (float)(this.hasEffect(MobEffects.MINING_FATIGUE) ? 6 + (1 + this.getEffect(MobEffects.MINING_FATIGUE).getAmplifier()) * 2 : 6);
             }
 
-            var1.setReturnValue((int)var3);
+            SwingDescription current = var1.getReturnValue();
+            if (current != null) {
+               int duration = (int)var3;
+               var1.setReturnValue(new SwingDescription(current.hand(), new SwingAnimation(current.animation().type(), duration), duration));
+            }
          }
       }
    }
 
    @Inject(
-      method = {"jump"},
+      method = {"jumpFromGround"},
       at = {@At("HEAD")}
    )
    public void jumpYo(CallbackInfo var1) {
        LivingEntity var2 = ((LivingEntity)(Object)this);
-       if (var2 instanceof ClientPlayerEntity) {
+       if (var2 instanceof LocalPlayer) {
           new EmptyEvent().hook();
       }
    }

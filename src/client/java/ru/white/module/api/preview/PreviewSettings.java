@@ -70,7 +70,7 @@ public final class PreviewSettings {
 
    public static ButtonSetting button(Module var0) {
       return new ButtonSetting(var0, "Предпоказ", () -> {
-         if (MinecraftAccessor.mc.currentScreen instanceof ClickGuiScreen var1) {
+         if (MinecraftAccessor.mc.gui.screen() instanceof ClickGuiScreen var1) {
             var1.openPreviewEditor(var0);
          }
       }).setVisible(() -> !isEditing(var0));

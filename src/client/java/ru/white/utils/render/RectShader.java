@@ -2,34 +2,34 @@ package ru.white.utils.render;
 
 import ru.white.utils.animation.AnimationState;
 
-import com.mojang.blaze3d.pipeline.BlendFunction;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.pipeline.RenderPipeline.Snippet;
-import com.mojang.blaze3d.platform.DepthTestFunction;
-import com.mojang.blaze3d.vertex.VertexFormat.DrawMode;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline.Snippet;
+import com.mojang.renderpearl.api.pipeline.CompareOp;
+import com.mojang.renderpearl.api.pipeline.UniformType;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import java.nio.ByteBuffer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.gl.UniformType;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
 
 @Environment(EnvType.CLIENT)
 public class RectShader extends BatchedShaderBase {
-   private static final Identifier PIPELINE_ID = Identifier.of("client", "pipeline/rect");
-   private static final Identifier VERTEX_SHADER = Identifier.of("client", "core/rect");
-   private static final Identifier FRAGMENT_SHADER = Identifier.of("client", "core/rect");
+   private static final Identifier PIPELINE_ID = Identifier.fromNamespaceAndPath("client", "pipeline/rect");
+   private static final Identifier VERTEX_SHADER = Identifier.fromNamespaceAndPath("client", "core/rect");
+   private static final Identifier FRAGMENT_SHADER = Identifier.fromNamespaceAndPath("client", "core/rect");
    private static final RenderPipeline PIPELINE = RenderPipelines.register(
-      RenderPipeline.builder(new Snippet[]{RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET})
+      ru.white.utils.render.RenderPipelineFactory.builder(new Snippet[]{ru.white.utils.render.RenderPipelineFactory.MATRICES_PROJECTION_SNIPPET})
          .withLocation(PIPELINE_ID)
          .withVertexShader(VERTEX_SHADER)
          .withFragmentShader(FRAGMENT_SHADER)
-         .withVertexFormat(VertexFormats.EMPTY, DrawMode.TRIANGLES)
+         .withVertexFormat(null, PrimitiveTopology.TRIANGLES)
          .withUniform("RectData", UniformType.UNIFORM_BUFFER)
          .withBlend(BlendFunction.TRANSLUCENT)
-         .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+         .withDepthTestFunction(CompareOp.ALWAYS_PASS)
          .withDepthWrite(false)
          .withCull(false)
          .build()
@@ -53,8 +53,8 @@ public class RectShader extends BatchedShaderBase {
    }
 
    public void drawRect(float var1, float var2, float var3, float var4, int[] var5, float[] var6, float var7) {
-      MinecraftClient var8 = MinecraftClient.getInstance();
-      if (var8.getFramebuffer() != null) {
+      Minecraft var8 = Minecraft.getInstance();
+      if (var8.gameRenderer.mainRenderTarget() != null) {
          this.convertTo9Colors(var5);
          this.appendRect(var1, var2, var3, var4, var1, var2, var3, var4, var7, var6, 0.0F, 0.0F, 1.0F, 0);
          this.endItem();
@@ -67,8 +67,8 @@ public class RectShader extends BatchedShaderBase {
 
    public void drawGlow(float var1, float var2, float var3, float var4, int var5, float[] var6, float var7, float var8, float var9) {
       if (!(var3 <= 0.0F) && !(var4 <= 0.0F) && !(var7 <= 0.0F) && !(var8 <= 0.0F)) {
-         MinecraftClient var10 = MinecraftClient.getInstance();
-         if (var10.getFramebuffer() != null) {
+         Minecraft var10 = Minecraft.getInstance();
+         if (var10.gameRenderer.mainRenderTarget() != null) {
             for (int var11 = 0; var11 < 9; var11++) {
                this.colors9[var11] = var5;
             }

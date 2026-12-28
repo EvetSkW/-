@@ -1,20 +1,20 @@
 package ru.white.utils.render;
 
+import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.platform.NativeImage.Format;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.util.Arrays;
 import javax.imageio.ImageIO;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.texture.NativeImage;
-import net.minecraft.client.texture.NativeImageBackedTexture;
-import net.minecraft.client.texture.NativeImage.Format;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.resources.Identifier;
 
 @Environment(EnvType.CLIENT)
 public final class ArtworkTextureManager {
-   public static final Identifier ARTWORK_ID = Identifier.of("client", "media/artwork");
+   public static final Identifier ARTWORK_ID = Identifier.fromNamespaceAndPath("client", "media/artwork");
    private static byte[] lastArtwork = new byte[0];
    private static boolean registered;
 
@@ -32,7 +32,7 @@ public final class ArtworkTextureManager {
             registered = false;
          } else {
             byte[] var1 = var0;
-            MinecraftClient.getInstance().execute(() -> upload(var1));
+            Minecraft.getInstance().execute(() -> upload(var1));
          }
       }
    }
@@ -51,13 +51,13 @@ public final class ArtworkTextureManager {
 
          for (int var5 = 0; var5 < var3; var5++) {
             for (int var6 = 0; var6 < var2; var6++) {
-               var4.setColorArgb(var6, var5, var1.getRGB(var6, var5));
+               var4.setPixel(var6, var5, var1.getRGB(var6, var5));
             }
          }
 
-         NativeImageBackedTexture var8 = new NativeImageBackedTexture(() -> ARTWORK_ID.toString(), var4);
+         DynamicTexture var8 = new DynamicTexture(() -> ARTWORK_ID.toString(), var4);
          var8.upload();
-         MinecraftClient.getInstance().getTextureManager().registerTexture(ARTWORK_ID, var8);
+         Minecraft.getInstance().getTextureManager().register(ARTWORK_ID, var8);
          registered = true;
       } catch (Exception var7) {
          registered = false;

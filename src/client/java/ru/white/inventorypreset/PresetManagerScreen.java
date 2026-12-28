@@ -22,13 +22,13 @@ import java.util.List;
 import java.util.Map;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gui.Click;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.input.CharInput;
-import net.minecraft.client.input.KeyInput;
-import net.minecraft.item.ItemStack;
-import net.minecraft.text.Text;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
 import org.joml.Matrix3x2fStack;
 
 @Environment(EnvType.CLIENT)
@@ -58,7 +58,7 @@ public final class PresetManagerScreen extends Screen implements MinecraftAccess
    private InventoryPreset preview;
 
    public PresetManagerScreen(Screen var1) {
-      super(Text.literal("Менеджер пресетов"));
+      super(Component.literal("Менеджер пресетов"));
       this.parent = var1;
    }
 
@@ -71,15 +71,15 @@ public final class PresetManagerScreen extends Screen implements MinecraftAccess
       this.openAnim.run(1.0, 0.25, EasingFunctions.SINE_OUT);
    }
 
-   public void renderBackground(DrawContext var1, int var2, int var3, float var4) {
+   public void extractBackground(GuiGraphicsExtractor var1, int var2, int var3, float var4) {
    }
 
-   public void render(DrawContext var1, int var2, int var3, float var4) {
+   public void extractRenderState(GuiGraphicsExtractor var1, int var2, int var3, float var4) {
       float var5 = 2.0F;
-      float var6 = (float)mc.getWindow().getScaleFactor();
+      float var6 = (float)mc.getWindow().getGuiScale();
       this.scaleFix = var5 / var6;
-      float var7 = (float)mc.getWindow().getScaledWidth() / this.scaleFix;
-      float var8 = (float)mc.getWindow().getScaledHeight() / this.scaleFix;
+      float var7 = (float)mc.getWindow().getGuiScaledWidth() / this.scaleFix;
+      float var8 = (float)mc.getWindow().getGuiScaledHeight() / this.scaleFix;
       this.mouseX = (float)var2 / this.scaleFix;
       this.mouseY = (float)var3 / this.scaleFix;
       this.openAnim.update();
@@ -239,7 +239,7 @@ public final class PresetManagerScreen extends Screen implements MinecraftAccess
    }
 
    private void renderPreview(
-      DrawContext var1, FontHelper var2, InventoryPreset var3, float var4, int var5, int var6
+      GuiGraphicsExtractor var1, FontHelper var2, InventoryPreset var3, float var4, int var5, int var6
    ) {
       float var7 = this.panelX + 160.0F + 12.0F;
       float var8 = this.panelY + 34.0F;
@@ -287,13 +287,13 @@ public final class PresetManagerScreen extends Screen implements MinecraftAccess
 
          if (!var11.isEmpty()) {
             Render2D.endOverlay();
-            var1.drawItemTooltip(this.textRenderer, var11, var5, var6);
+            var1.setTooltipForNextFrame(this.font, var11, var5, var6);
             Render2D.beginOverlay();
          }
       }
    }
 
-   private boolean drawCell(DrawContext var1, ItemStack var2, float var3, float var4, float var5) {
+   private boolean drawCell(GuiGraphicsExtractor var1, ItemStack var2, float var3, float var4, float var5) {
       boolean var6 = inside(this.mouseX, this.mouseY, var3, var4, 17.0F, 17.0F);
       DrawUtils.Shape.rect(var3, var4, 17.0F, 17.0F, ColorUtils.getColor(40, 0.15F * var5), 4.0F);
       if (var6) {
@@ -303,12 +303,12 @@ public final class PresetManagerScreen extends Screen implements MinecraftAccess
       }
 
       if (!var2.isEmpty()) {
-         Matrix3x2fStack var7 = var1.getMatrices();
+         Matrix3x2fStack var7 = var1.pose();
          var7.pushMatrix();
          var7.translate((var3 + 8.5F) * this.scaleFix, (var4 + 8.5F) * this.scaleFix);
          var7.scale(this.scaleFix, this.scaleFix);
-         var1.drawItem(var2, -8, -8);
-         var1.drawStackOverlay(this.textRenderer, var2, -8, -8);
+         var1.item(var2, -8, -8);
+         var1.itemDecorations(this.font, var2, -8, -8);
          var7.popMatrix();
       }
 
@@ -325,7 +325,7 @@ public final class PresetManagerScreen extends Screen implements MinecraftAccess
       return var3.getOutput();
    }
 
-   public boolean mouseClicked(Click var1, boolean var2) {
+   public boolean mouseClicked(MouseButtonEvent var1, boolean var2) {
       if (var1.button() != 0) {
          return super.mouseClicked(var1, var2);
       } else {
@@ -351,7 +351,7 @@ public final class PresetManagerScreen extends Screen implements MinecraftAccess
 
                if (inside(var3, var4, var9.x, var9.y, var9.w - 18.0F, var9.h)) {
                   this.manager().activate(var9.preset);
-                  this.client.setScreen(this.parent);
+                  this.minecraft.gui.setScreen(this.parent);
                   return true;
                }
             }
@@ -375,10 +375,10 @@ public final class PresetManagerScreen extends Screen implements MinecraftAccess
       }
    }
 
-   public boolean keyPressed(KeyInput var1) {
+   public boolean keyPressed(KeyEvent var1) {
       if (!this.focused) {
          if (var1.key() == 256) {
-            this.client.setScreen(this.parent);
+            this.minecraft.gui.setScreen(this.parent);
             return true;
          } else {
             return super.keyPressed(var1);
@@ -396,9 +396,9 @@ public final class PresetManagerScreen extends Screen implements MinecraftAccess
       }
    }
 
-   public boolean charTyped(CharInput var1) {
-      if (this.focused && var1.isValidChar() && this.name.length() < 32) {
-         this.name = this.name + var1.asString();
+   public boolean charTyped(CharacterEvent var1) {
+      if (this.focused && var1.isAllowedChatCharacter() && this.name.length() < 32) {
+         this.name = this.name + var1.codepointAsString();
          return true;
       } else {
          return super.charTyped(var1);
@@ -410,11 +410,11 @@ public final class PresetManagerScreen extends Screen implements MinecraftAccess
       return true;
    }
 
-   public void close() {
-      this.client.setScreen(this.parent);
+   public void onClose() {
+      this.minecraft.gui.setScreen(this.parent);
    }
 
-   public boolean shouldPause() {
+   public boolean isPauseScreen() {
       return false;
    }
 

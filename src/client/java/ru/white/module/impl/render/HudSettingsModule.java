@@ -39,7 +39,7 @@ import ru.white.utils.render.WatermarkHudRenderer;
 import java.util.List;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gui.screen.ChatScreen;
+import net.minecraft.client.gui.screens.ChatScreen;
 import org.joml.Matrix3x2fStack;
 import org.joml.Vector2f;
 
@@ -196,7 +196,7 @@ public class HudSettingsModule extends Module {
 
     @PriorityAnnotation
     public void onUpdate(TickEvent var1) {
-        if (mc.player != null && mc.world != null && this.isEnabled()) {
+        if (mc.player != null && mc.level != null && this.isEnabled()) {
             if (this.element.getValue("Music Player")) {
                 this.musicHud.onTick();
             }
@@ -216,7 +216,7 @@ public class HudSettingsModule extends Module {
                 }
 
                 if (var1.getButton() == 1 && var1.getAction() == 1) {
-                    float var2 = (float)mc.getWindow().getScaleFactor();
+                    float var2 = (float)mc.getWindow().getGuiScale();
                     float var3 = (float)(var1.getMouseX() * (double)var2 / 2.0);
                     float var4 = (float)(var1.getMouseY() * (double)var2 / 2.0);
                     HudElementSetting var5 = this.hitElement(var3, var4);
@@ -266,8 +266,8 @@ public class HudSettingsModule extends Module {
 
     @PriorityAnnotation
     public void onDisplayEvent(RenderContextEvent var1) {
-        if (mc.player != null && mc.world != null && this.isEnabled()) {
-            boolean var2 = mc.currentScreen instanceof ChatScreen;
+        if (mc.player != null && mc.level != null && this.isEnabled()) {
+            boolean var2 = mc.gui.screen() instanceof ChatScreen;
             if (!var2) {
                 this.elementPopup.close();
             }
@@ -341,7 +341,7 @@ public class HudSettingsModule extends Module {
     private void fadeElement(String var1, boolean var2, HudElementSetting var3, RenderContextEvent var4, Runnable var5) {
         float var6 = AnimationState.progress(var1, var2);
         if (!(var6 <= 0.001F)) {
-            Matrix3x2fStack var7 = var4.getDrawContext().getMatrices();
+            Matrix3x2fStack var7 = var4.getDrawContext().pose();
             var7.pushMatrix();
             AnimationState.begin(var6);
 

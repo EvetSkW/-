@@ -4,17 +4,17 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 import org.lwjgl.opengl.GL11;
 
 @Environment(EnvType.CLIENT)
 public class GlScissorStack {
-   private static final MinecraftClient mc = MinecraftClient.getInstance();
+   private static final Minecraft mc = Minecraft.getInstance();
    private static final Deque<int[]> scissorStack = new ArrayDeque<>();
 
    public static void enable(float var0, float var1, float var2, float var3, float var4) {
       RenderBatchManager.flushPending();
-      int var5 = mc.getWindow().getHeight();
+      int var5 = mc.getWindow().getScreenHeight();
       int var6 = (int)(var0 * var4);
       int var7 = (int)((float)var5 - (var1 + var3) * var4);
       int var8 = (int)(var2 * var4);
@@ -41,7 +41,7 @@ public class GlScissorStack {
    }
 
    public static void enable(float var0, float var1, float var2, float var3) {
-      int var4 = mc.getWindow().calculateScaleFactor((Integer)mc.options.getGuiScale().getValue(), mc.forcesUnicodeFont());
+      int var4 = mc.getWindow().calculateScale((Integer)mc.options.guiScale().get(), mc.isEnforceUnicode());
       enable(var0, var1, var2, var3, (float)var4);
    }
 

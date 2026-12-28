@@ -16,10 +16,10 @@ import java.util.ArrayList;
 import java.util.List;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 
 @ModuleInfoAnnotation(
    name = "Hit Indicator",
@@ -64,17 +64,17 @@ public final class HitIndicatorModule extends Module {
 
    @PriorityAnnotation
    public void onTick(CooldownTickEvent var1) {
-      if (mc.player != null && mc.world != null) {
+      if (mc.player != null && mc.level != null) {
          float var2 = this.getTotalHealth();
          if (this.lastHealth >= 0.0F && var2 + 0.01F < this.lastHealth) {
-            Object var3 = mc.player.getAttacking();
+            Object var3 = mc.player.getLastHurtMob();
             if (!this.valid((Entity)var3)) {
                var3 = this.nearestSource();
             }
 
             if (this.valid((Entity)var3)) {
                HitIndicatorModule.iiliilliliilliliilliliillilliililliililiililli var4 = new HitIndicatorModule.iiliilliliilliliilliliillilliililliililiililli(
-                  ((net.minecraft.entity.Entity)var3).getX() - mc.player.getX(), ((net.minecraft.entity.Entity)var3).getZ() - mc.player.getZ()
+                  ((net.minecraft.world.entity.Entity)var3).getX() - mc.player.getX(), ((net.minecraft.world.entity.Entity)var3).getZ() - mc.player.getZ()
                );
                if (var4.lengthSquared() > 1.0E-4) {
                   this.indicators
@@ -103,22 +103,22 @@ public final class HitIndicatorModule extends Module {
    @PriorityAnnotation
    public void onDisplay(RenderContextEvent var1) {
       if (mc.player != null && !this.indicators.isEmpty()) {
-         DrawContext var2 = var1.getDrawContext();
-         float var3 = (float)mc.getWindow().getScaledWidth();
-         float var4 = (float)mc.getWindow().getScaledHeight();
+         GuiGraphicsExtractor var2 = var1.getDrawContext();
+         float var3 = (float)mc.getWindow().getGuiScaledWidth();
+         float var4 = (float)mc.getWindow().getGuiScaledHeight();
          float var5 = var3 / 2.0F;
          float var6 = var4 / 2.0F;
          float var7 = Math.min(this.radius.getValue(), Math.max(24.0F, Math.min(var5, var6) - 8.0F));
-         float var8 = mc.gameRenderer.getCamera().getYaw();
+         float var8 = mc.gameRenderer.mainCamera().yRot();
          long var9 = System.currentTimeMillis();
 
          for (HitIndicatorModule.MoluchClient var12 : this.indicators) {
             float var13 = (float)(var9 - var12.time);
-            float var14 = MathHelper.clamp(var13 / this.duration.getValue(), 0.0F, 1.0F);
-            float var15 = MathHelper.clamp(var13 / 90.0F, 0.0F, 1.0F);
+            float var14 = Mth.clamp(var13 / this.duration.getValue(), 0.0F, 1.0F);
+            float var15 = Mth.clamp(var13 / 90.0F, 0.0F, 1.0F);
             float var16 = this.opacity.getValue() * var15 * (1.0F - var14 * var14);
             if (!(var16 <= 0.02F)) {
-               float var17 = MathHelper.wrapDegrees(var12.yaw - var8);
+               float var17 = Mth.wrapDegrees(var12.yaw - var8);
                if (this.glow.getValue()) {
                   this.drawArc(var2, var5, var6, var7, var17, this.arcLength.getValue(), this.thickness.getValue() + 3.2F, var16 * 0.22F);
                }
@@ -129,7 +129,7 @@ public final class HitIndicatorModule extends Module {
       }
    }
 
-   private void drawArc(DrawContext var1, float var2, float var3, float var4, float var5, float var6, float var7, float var8) {
+   private void drawArc(GuiGraphicsExtractor var1, float var2, float var3, float var4, float var5, float var6, float var7, float var8) {
       int var9 = Math.max(18, (int)(var6 / 3.0F));
       float var10 = var5 - var6 / 2.0F;
       int var11 = ColorUtils.getColor(255, 35, 45, var8);
@@ -139,12 +139,12 @@ public final class HitIndicatorModule extends Module {
          float var14 = Math.min(var13, 1.0F - var13) * 2.0F;
          int var15 = ColorUtils.replAlpha(var11, var8 * (0.35F + 0.65F * var14));
          float var16 = (float)Math.toRadians((double)(var10 + var6 * var13));
-         float var17 = var2 + MathHelper.sin((double)var16) * var4;
-         float var18 = var3 - MathHelper.cos((double)var16) * var4;
+         float var17 = var2 + Mth.sin((double)var16) * var4;
+         float var18 = var3 - Mth.cos((double)var16) * var4;
          if (var12 > 0) {
             float var19 = (float)Math.toRadians((double)(var10 + var6 * ((float)(var12 - 1) / (float)var9)));
-            float var20 = var2 + MathHelper.sin((double)var19) * var4;
-            float var21 = var3 - MathHelper.cos((double)var19) * var4;
+            float var20 = var2 + Mth.sin((double)var19) * var4;
+            float var21 = var3 - Mth.cos((double)var19) * var4;
             DrawHelper.line(var1, var20, var21, var17, var18, var7, var15);
          }
       }
@@ -158,9 +158,9 @@ public final class HitIndicatorModule extends Module {
       Entity var1 = null;
       double var2 = (double)(this.sourceRange.getValue() * this.sourceRange.getValue());
 
-      for (Entity var5 : mc.world.getEntities()) {
+      for (Entity var5 : mc.level.entitiesForRendering()) {
          if (var5 instanceof LivingEntity && this.valid(var5)) {
-            double var6 = mc.player.squaredDistanceTo(var5);
+            double var6 = mc.player.distanceToSqr(var5);
             if (var6 < var2) {
                var2 = var6;
                var1 = var5;
@@ -175,7 +175,7 @@ public final class HitIndicatorModule extends Module {
       return var1 != null
          && var1 != mc.player
          && var1.isAlive()
-         && mc.player.squaredDistanceTo(var1) <= (double)(this.sourceRange.getValue() * this.sourceRange.getValue());
+         && mc.player.distanceToSqr(var1) <= (double)(this.sourceRange.getValue() * this.sourceRange.getValue());
    }
 
    @Environment(EnvType.CLIENT)

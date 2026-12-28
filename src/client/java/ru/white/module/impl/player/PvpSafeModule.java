@@ -10,9 +10,9 @@ import ru.white.utils.player.ServerInfoTracker;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.network.packet.c2s.play.ChatCommandSignedC2SPacket;
-import net.minecraft.network.packet.c2s.play.ChatMessageC2SPacket;
-import net.minecraft.network.packet.c2s.play.CommandExecutionC2SPacket;
+import net.minecraft.network.protocol.game.ServerboundChatCommandPacket;
+import net.minecraft.network.protocol.game.ServerboundChatCommandSignedPacket;
+import net.minecraft.network.protocol.game.ServerboundChatPacket;
 
 @ModuleInfoAnnotation(
    name = "Pvp Safe",
@@ -34,11 +34,11 @@ public class PvpSafeModule extends Module {
    public void onPacket(PacketEvent var1) {
       if (this.isEnabled() && var1.isSend() && ServerInfoTracker.isPvp()) {
          String var2 = null;
-         if (var1.getPacket() instanceof ChatMessageC2SPacket var3) {
-            var2 = var3.chatMessage();
-         } else if (var1.getPacket() instanceof ChatCommandSignedC2SPacket var4) {
+         if (var1.getPacket() instanceof ServerboundChatPacket var3) {
+            var2 = var3.message();
+         } else if (var1.getPacket() instanceof ServerboundChatCommandSignedPacket var4) {
             var2 = var4.command();
-         } else if (var1.getPacket() instanceof CommandExecutionC2SPacket var5) {
+         } else if (var1.getPacket() instanceof ServerboundChatCommandPacket var5) {
             var2 = var5.command();
          }
 

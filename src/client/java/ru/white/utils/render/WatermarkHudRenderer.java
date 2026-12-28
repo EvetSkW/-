@@ -17,17 +17,17 @@ import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.network.PlayerListEntry;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.resources.Identifier;
 
 @Environment(EnvType.CLIENT)
 public class WatermarkHudRenderer implements HudRenderer {
-   private static final Identifier ICON_NICK = Identifier.of("client", "textures/watermark/nickname.png");
-   private static final Identifier ICON_FPS = Identifier.of("client", "textures/watermark/fps.png");
-   private static final Identifier ICON_PING = Identifier.of("client", "textures/watermark/ping.png");
-   private static final Identifier ICON_BPS = Identifier.of("client", "textures/watermark/bps.png");
-   private static final Identifier ICON_TPS = Identifier.of("client", "textures/watermark/tps.png");
-   private static final Identifier ICON_TIME = Identifier.of("client", "textures/watermark/time.png");
+   private static final Identifier ICON_NICK = Identifier.fromNamespaceAndPath("client", "textures/watermark/nickname.png");
+   private static final Identifier ICON_FPS = Identifier.fromNamespaceAndPath("client", "textures/watermark/fps.png");
+   private static final Identifier ICON_PING = Identifier.fromNamespaceAndPath("client", "textures/watermark/ping.png");
+   private static final Identifier ICON_BPS = Identifier.fromNamespaceAndPath("client", "textures/watermark/bps.png");
+   private static final Identifier ICON_TPS = Identifier.fromNamespaceAndPath("client", "textures/watermark/tps.png");
+   private static final Identifier ICON_TIME = Identifier.fromNamespaceAndPath("client", "textures/watermark/time.png");
    private static final float ICON_SIZE = 7.0F;
    private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm", Locale.US);
 
@@ -52,17 +52,17 @@ public class WatermarkHudRenderer implements HudRenderer {
       FontHelper var10 = FontRegistry.sf_regular;
       FontHelper var11 = FontRegistry.sf_regular;
       int var12 = 0;
-      if (mc.getNetworkHandler() != null && mc.player != null) {
-         PlayerListEntry var13 = mc.getNetworkHandler().getPlayerListEntry(mc.player.getUuid());
+      if (mc.getConnection() != null && mc.player != null) {
+         PlayerInfo var13 = mc.getConnection().getPlayerInfo(mc.player.getUUID());
          if (var13 != null) {
             var12 = var13.getLatency();
          }
       }
 
-      this.fpsText.set(MoggEffectModule.replaceDigits(String.valueOf(mc.getCurrentFps())));
+      this.fpsText.set(MoggEffectModule.replaceDigits(String.valueOf(mc.getFps())));
       this.pingText.set(MoggEffectModule.replaceDigits(String.valueOf(var12)));
-      double var40 = mc.player.getX() - mc.player.lastX;
-      double var15 = mc.player.getZ() - mc.player.lastZ;
+      double var40 = mc.player.getX() - mc.player.xo;
+      double var15 = mc.player.getZ() - mc.player.zo;
       float var17 = (float)(Math.sqrt(var40 * var40 + var15 * var15) * 20.0);
       this.bpsText.set(MoggEffectModule.replaceDigits(String.format(Locale.US, "%.1f", var17)));
       this.tpsText.set(MoggEffectModule.replaceDigits(String.format(Locale.US, "%.1f", ServerInfoTracker.TPS)));

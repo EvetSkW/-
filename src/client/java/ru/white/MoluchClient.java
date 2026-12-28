@@ -25,7 +25,7 @@ import java.time.format.DateTimeFormatter;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 import net.minecraft.util.Util;
 
 @Environment(EnvType.CLIENT)
@@ -54,15 +54,15 @@ public class MoluchClient implements ClientModInitializer {
 
    public static String getWindowTitle() {
       if (UnHookModule.unhooked) {
-         return "Minecraft 1.21.11";
+         return "Minecraft 26.3";
       } else {
          String var0 = WINDOW_ANIMATION[(int)(System.currentTimeMillis() / 500L % (long)WINDOW_ANIMATION.length)];
-         return "SkuikDLC 1.21.11 | build 1.8 " + var0 + " " + START_DATE.format(WINDOW_DATE);
+         return "SkuikDLC 26.3 | build 1.8 " + var0 + " " + START_DATE.format(WINDOW_DATE);
       }
    }
 
    public static void updateWindowTitle() {
-      MinecraftClient var0 = MinecraftClient.getInstance();
+      Minecraft var0 = Minecraft.getInstance();
       if (var0.getWindow() != null) {
          var0.getWindow().setTitle(getWindowTitle());
       }
@@ -114,7 +114,7 @@ public class MoluchClient implements ClientModInitializer {
          while (true) {
             try {
                Thread.sleep(50L);
-               MinecraftClient var0 = MinecraftClient.getInstance();
+               Minecraft var0 = Minecraft.getInstance();
                if (var0 != null) {
                   var0.execute(() -> updateWindowTitle());
                }

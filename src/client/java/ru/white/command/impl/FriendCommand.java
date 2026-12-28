@@ -84,11 +84,11 @@ public class FriendCommand extends AbstractCommand {
             .filter(var1x -> var1x.startsWith(var5))
             .map(var0 -> "remove " + var0)
             .toList();
-      } else if (var3.equals("add") && MinecraftAccessor.mc.world != null) {
+      } else if (var3.equals("add") && MinecraftAccessor.mc.level != null) {
          String var4 = var2[1].toLowerCase();
          return MinecraftAccessor.mc
-            .world
-            .getPlayers()
+            .level
+            .players()
             .stream()
             .filter(var0 -> var0 != MinecraftAccessor.mc.player)
             .map(var0 -> var0.getName().getString())

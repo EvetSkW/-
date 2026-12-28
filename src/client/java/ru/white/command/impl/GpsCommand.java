@@ -13,13 +13,13 @@ import ru.white.utils.render.font.FontRegistry;
 import java.util.List;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.option.Perspective;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.CameraType;
+import net.minecraft.resources.Identifier;
 import org.joml.Vector2f;
 
 @Environment(EnvType.CLIENT)
 public class GpsCommand extends AbstractCommand implements MinecraftAccessor {
-   private static final Identifier ARROW_TEX = Identifier.of("client", "textures/arrow.png");
+   private static final Identifier ARROW_TEX = Identifier.fromNamespaceAndPath("client", "textures/arrow.png");
    private static final float SIZE = 20.0F;
    private static final float RADIUS = 30.0F;
    private Vector2f target = null;
@@ -69,8 +69,8 @@ public class GpsCommand extends AbstractCommand implements MinecraftAccessor {
          return List.of("set", "off").stream().filter(var1x -> var1x.startsWith(var3)).toList();
       } else {
          if (var3.equals("set") && mc.player != null) {
-            int var4 = (int)mc.player.getEntityPos().x;
-            int var5 = (int)mc.player.getEntityPos().z;
+            int var4 = (int)mc.player.position().x;
+            int var5 = (int)mc.player.position().z;
             if (var2.length == 2) {
                return String.valueOf(var4).startsWith(var2[1]) ? List.of("set " + var4) : List.of();
             }
@@ -90,22 +90,22 @@ public class GpsCommand extends AbstractCommand implements MinecraftAccessor {
    public void onDisplay(RenderContextEvent var1) {
       if (UnHookModule.unhooked) return;
 
-      if (mc.player != null && mc.world != null) {
+      if (mc.player != null && mc.level != null) {
          if (this.target != null) {
-            if (!mc.options.hudHidden) {
-               if (mc.options.getPerspective().equals(Perspective.FIRST_PERSON)) {
+            if (!mc.gui.hud.isHidden()) {
+               if (mc.options.getCameraType().equals(CameraType.FIRST_PERSON)) {
                   double var2 = (double)this.target.x + 0.5 - mc.player.getX();
                   double var4 = (double)this.target.y + 0.5 - mc.player.getZ();
                   int var6 = (int)Math.sqrt(var2 * var2 + var4 * var4);
                   float var7 = 2.0F;
-                  float var8 = (float)mc.getWindow().getScaleFactor();
+                  float var8 = (float)mc.getWindow().getGuiScale();
                   float var9 = var7 / var8;
-                  int var10 = (int)((float)mc.getWindow().getScaledWidth() / var9);
-                  int var11 = (int)((float)mc.getWindow().getScaledHeight() / var9);
+                  int var10 = (int)((float)mc.getWindow().getGuiScaledWidth() / var9);
+                  int var11 = (int)((float)mc.getWindow().getGuiScaledHeight() / var9);
                   float var12 = (float)var10 / 2.0F;
                   float var13 = (float)var11 / 2.0F - 90.0F;
                   float var14 = (float)(-(Math.atan2(var2, var4) * (180.0 / Math.PI)));
-                  float var15 = var14 - mc.gameRenderer.getCamera().getYaw();
+                  float var15 = var14 - mc.gameRenderer.mainCamera().yRot();
                   float var16 = (float)Math.toRadians((double)var15);
                   float var17 = var13 - 30.0F;
                   float var18 = var17 + 10.0F - var13;

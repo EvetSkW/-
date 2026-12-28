@@ -1,5 +1,6 @@
 package ru.white.module.impl.render;
 
+import ru.white.utils.render.StagedImmediateRenderer;
 import ru.white.MoluchClient;
 import ru.white.manager.event_impl.AttackTargetEvent;
 import ru.white.manager.event_impl.CooldownTickEvent;
@@ -20,31 +21,28 @@ import ru.white.module.api.settings.impl.ModeSetting;
 import ru.white.theme.Theme;
 import ru.white.utils.math.ColorUtils;
 
-import com.mojang.blaze3d.pipeline.BlendFunction;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.pipeline.RenderPipeline.Snippet;
-import com.mojang.blaze3d.platform.DepthTestFunction;
-import com.mojang.blaze3d.vertex.VertexFormat.DrawMode;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline.Snippet;
+import com.mojang.renderpearl.api.pipeline.CompareOp;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.network.OtherClientPlayerEntity;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.RenderSetup;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.render.VertexConsumerProvider.Immediate;
-import net.minecraft.client.util.BufferAllocator;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.network.packet.s2c.play.EntityStatusS2CPacket;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.player.RemotePlayer;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.rendertype.RenderSetup;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
 @ModuleInfoAnnotation(
@@ -65,7 +63,7 @@ public class KillEffectModule extends Module implements ModulePreview {
    private static final long KILL_WINDOW_MS = 6500L;
    private static final long DUPLICATE_WINDOW_MS = 750L;
    private final List<KillEffectModule.MoluchClient> beams = new ArrayList<>();
-   private final BufferAllocator allocator = new BufferAllocator(32768);
+   private final StagedImmediateRenderer allocator = new StagedImmediateRenderer(32768);
    private LivingEntity lastTarget;
    private KillEffectModule.iiliilliliilliliilliliillilliililliililiililli lastPoint;
    private int lastTargetId = -1;
@@ -73,17 +71,17 @@ public class KillEffectModule extends Module implements ModulePreview {
    private int lastSpawnedId = -1;
    private long lastSpawnTime;
    private static final RenderPipeline BEAM_PIPELINE = RenderPipelines.register(
-      RenderPipeline.builder(new Snippet[]{RenderPipelines.POSITION_COLOR_SNIPPET})
-         .withLocation(Identifier.of("client", "kill_effect_beam"))
-         .withVertexFormat(VertexFormats.POSITION_COLOR, DrawMode.QUADS)
+      ru.white.utils.render.RenderPipelineFactory.builder(new Snippet[]{ru.white.utils.render.RenderPipelineFactory.DEBUG_FILLED_SNIPPET})
+         .withLocation(Identifier.fromNamespaceAndPath("client", "kill_effect_beam"))
+         .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, PrimitiveTopology.QUADS)
          .withCull(false)
-         .withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST)
+         .withDepthTestFunction(CompareOp.LESS_THAN_OR_EQUAL)
          .withDepthWrite(false)
          .withBlend(BlendFunction.LIGHTNING)
          .build()
    );
-   private static final RenderLayer BEAM_LAYER = RenderLayer.of(
-      "kill_effect_beam", RenderSetup.builder(BEAM_PIPELINE).expectedBufferSize(32768).build()
+   private static final RenderType BEAM_LAYER = RenderType.create(
+      "kill_effect_beam", RenderSetup.builder(BEAM_PIPELINE).createRenderSetup()
    );
 
    public int getColor() {
@@ -112,7 +110,7 @@ public class KillEffectModule extends Module implements ModulePreview {
 
    @Override
    public void previewSpawn(PreviewContext var1) {
-      OtherClientPlayerEntity var2 = var1.dummy();
+      RemotePlayer var2 = var1.dummy();
       KillEffectModule.iiliilliliilliliilliliillilliililliililiililli var3 = var2 != null
          ? this.point(var2)
          : new KillEffectModule.iiliilliliilliliilliliillilliililliililiililli(var1.anchor(), 0.65F);
@@ -137,9 +135,9 @@ public class KillEffectModule extends Module implements ModulePreview {
 
    @PriorityAnnotation
    public void onPacket(PacketEvent var1) {
-      if (var1.getPacket() instanceof EntityStatusS2CPacket var2) {
-         if (var2.getStatus() == 3 && mc.world != null) {
-            if (var2.getEntity(mc.world) instanceof LivingEntity var4) {
+      if (var1.getPacket() instanceof ClientboundEntityEventPacket var2) {
+         if (var2.getEventId() == 3 && mc.level != null) {
+            if (var2.getEntity(mc.level) instanceof LivingEntity var4) {
                this.trySpawn(var4, false);
             }
          }
@@ -178,22 +176,22 @@ public class KillEffectModule extends Module implements ModulePreview {
 
    private KillEffectModule.iiliilliliilliliilliliillilliililliililiililli point(LivingEntity var1) {
       return new KillEffectModule.iiliilliliilliliilliliillilliililliililiililli(
-         var1.getEntityPos(), Math.max(0.65F, var1.getWidth())
+         var1.position(), Math.max(0.65F, var1.getBbWidth())
       );
    }
 
    @PriorityAnnotation
    public void onRender3D(WorldRenderEvent var1) {
-      if (!this.beams.isEmpty() && mc.player != null && mc.world != null) {
+      if (!this.beams.isEmpty() && mc.player != null && mc.level != null) {
          long var2 = System.currentTimeMillis();
          long var4 = (long)(this.duration.getValue() * 1000.0F);
          int var6 = this.getColor();
          int var7 = var6 >> 16 & 0xFF;
          int var8 = var6 >> 8 & 0xFF;
          int var9 = var6 & 0xFF;
-         MatrixStack var10 = var1.getMatrixStack();
-         Matrix4f var11 = var10.peek().getPositionMatrix();
-         Vec3d var12 = mc.gameRenderer.getCamera().getCameraPos();
+         PoseStack var10 = var1.getMatrixStack();
+         Matrix4f var11 = var10.last().pose();
+         Vec3 var12 = mc.gameRenderer.mainCamera().position();
          Iterator var13 = this.beams.iterator();
 
          while (var13.hasNext()) {
@@ -202,7 +200,7 @@ public class KillEffectModule extends Module implements ModulePreview {
             if (var15 >= 1.0F) {
                var13.remove();
             } else {
-               float var16 = MathHelper.clamp(var15 * 5.5F, 0.0F, 1.0F);
+               float var16 = Mth.clamp(var15 * 5.5F, 0.0F, 1.0F);
                float var17 = var15 > 0.5F ? 1.0F - (var15 - 0.5F) / 0.5F : 1.0F;
                var14.alpha = smooth(var16) * smooth(var17);
                var14.progress = var15;
@@ -210,15 +208,15 @@ public class KillEffectModule extends Module implements ModulePreview {
          }
 
          if (!this.beams.isEmpty()) {
-            Immediate var19 = VertexConsumerProvider.immediate(this.allocator);
+            StagedImmediateRenderer var19 = this.allocator;
             VertexConsumer var20 = var19.getBuffer(BEAM_LAYER);
-            float var21 = 0.9F + 0.1F * MathHelper.sin((double)((float)(var2 % 1600L) / 1600.0F * (float) (Math.PI * 2)));
+            float var21 = 0.9F + 0.1F * Mth.sin((double)((float)(var2 % 1600L) / 1600.0F * (float) (Math.PI * 2)));
 
             for (KillEffectModule.MoluchClient var18 : this.beams) {
                this.drawBeam(var20, var11, var12, var18, var7, var8, var9, var21);
             }
 
-            var19.draw();
+            var19.endBatch();
          }
       }
    }
@@ -226,7 +224,7 @@ public class KillEffectModule extends Module implements ModulePreview {
    private void drawBeam(
       VertexConsumer var1,
       Matrix4f var2,
-      Vec3d var3,
+      Vec3 var3,
       KillEffectModule.MoluchClient var4,
       int var5,
       int var6,
@@ -276,13 +274,13 @@ public class KillEffectModule extends Module implements ModulePreview {
       if (var11 > 0 && !(var5 <= 0.01F)) {
          for (int var13 = 0; var13 < var12; var13++) {
             float var14 = var7 + (float)var13 / (float)var12 * (float) (Math.PI * 2);
-            float var15 = MathHelper.cos((double)var14) * var6;
-            float var16 = MathHelper.sin((double)var14) * var6;
+            float var15 = Mth.cos((double)var14) * var6;
+            float var16 = Mth.sin((double)var14) * var6;
             int var17 = Math.max(0, var11 / 3);
-            var0.vertex(var1, var2 - var15, var3, var4 - var16).color(var8, var9, var10, var17);
-            var0.vertex(var1, var2, var3 + var5 * 0.08F, var4).color(var8, var9, var10, var11);
-            var0.vertex(var1, var2, var3 + var5, var4).color(var8, var9, var10, 0);
-            var0.vertex(var1, var2 + var15, var3, var4 + var16).color(var8, var9, var10, var17);
+            var0.addVertex(var1, var2 - var15, var3, var4 - var16).setColor(var8, var9, var10, var17);
+            var0.addVertex(var1, var2, var3 + var5 * 0.08F, var4).setColor(var8, var9, var10, var11);
+            var0.addVertex(var1, var2, var3 + var5, var4).setColor(var8, var9, var10, 0);
+            var0.addVertex(var1, var2 + var15, var3, var4 + var16).setColor(var8, var9, var10, var17);
          }
       }
    }
@@ -294,12 +292,12 @@ public class KillEffectModule extends Module implements ModulePreview {
          for (int var11 = 0; var11 < var10; var11++) {
             float var12 = (float)var11 / (float)var10 * (float) (Math.PI * 2);
             float var13 = (float)(var11 + 1) / (float)var10 * (float) (Math.PI * 2);
-            var0.vertex(var1, var2, var3, var4).color(var6, var7, var8, var9);
-            var0.vertex(var1, var2 + MathHelper.cos((double)var12) * var5, var3, var4 + MathHelper.sin((double)var12) * var5)
-               .color(var6, var7, var8, 0);
-            var0.vertex(var1, var2 + MathHelper.cos((double)var13) * var5, var3, var4 + MathHelper.sin((double)var13) * var5)
-               .color(var6, var7, var8, 0);
-            var0.vertex(var1, var2, var3, var4).color(var6, var7, var8, var9);
+            var0.addVertex(var1, var2, var3, var4).setColor(var6, var7, var8, var9);
+            var0.addVertex(var1, var2 + Mth.cos((double)var12) * var5, var3, var4 + Mth.sin((double)var12) * var5)
+               .setColor(var6, var7, var8, 0);
+            var0.addVertex(var1, var2 + Mth.cos((double)var13) * var5, var3, var4 + Mth.sin((double)var13) * var5)
+               .setColor(var6, var7, var8, 0);
+            var0.addVertex(var1, var2, var3, var4).setColor(var6, var7, var8, var9);
          }
       }
    }
@@ -313,20 +311,20 @@ public class KillEffectModule extends Module implements ModulePreview {
          for (int var12 = 0; var12 < var11; var12++) {
             float var13 = (float)var12 / (float)var11 * (float) (Math.PI * 2);
             float var14 = (float)(var12 + 1) / (float)var11 * (float) (Math.PI * 2);
-            float var15 = MathHelper.cos((double)var13);
-            float var16 = MathHelper.sin((double)var13);
-            float var17 = MathHelper.cos((double)var14);
-            float var18 = MathHelper.sin((double)var14);
-            var0.vertex(var1, var2 + var15 * (var5 - var6), var3, var4 + var16 * (var5 - var6)).color(var7, var8, var9, 0);
-            var0.vertex(var1, var2 + var15 * var5, var3, var4 + var16 * var5).color(var7, var8, var9, var10);
-            var0.vertex(var1, var2 + var17 * var5, var3, var4 + var18 * var5).color(var7, var8, var9, var10);
-            var0.vertex(var1, var2 + var17 * (var5 - var6), var3, var4 + var18 * (var5 - var6)).color(var7, var8, var9, 0);
+            float var15 = Mth.cos((double)var13);
+            float var16 = Mth.sin((double)var13);
+            float var17 = Mth.cos((double)var14);
+            float var18 = Mth.sin((double)var14);
+            var0.addVertex(var1, var2 + var15 * (var5 - var6), var3, var4 + var16 * (var5 - var6)).setColor(var7, var8, var9, 0);
+            var0.addVertex(var1, var2 + var15 * var5, var3, var4 + var16 * var5).setColor(var7, var8, var9, var10);
+            var0.addVertex(var1, var2 + var17 * var5, var3, var4 + var18 * var5).setColor(var7, var8, var9, var10);
+            var0.addVertex(var1, var2 + var17 * (var5 - var6), var3, var4 + var18 * (var5 - var6)).setColor(var7, var8, var9, 0);
          }
       }
    }
 
    private static float smooth(float var0) {
-      var0 = MathHelper.clamp(var0, 0.0F, 1.0F);
+      var0 = Mth.clamp(var0, 0.0F, 1.0F);
       return var0 * var0 * (3.0F - 2.0F * var0);
    }
 
@@ -340,10 +338,10 @@ public class KillEffectModule extends Module implements ModulePreview {
 
    @Environment(EnvType.CLIENT)
 public final class iiliilliliilliliilliliillilliililliililiililli  {
-      final Vec3d pos;
+      final Vec3 pos;
       final float radius;
 
-      iiliilliliilliliilliliillilliililliililiililli(Vec3d var1, float var2) {
+      iiliilliliilliliilliliillilliililliililiililli(Vec3 var1, float var2) {
          this.pos = var1;
          this.radius = var2;
       }

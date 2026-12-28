@@ -21,9 +21,9 @@ import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.EndTick;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.AbstractClientPlayerEntity;
-import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.world.entity.player.Player;
 
 
 @ModuleInfoAnnotation(
@@ -51,16 +51,16 @@ public final class CustomModel extends Module {
       instance = this;
       CustomModelToggle.setEnabled(false);
       ClientTickEvents.END_CLIENT_TICK.register((EndTick)var1 -> {
-         if (this.reloadNextTick && var1.world != null && var1.player != null) {
+         if (this.reloadNextTick && var1.level != null && var1.player != null) {
             this.reloadNextTick = false;
             this.loadSelectedModel();
          }
 
          this.tickFriendModels(var1);
-         if (var1.world != this.lastWorld) {
-            this.lastWorld = var1.world;
+         if (var1.level != this.lastWorld) {
+            this.lastWorld = var1.level;
             this.clearAppliedFriends();
-            if (this.isEnabled() && var1.world != null) {
+            if (this.isEnabled() && var1.level != null) {
                CustomModelToggle.setEnabled(true);
                this.loadSelectedModel();
             } else if (!this.isEnabled()) {
@@ -74,7 +74,7 @@ public final class CustomModel extends Module {
       return instance;
    }
 
-   public boolean isModelActive(PlayerEntity var1) {
+   public boolean isModelActive(Player var1) {
       return false;
    }
 
@@ -90,16 +90,16 @@ public final class CustomModel extends Module {
       this.clearAppliedFriends();
    }
 
-     private void tickFriendModels(MinecraftClient var1) {
-        if (this.isEnabled() && this.applyToFriends.getValue() && var1.world != null && var1.player != null) {
+     private void tickFriendModels(Minecraft var1) {
+        if (this.isEnabled() && this.applyToFriends.getValue() && var1.level != null && var1.player != null) {
            Object var2 = null;
            Object var3 = null;
           if (var3 != null) {
-            UUID var4 = var1.player.getUuid();
+            UUID var4 = var1.player.getUUID();
             HashSet var5 = new HashSet();
 
-            for (AbstractClientPlayerEntity var7 : var1.world.getPlayers()) {
-               UUID var8 = var7.getUuid();
+            for (AbstractClientPlayer var7 : var1.level.players()) {
+               UUID var8 = var7.getUUID();
                if (!var8.equals(var4) && MoluchClient.get().friendManager().isFriend(var7.getName().getString())) {
                   var5.add(var8);
                   if (this.appliedFriends.add(var8)) {

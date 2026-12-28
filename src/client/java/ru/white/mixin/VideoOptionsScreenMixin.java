@@ -4,21 +4,21 @@ import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import java.util.Arrays;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gui.screen.option.VideoOptionsScreen;
-import net.minecraft.client.option.GameOptions;
-import net.minecraft.client.option.SimpleOption;
+import net.minecraft.client.OptionInstance;
+import net.minecraft.client.Options;
+import net.minecraft.client.gui.screens.options.VideoSettingsScreen;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
 @Environment(EnvType.CLIENT)
-@Mixin({VideoOptionsScreen.class})
+@Mixin({VideoSettingsScreen.class})
 public abstract class VideoOptionsScreenMixin {
    @ModifyReturnValue(
-      method = {"getDisplayOptions"},
+      method = {"displayOptions"},
       at = {@At("RETURN")},
       require = 0
    )
-   private static SimpleOption<?>[] white$removeGuiScale(SimpleOption<?>[] var0, GameOptions var1) {
-      return Arrays.stream(var0).filter(var1x -> var1x != var1.getGuiScale()).toArray(SimpleOption[]::new);
+   private static OptionInstance<?>[] white$removeGuiScale(OptionInstance<?>[] var0, Options var1) {
+      return Arrays.stream(var0).filter(var1x -> var1x != var1.guiScale()).toArray(OptionInstance[]::new);
    }
 }

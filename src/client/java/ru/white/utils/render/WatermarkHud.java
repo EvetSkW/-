@@ -19,7 +19,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gui.screen.ChatScreen;
+import net.minecraft.client.gui.screens.ChatScreen;
 
 @Environment(EnvType.CLIENT)
 public class WatermarkHud implements HudRenderer {
@@ -81,7 +81,7 @@ public class WatermarkHud implements HudRenderer {
          )
          .collect(Collectors.toList());
       boolean var4 = var3.isEmpty();
-      boolean var5 = mc.currentScreen instanceof ChatScreen;
+      boolean var5 = mc.gui.screen() instanceof ChatScreen;
       boolean var6 = !var4 || !var1.hideWhenEmpty || var5;
       this.visibility.update();
       this.visibility.run(var6 ? 1.0 : 0.0, 0.1F, EasingFunctions.LINEAR, true);

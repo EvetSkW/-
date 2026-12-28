@@ -13,8 +13,8 @@ import ru.white.utils.render.GrayscaleRenderer;
 import java.util.regex.Pattern;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.text.Text;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Player;
 
 @ModuleInfoAnnotation(
    name = "MoggEffect",
@@ -51,10 +51,10 @@ public class MoggEffectModule extends Module {
       MoggEffectModule var2 = instance;
       if (var2 != null && var2.isMogged() && var0 != null) {
          String var3 = var0.replaceAll("\\d+", "333");
-         if (var1 && mc.world != null) {
-            for (PlayerEntity var5 : mc.world.getPlayers()) {
+         if (var1 && mc.level != null) {
+            for (Player var5 : mc.level.players()) {
                String var6 = var5.getName().getString();
-               String var7 = (var5.getUuid().hashCode() & 1) == 0 ? "не могает" : "antimogger";
+               String var7 = (var5.getUUID().hashCode() & 1) == 0 ? "не могает" : "antimogger";
                var3 = var3.replaceAll("(?iu)" + Pattern.quote(var6), var7);
             }
          }
@@ -108,7 +108,7 @@ public class MoggEffectModule extends Module {
 
    @PriorityAnnotation
    public void onKey(KeyPressEvent var1) {
-      if (var1.getKey() == 344 && mc.currentScreen == null) {
+      if (var1.getKey() == 344 && mc.gui.screen() == null) {
          this.setMogged(!this.mogged);
       }
    }
@@ -129,17 +129,17 @@ public class MoggEffectModule extends Module {
 
    @PriorityAnnotation
    public void onDisplay(RenderContextEvent var1) {
-      if (mc.currentScreen == null) {
+      if (mc.gui.screen() == null) {
          float var2 = this.isMogged() ? this.effectProgress : 1.0F - this.effectProgress;
          int var3 = (int)(255.0F * Math.max(0.0F, Math.min(1.0F, var2))) << 24 | 16777215;
          String var4 = this.isMogged()
             ? "нажми правую кнопку мыши еще раз, чтобы выйти из моггнутого эффекта"
             : "нажми правую кнопку мыши, чтобы стать моггнутым";
-         int var5 = mc.getWindow().getScaledWidth() / 2;
-         int var6 = (int)((float)(mc.getWindow().getScaledHeight() - 42) + (1.0F - var2) * 8.0F);
+         int var5 = mc.getWindow().getGuiScaledWidth() / 2;
+         int var6 = (int)((float)(mc.getWindow().getGuiScaledHeight() - 42) + (1.0F - var2) * 8.0F);
          int var7 = (int)(255.0F * Math.max(0.0F, Math.min(1.0F, var2))) << 24 | (this.isMogged() ? 16733559 : 7854591);
-         var1.getDrawContext().drawCenteredTextWithShadow(mc.textRenderer, Text.literal("MoggEffect 333)"), var5, var6 - 10, var7);
-         var1.getDrawContext().drawCenteredTextWithShadow(mc.textRenderer, Text.literal(var4), var5, var6, var3);
+         var1.getDrawContext().centeredText(mc.font, Component.literal("MoggEffect 333)"), var5, var6 - 10, var7);
+         var1.getDrawContext().centeredText(mc.font, Component.literal(var4), var5, var6, var3);
       }
    }
 

@@ -19,10 +19,10 @@ import java.util.Locale;
 import java.util.Map;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
 
 @ModuleInfoAnnotation(
    name = "HP Counter",
@@ -32,13 +32,13 @@ import net.minecraft.util.math.Vec3d;
 @Environment(EnvType.CLIENT)
 public final class HpCounterModule extends Module {
    private static final long LIFETIME_MS = 900L;
-   private static final Vec3d[] OFFSETS = new Vec3d[]{
-      new Vec3d(-0.36, -0.08, 0.12),
-      new Vec3d(-0.12, 0.1, -0.3),
-      new Vec3d(0.22, -0.14, -0.22),
-      new Vec3d(0.4, 0.04, 0.09),
-      new Vec3d(0.11, 0.16, 0.33),
-      new Vec3d(-0.28, -0.18, 0.27)
+   private static final Vec3[] OFFSETS = new Vec3[]{
+      new Vec3(-0.36, -0.08, 0.12),
+      new Vec3(-0.12, 0.1, -0.3),
+      new Vec3(0.22, -0.14, -0.22),
+      new Vec3(0.4, 0.04, 0.09),
+      new Vec3(0.11, 0.16, 0.33),
+      new Vec3(-0.28, -0.18, 0.27)
    };
    private final Map<Integer, Float> previousHealth = new HashMap<>();
    private final List<HpCounterModule.MoluchClient> numbers = new ArrayList<>();
@@ -47,22 +47,22 @@ public final class HpCounterModule extends Module {
 
    @PriorityAnnotation
    public void onTick(CooldownTickEvent var1) {
-      if (mc.player != null && mc.world != null) {
+      if (mc.player != null && mc.level != null) {
          long var2 = System.currentTimeMillis();
 
-         for (PlayerEntity var5 : mc.world.getPlayers()) {
+         for (Player var5 : mc.level.players()) {
             if (var5 != mc.player && this.isVisible(var5)) {
                Float var6 = this.previousHealth.put(var5.getId(), var5.getHealth());
                if (var6 != null && !(Math.abs(var5.getHealth() - var6) < 0.01F)) {
                   float var7 = var5.getHealth() - var6;
-                  Vec3d var8 = OFFSETS[this.nextOffset++ % OFFSETS.length];
-                  Vec3d var9 = var5.getEntityPos().add(var8.x, (double)var5.getHeight() * 0.55 + var8.y, var8.z);
+                  Vec3 var8 = OFFSETS[this.nextOffset++ % OFFSETS.length];
+                  Vec3 var9 = var5.position().add(var8.x, (double)var5.getBbHeight() * 0.55 + var8.y, var8.z);
                   this.numbers.add(new HpCounterModule.MoluchClient(var9, Math.abs(var7), var7 > 0.0F, var2));
                }
             }
          }
 
-         this.previousHealth.keySet().removeIf(var0 -> mc.world.getEntityById(var0) == null);
+         this.previousHealth.keySet().removeIf(var0 -> mc.level.getEntity(var0) == null);
          this.numbers.removeIf(var2x -> var2 - var2x.createdAt > 900L);
       } else {
          this.previousHealth.clear();
@@ -75,13 +75,13 @@ public final class HpCounterModule extends Module {
       this.screenNumbers.clear();
       if (mc.player != null && !this.numbers.isEmpty()) {
          long var2 = System.currentTimeMillis();
-         Vec3d var4 = mc.gameRenderer.getCamera().getCameraPos();
+         Vec3 var4 = mc.gameRenderer.mainCamera().position();
 
          for (HpCounterModule.MoluchClient var6 : this.numbers) {
-            float var7 = MathHelper.clamp((float)(var2 - var6.createdAt) / 900.0F, 0.0F, 1.0F);
-            Vec3d var8 = ProjectionUtils.worldSpaceToScreenSpace(var6.position.add(0.0, (double)var7 * 0.65, 0.0));
+            float var7 = Mth.clamp((float)(var2 - var6.createdAt) / 900.0F, 0.0F, 1.0F);
+            Vec3 var8 = ProjectionUtils.worldSpaceToScreenSpace(var6.position.add(0.0, (double)var7 * 0.65, 0.0));
             if (Double.isFinite(var8.x) && Double.isFinite(var8.y) && !(var8.z < 0.0)) {
-               float var9 = MathHelper.clamp((float)(7.0 / Math.sqrt(var4.squaredDistanceTo(var6.position))), 0.38F, 1.05F);
+               float var9 = Mth.clamp((float)(7.0 / Math.sqrt(var4.distanceToSqr(var6.position))), 0.38F, 1.05F);
                var6.screenX = (float)var8.x;
                var6.screenY = (float)var8.y;
                var6.screenProgress = var7;
@@ -94,11 +94,11 @@ public final class HpCounterModule extends Module {
 
    @PriorityAnnotation
    public void onDisplay(RenderContextEvent var1) {
-      DrawContext var2 = var1.getDrawContext();
+      GuiGraphicsExtractor var2 = var1.getDrawContext();
 
       for (HpCounterModule.MoluchClient var4 : this.screenNumbers) {
-         float var5 = smooth(MathHelper.clamp(var4.screenProgress / 0.14F, 0.0F, 1.0F))
-            * smooth(MathHelper.clamp((1.0F - var4.screenProgress) / 0.35F, 0.0F, 1.0F));
+         float var5 = smooth(Mth.clamp(var4.screenProgress / 0.14F, 0.0F, 1.0F))
+            * smooth(Mth.clamp((1.0F - var4.screenProgress) / 0.35F, 0.0F, 1.0F));
          if (!(var5 <= 0.0F)) {
             String var7 = (var4.heal ? "+" : "-") + format(var4.amount);
             float var8 = 10.0F * var4.screenScale * (0.88F + 0.12F * var5);
@@ -125,8 +125,8 @@ public final class HpCounterModule extends Module {
       this.screenNumbers.clear();
    }
 
-   private boolean isVisible(PlayerEntity var1) {
-      return var1.isAlive() && !var1.isInvisible() && mc.player.canSee(var1);
+   private boolean isVisible(Player var1) {
+      return var1.isAlive() && !var1.isInvisible() && mc.player.hasLineOfSight(var1);
    }
 
    private static float smooth(float var0) {
@@ -139,7 +139,7 @@ public final class HpCounterModule extends Module {
 
    @Environment(EnvType.CLIENT)
    static final class MoluchClient {
-      final Vec3d position;
+      final Vec3 position;
       final float amount;
       final boolean heal;
       final long createdAt;
@@ -148,7 +148,7 @@ public final class HpCounterModule extends Module {
       float screenProgress;
       float screenScale;
 
-      MoluchClient(Vec3d var1, float var2, boolean var3, long var4) {
+      MoluchClient(Vec3 var1, float var2, boolean var3, long var4) {
          this.position = var1;
          this.amount = var2;
          this.heal = var3;

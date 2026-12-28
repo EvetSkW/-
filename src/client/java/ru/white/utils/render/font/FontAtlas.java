@@ -16,9 +16,9 @@ import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.resource.Resource;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.resources.Resource;
 
 @Environment(EnvType.CLIENT)
 public class FontAtlas {
@@ -68,7 +68,7 @@ public class FontAtlas {
 
    private void doLoad() {
       try {
-         Optional var1 = MinecraftClient.getInstance().getResourceManager().getResource(this.jsonId);
+         Optional var1 = Minecraft.getInstance().getResourceManager().getResource(this.jsonId);
          if (var1.isEmpty()) {
             DebugLog.print("Font JSON not found: " + this.jsonId);
             this.loaded.set(true);
@@ -76,7 +76,7 @@ public class FontAtlas {
          }
 
          try (
-                 InputStream var2 = ((Resource)var1.get()).getInputStream();
+                 InputStream var2 = ((Resource)var1.get()).open();
                  InputStreamReader var3 = new InputStreamReader(var2, StandardCharsets.UTF_8);
          ) {
             JsonObject var4 = JsonParser.parseReader(var3).getAsJsonObject();

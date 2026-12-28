@@ -8,7 +8,6 @@ import ru.white.module.impl.combat.AntiBotModule;
 import ru.white.module.impl.combat.AttackAura;
 import ru.white.module.impl.combat.AutoChorusModule;
 import ru.white.module.impl.combat.AutoSwapModule;
-import net.minecraft.client.MinecraftClient;
 import ru.white.screen.UnHookConfirmScreen;
 import ru.white.module.impl.combat.AutoTotemModule;
 import ru.white.module.impl.combat.CriticalsModule;
@@ -116,6 +115,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.Minecraft;
 
 @Environment(EnvType.CLIENT)
 public final class ModuleManager extends LinkedHashMap<Class<? extends Module>, Module> {
@@ -175,7 +175,7 @@ public final class ModuleManager extends LinkedHashMap<Class<? extends Module>, 
               .filter(var1x -> var1x.getKey() == var1.getKey())
               .forEach(var1x -> {
                  if (var1x instanceof UnHookModule) {
-                    MinecraftClient.getInstance().setScreen(new UnHookConfirmScreen(null));
+                    Minecraft.getInstance().gui.setScreen(new UnHookConfirmScreen(null));
                     return;
                  }
                  var1x.toggle();

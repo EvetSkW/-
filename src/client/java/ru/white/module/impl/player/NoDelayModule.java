@@ -11,9 +11,9 @@ import ru.white.module.api.settings.BoolSetting;
 import java.lang.reflect.Field;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.item.Items;
-import net.minecraft.registry.Registries;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.Items;
 
 @ModuleInfoAnnotation(
    name = "No Delay",
@@ -32,8 +32,8 @@ public class NoDelayModule extends Module {
    @PriorityAnnotation
    private void onUpdate(TickEvent var1) {
       if (mc.player != null) {
-         if (this.expBottle.getValue() && mc.player.getMainHandStack().getItem() == Items.EXPERIENCE_BOTTLE) {
-            mc.player.getItemCooldownManager().remove(Registries.ITEM.getId(Items.EXPERIENCE_BOTTLE));
+         if (this.expBottle.getValue() && mc.player.getMainHandItem().getItem() == Items.EXPERIENCE_BOTTLE) {
+            mc.player.getCooldowns().removeCooldown(BuiltInRegistries.ITEM.getKey(Items.EXPERIENCE_BOTTLE));
             this.resetCooldown();
          }
       }
@@ -41,12 +41,12 @@ public class NoDelayModule extends Module {
 
    private void resetCooldown() {
       try {
-         Field var1 = MinecraftClient.class.getDeclaredField("itemUseCooldown");
+         Field var1 = Minecraft.class.getDeclaredField("itemUseCooldown");
          var1.setAccessible(true);
          var1.setInt(mc, 0);
       } catch (Exception var4) {
          try {
-            Field var2 = MinecraftClient.class.getDeclaredField("itemUseCooldown");
+            Field var2 = Minecraft.class.getDeclaredField("itemUseCooldown");
             var2.setAccessible(true);
             var2.setInt(mc, 0);
          } catch (Exception var3) {

@@ -1,9 +1,9 @@
 package ru.white.mixin;
 
-import net.minecraft.client.render.entity.state.ItemEntityRenderState;
 import ru.white.utils.render.ItemEntityRenderStateAccessor;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.renderer.entity.state.ItemEntityRenderState;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 
@@ -14,7 +14,7 @@ public class ItemEntityRenderStateMixin implements ItemEntityRenderStateAccessor
     @Unique
     private ItemStack itemPhysics$stack = ItemStack.EMPTY;
     @Unique
-    private Vec3d itemPhysics$velocity = Vec3d.ZERO;
+    private Vec3 itemPhysics$velocity = Vec3.ZERO;
     @Unique
     private boolean itemPhysics$submergedInWater;
 
@@ -39,12 +39,12 @@ public class ItemEntityRenderStateMixin implements ItemEntityRenderStateAccessor
     }
 
     @Override
-    public void itemPhysics$setVelocity(Vec3d velocity) {
+    public void itemPhysics$setVelocity(Vec3 velocity) {
         this.itemPhysics$velocity = velocity;
     }
 
     @Override
-    public Vec3d itemPhysics$getVelocity() {
+    public Vec3 itemPhysics$getVelocity() {
         return this.itemPhysics$velocity;
     }
 

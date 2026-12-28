@@ -8,24 +8,23 @@ import ru.white.module.api.ModuleCategory;
 import ru.white.module.api.ModuleInfoAnnotation;
 import ru.white.module.api.settings.impl.ModeSetting;
 import ru.white.utils.math.SimpleTimer;
-
+import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.client.network.SequencedPacketCreator;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.util.InputUtil;
-import net.minecraft.item.CrossbowItem;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.consume.UseAction;
-import net.minecraft.network.packet.c2s.play.CloseHandledScreenC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerInteractItemC2SPacket;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.util.Hand;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec2f;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.multiplayer.prediction.PredictiveAction;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.item.CrossbowItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemUseAnimation;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec2;
 
 @ModuleInfoAnnotation(
    name = "No Slow",
@@ -50,7 +49,7 @@ public class NoSlow extends Module {
    public void onDisable() {
       if (this.crossbowSwapped && mc.player != null) {
          this.swapSlotWithOffhand(this.savedCrossbowSlot);
-         mc.player.networkHandler.sendPacket(new CloseHandledScreenC2SPacket(mc.player.currentScreenHandler.syncId));
+         mc.player.connection.send(new ServerboundContainerClosePacket(mc.player.containerMenu.containerId));
       }
 
       this.setKey(true);
@@ -64,13 +63,13 @@ public class NoSlow extends Module {
 
    private int findCrossbowInInventory() {
       for (int var1 = 0; var1 < 9; var1++) {
-         if (((ItemStack)mc.player.getInventory().getMainStacks().get(var1)).getItem() instanceof CrossbowItem) {
+         if (((ItemStack)mc.player.getInventory().getNonEquipmentItems().get(var1)).getItem() instanceof CrossbowItem) {
             return var1;
          }
       }
 
       for (int var2 = 9; var2 < 36; var2++) {
-         if (((ItemStack)mc.player.getInventory().getMainStacks().get(var2)).getItem() instanceof CrossbowItem) {
+         if (((ItemStack)mc.player.getInventory().getNonEquipmentItems().get(var2)).getItem() instanceof CrossbowItem) {
             return var2;
          }
       }
@@ -81,18 +80,18 @@ public class NoSlow extends Module {
    private void swapSlotWithOffhand(int var1) {
       int var2 = var1 < 9 ? 36 + var1 : var1;
       if (!mc.player.isSprinting()) {
-         mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId, var2, 40, SlotActionType.SWAP, mc.player);
+         mc.gameMode.handleContainerInput(mc.player.inventoryMenu.containerId, var2, 40, ContainerInput.SWAP, mc.player);
       }
    }
 
    private void setKey(boolean var1) {
-      KeyBinding[] var2 = new KeyBinding[]{
-         mc.options.forwardKey, mc.options.backKey, mc.options.leftKey, mc.options.rightKey, mc.options.jumpKey
+      KeyMapping[] var2 = new KeyMapping[]{
+         mc.options.keyUp, mc.options.keyDown, mc.options.keyLeft, mc.options.keyRight, mc.options.keyJump
       };
 
-      for (KeyBinding var6 : var2) {
-         boolean var7 = var1 && InputUtil.isKeyPressed(mc.getWindow(), var6.getDefaultKey().getCode());
-         var6.setPressed(var7);
+      for (KeyMapping var6 : var2) {
+         boolean var7 = var1 && InputConstants.isKeyDown(var6.getDefaultKey().getValue());
+         var6.setDown(var7);
       }
    }
 
@@ -107,8 +106,8 @@ public class NoSlow extends Module {
 
    @PriorityAnnotation
    public void onSlow(SlowEvent var1) {
-      Hand var2 = mc.player.getActiveHand();
-      Hand var3 = var2.equals(Hand.MAIN_HAND) ? Hand.OFF_HAND : Hand.MAIN_HAND;
+      InteractionHand var2 = mc.player.getUsedItemHand();
+      InteractionHand var3 = var2.equals(InteractionHand.MAIN_HAND) ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
       switch (var1.getType()) {
          case 1:
             if (this.type.is("Обычный")) {
@@ -125,15 +124,15 @@ public class NoSlow extends Module {
                }
             }
 
-            if (this.type.is("ФанТайм") && (float)this.ticks > 0.0F && (float)mc.player.getItemUseTime() > 1.0F) {
-               boolean var9 = mc.player.getMainHandStack().getItem() instanceof CrossbowItem;
-               boolean var10 = mc.player.getOffHandStack().getItem() instanceof CrossbowItem;
+            if (this.type.is("ФанТайм") && (float)this.ticks > 0.0F && (float)mc.player.getTicksUsingItem() > 1.0F) {
+               boolean var9 = mc.player.getMainHandItem().getItem() instanceof CrossbowItem;
+               boolean var10 = mc.player.getOffhandItem().getItem() instanceof CrossbowItem;
                BlockPos var6 = new BlockPos(
                   (int)Math.floor(mc.player.getX()), (int)Math.floor(mc.player.getY()), (int)Math.floor(mc.player.getZ())
                );
-               BlockState var7 = mc.world.getBlockState(var6);
+               BlockState var7 = mc.level.getBlockState(var6);
                Block var8 = var7.getBlock();
-               if (var8 == Blocks.SNOW && mc.player.isOnGround()) {
+               if (var8 == Blocks.SNOW && mc.player.onGround()) {
                   var1.cancel();
                }
 
@@ -144,8 +143,8 @@ public class NoSlow extends Module {
 
             if (this.type.is("Грим")
                && (
-                  mc.player.getOffHandStack().getUseAction().equals(UseAction.NONE)
-                     || mc.player.getMainHandStack().getUseAction().equals(UseAction.NONE)
+                  mc.player.getOffhandItem().getUseAnimation().equals(ItemUseAnimation.NONE)
+                     || mc.player.getMainHandItem().getUseAnimation().equals(ItemUseAnimation.NONE)
                )) {
                this.interactItem(var2);
                this.interactItem(var3);
@@ -154,21 +153,21 @@ public class NoSlow extends Module {
       }
    }
 
-   public void sendSequencedPacket(SequencedPacketCreator var1) {
-      mc.interactionManager.sendSequencedPacket(mc.world, var1);
+   public void sendSequencedPacket(PredictiveAction var1) {
+      mc.gameMode.startPrediction(mc.level, var1);
    }
 
-   public void interactItem(Hand var1) {
-      this.interactItem(var1, new Vec2f(mc.player.getYaw(), mc.player.getPitch()));
+   public void interactItem(InteractionHand var1) {
+      this.interactItem(var1, new Vec2(mc.player.getYRot(), mc.player.getXRot()));
    }
 
-   public void interactItem(Hand var1, Vec2f var2) {
-      this.sendSequencedPacket(var2x -> new PlayerInteractItemC2SPacket(var1, var2x, var2.x, var2.y));
+   public void interactItem(InteractionHand var1, Vec2 var2) {
+      this.sendSequencedPacket(var2x -> new ServerboundUseItemPacket(var1, var2x, var2.x, var2.y));
    }
 
    @PriorityAnnotation
    public void onUpdate(CooldownTickEvent var1) {
-      if (!mc.player.isUsingRiptide()) {
+      if (!mc.player.isAutoSpinAttack()) {
          if (mc.player.isUsingItem()) {
             this.ticks++;
          } else {

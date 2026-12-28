@@ -1,18 +1,18 @@
 package ru.white.mixin;
 
-import net.minecraft.client.gui.hud.ChatHud;
-import net.minecraft.client.gui.hud.ChatHudLine;
+import net.minecraft.client.multiplayer.chat.GuiMessage;
+import net.minecraft.client.gui.components.ChatComponent;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import ru.white.module.impl.utils.UnHookModule;
 
-@Mixin(ChatHud.class)
+@Mixin(ChatComponent.class)
 public class ChatHudMixin {
 
     @Inject(method = "logChatMessage", at = @At("HEAD"), cancellable = true)
-    private void white$skipClientLog(ChatHudLine message, CallbackInfo ci) {
+    private void white$skipClientLog(GuiMessage message, CallbackInfo ci) {
         if (message == null || message.content() == null) {
             return;
         }

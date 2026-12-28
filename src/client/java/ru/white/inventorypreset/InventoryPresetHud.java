@@ -12,11 +12,11 @@ import java.util.ArrayList;
 import java.util.Map;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import org.joml.Matrix3x2fStack;
 import ru.white.mixin.HandledScreenAccessor;
 
@@ -28,20 +28,20 @@ public final class InventoryPresetHud {
    private InventoryPresetHud() {
    }
 
-   public static void render(DrawContext var0, int var1, int var2) {
+   public static void render(GuiGraphicsExtractor var0, int var1, int var2) {
       if (UnHookModule.unhooked) return;
 
-      MinecraftClient var3 = MinecraftClient.getInstance();
+      Minecraft var3 = Minecraft.getInstance();
       if (MoluchClient.get() != null && MoluchClient.get().inventoryPresetManager() != null) {
-         if (var3.currentScreen instanceof HandledScreen var4) {
+         if (var3.gui.screen() instanceof AbstractContainerScreen var4) {
             InventoryPresetManager var25 = MoluchClient.get().inventoryPresetManager();
             HandledScreenAccessor var6 = (HandledScreenAccessor)var4;
             int var7 = var6.getScreenX();
             int var8 = var6.getScreenY();
-            float var9 = 2.0F / (float)var3.getWindow().getScaleFactor();
+            float var9 = 2.0F / (float)var3.getWindow().getGuiScale();
 
             Render2D.beginOverlay();
-            drawItem(var0, Items.CHEST.getDefaultStack(), (float)(var7 + 160) / var9, (float)(var8 - 11) / var9, var9);
+            drawItem(var0, Items.CHEST.getDefaultInstance(), (float)(var7 + 160) / var9, (float)(var8 - 11) / var9, var9);
 
             if (var25.activePreset().isEmpty()) {
                Render2D.endOverlay();
@@ -120,12 +120,12 @@ public final class InventoryPresetHud {
       }
    }
 
-   private static void drawItem(DrawContext var0, ItemStack var1, float var2, float var3, float var4) {
-      Matrix3x2fStack var5 = var0.getMatrices();
+   private static void drawItem(GuiGraphicsExtractor var0, ItemStack var1, float var2, float var3, float var4) {
+      Matrix3x2fStack var5 = var0.pose();
       var5.pushMatrix();
       var5.translate(var2 * var4, var3 * var4);
       var5.scale(var4, var4);
-      var0.drawItem(var1, -8, -8);
+      var0.item(var1, -8, -8);
       var5.popMatrix();
    }
 

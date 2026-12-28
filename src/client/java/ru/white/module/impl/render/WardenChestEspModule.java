@@ -20,13 +20,13 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.block.entity.ChestBlockEntity;
-import net.minecraft.entity.decoration.ArmorStandEntity;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.ChunkPos;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.chunk.WorldChunk;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.phys.Vec3;
 
 @ModuleInfoAnnotation(
         name = "Warden ESP",
@@ -52,17 +52,17 @@ public class WardenChestEspModule extends Module {
 
    @PriorityAnnotation
    public void onTick(CooldownTickEvent var1) {
-      if (mc.player != null && mc.world != null) {
+      if (mc.player != null && mc.level != null) {
          if (this.isOverworld()) {
             List var2 = this.scanChests();
 
-            for (ArmorStandEntity var4 : mc.world.getEntitiesByClass(ArmorStandEntity.class, mc.player.getBoundingBox().expand(256.0), var0 -> true)) {
+            for (ArmorStand var4 : mc.level.getEntitiesOfClass(ArmorStand.class, mc.player.getBoundingBox().inflate(256.0), var0 -> true)) {
                Matcher var5 = TIMER_PATTERN.matcher(var4.getName().getString());
                if (var5.find()) {
                   int var6 = Integer.parseInt(var5.group(1));
                   int var7 = Integer.parseInt(var5.group(2));
                   long var8 = ((long)var6 * 60L + (long)var7) * 1000L;
-                  BlockPos var10 = this.findNearestChest(var2, var4.getBlockPos());
+                  BlockPos var10 = this.findNearestChest(var2, var4.blockPosition());
                   if (var10 != null) {
                      WardenChestEspModule.iiliilliliilliliilliliillilliililliililiililli var11 = this.findTrackedInfo(var10);
                      if (var11 != null) {
@@ -81,13 +81,13 @@ public class WardenChestEspModule extends Module {
 
    @PriorityAnnotation
    public void onDisplay(RenderContextEvent var1) {
-      if (mc.player != null && mc.world != null) {
+      if (mc.player != null && mc.level != null) {
          if (this.isOverworld()) {
             for (BlockPos var3 : this.scanChests()) {
                WardenChestEspModule.iiliilliliilliliilliliillilliililliililiililli var4 = this.findTrackedInfo(var3);
                if (var4 != null) {
-                  Vec3d var5 = Vec3d.ofCenter(var3).add(0.0, 0.6, 0.0);
-                  Vec3d var6 = ProjectionUtils.worldSpaceToScreenSpace(var5);
+                  Vec3 var5 = Vec3.atCenterOf(var3).add(0.0, 0.6, 0.0);
+                  Vec3 var6 = ProjectionUtils.worldSpaceToScreenSpace(var5);
                   if (Double.isFinite(var6.x) && Double.isFinite(var6.y) && !(var6.z < 0.0) && !(var6.z > 1.0)) {
                      int var7 = (int)(var4.getRemainingTime() / 1000L);
                      String var8 = String.format(Locale.US, "%02d:%02d", var7 / 60, var7 % 60);
@@ -113,7 +113,7 @@ public class WardenChestEspModule extends Module {
    }
 
    private boolean isOverworld() {
-      return mc.world.getRegistryKey().getValue().toString().equals("minecraft:overworld");
+      return mc.level.dimension().identifier().toString().equals("minecraft:overworld");
    }
 
    private BlockPos findNearestChest(List<BlockPos> var1, BlockPos var2) {
@@ -139,9 +139,9 @@ public class WardenChestEspModule extends Module {
    }
 
    public long getRemainingTime(BlockPos var1) {
-      if (mc.player != null && mc.world != null) {
-         for (ArmorStandEntity var3 : mc.world.getEntitiesByClass(ArmorStandEntity.class, mc.player.getBoundingBox().expand(256.0), var0 -> true)) {
-            if (var3.getBlockPos().getX() == var1.getX() && var3.getBlockPos().getZ() == var1.getZ()) {
+      if (mc.player != null && mc.level != null) {
+         for (ArmorStand var3 : mc.level.getEntitiesOfClass(ArmorStand.class, mc.player.getBoundingBox().inflate(256.0), var0 -> true)) {
+            if (var3.blockPosition().getX() == var1.getX() && var3.blockPosition().getZ() == var1.getZ()) {
                Matcher var4 = TIMER_PATTERN.matcher(var3.getName().getString());
                if (var4.find()) {
                   return ((long)Integer.parseInt(var4.group(1)) * 60L + (long)Integer.parseInt(var4.group(2))) * 1000L;
@@ -158,17 +158,17 @@ public class WardenChestEspModule extends Module {
 
    public List<BlockPos> scanChests() {
       ArrayList var1 = new ArrayList();
-      if (mc.player != null && mc.world != null) {
-         ChunkPos var2 = mc.player.getChunkPos();
-         int var3 = (Integer)mc.options.getViewDistance().getValue();
+      if (mc.player != null && mc.level != null) {
+         ChunkPos var2 = mc.player.chunkPosition();
+         int var3 = (Integer)mc.options.renderDistance().get();
 
-         for (int var4 = var2.x - var3; var4 <= var2.x + var3; var4++) {
-            for (int var5 = var2.z - var3; var5 <= var2.z + var3; var5++) {
-               WorldChunk var6 = mc.world.getChunk(var4, var5);
+         for (int var4 = var2.x() - var3; var4 <= var2.x() + var3; var4++) {
+            for (int var5 = var2.z() - var3; var5 <= var2.z() + var3; var5++) {
+               LevelChunk var6 = mc.level.getChunk(var4, var5);
                if (var6 != null) {
                   for (BlockEntity var8 : var6.getBlockEntities().values()) {
                      if (var8 instanceof ChestBlockEntity) {
-                        BlockPos var9 = var8.getPos();
+                        BlockPos var9 = var8.getBlockPos();
                         if (var9.getY() >= -60
                                 && var9.getY() <= -35
                                 && var9.getX() >= -2070

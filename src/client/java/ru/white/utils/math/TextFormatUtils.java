@@ -8,9 +8,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.text.MutableText;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import ru.white.utils.math.ColorUtils;
 
 @Environment(value=EnvType.CLIENT)
@@ -44,11 +44,11 @@ public final class TextFormatUtils {
         return TextFormatUtils.getColor(ColorUtils.red(n), ColorUtils.green(n), ColorUtils.blue(n), ColorUtils.alpha(n));
     }
 
-    public static Text gradient(String string) {
-        MutableText mutableText = Text.empty();
+    public static Component gradient(String string) {
+        MutableComponent mutableText = Component.empty();
         for (int i = 0; i < string.length(); ++i) {
             int n = ColorUtils.fade(i);
-            mutableText.append((Text)Text.literal((String)String.valueOf(string.charAt(i))).styled(style -> style.withColor(n)));
+            mutableText.append((Component)Component.literal((String)String.valueOf(string.charAt(i))).withStyle(style -> style.withColor(n)));
         }
         return mutableText;
     }
@@ -87,7 +87,7 @@ public final class TextFormatUtils {
         return PATTERN.matcher(string).replaceAll(Matcher.quoteReplacement(TextFormatUtils.getColor(n, n2, n3, n4)));
     }
 
-    public static MoluchClient parseTag(String string, int n, int n2) {
+    public static ru.white.utils.math.TextFormatUtils.MoluchClient parseTag(String string, int n, int n2) {
         if (string == null || n < 0 || n >= string.length() - 1) {
             return null;
         }
@@ -99,14 +99,14 @@ public final class TextFormatUtils {
             return null;
         }
         if (matcher.group().equalsIgnoreCase(TextFormatUtils.reset())) {
-            return new MoluchClient(n2, matcher.end() - n);
+            return new ru.white.utils.math.TextFormatUtils.MoluchClient(n2, matcher.end() - n);
         }
         String string2 = matcher.group(1).toLowerCase();
         int n3 = TextFormatUtils.clamp255(Integer.parseInt(matcher.group(2)));
         int n4 = TextFormatUtils.clamp255(Integer.parseInt(matcher.group(3)));
         int n5 = TextFormatUtils.clamp255(Integer.parseInt(matcher.group(4)));
         int n6 = string2.equals(TextFormatUtils.typeRGBA()) && matcher.group(5) != null ? TextFormatUtils.clamp255(Integer.parseInt(matcher.group(5))) : ColorUtils.alpha(n2);
-        return new MoluchClient(ColorUtils.getColor(n3, n4, n5, n6), matcher.end() - n);
+        return new ru.white.utils.math.TextFormatUtils.MoluchClient(ColorUtils.getColor(n3, n4, n5, n6), matcher.end() - n);
     }
 
     public static String stripForWidth(String string) {
@@ -125,24 +125,24 @@ public final class TextFormatUtils {
     }
 
     static {
-        FORMATS.put("${black}", Formatting.BLACK.toString());
-        FORMATS.put("${dark_blue}", Formatting.DARK_BLUE.toString());
-        FORMATS.put("${dark_green}", Formatting.DARK_GREEN.toString());
-        FORMATS.put("${dark_aqua}", Formatting.DARK_AQUA.toString());
-        FORMATS.put("${dark_red}", Formatting.DARK_RED.toString());
-        FORMATS.put("${dark_purple}", Formatting.DARK_PURPLE.toString());
-        FORMATS.put("${orange}", Formatting.GOLD.toString());
-        FORMATS.put("${gray}", Formatting.GRAY.toString());
-        FORMATS.put("${dark_gray}", Formatting.DARK_GRAY.toString());
-        FORMATS.put("${blue}", Formatting.BLUE.toString());
-        FORMATS.put("${green}", Formatting.GREEN.toString());
-        FORMATS.put("${aqua}", Formatting.AQUA.toString());
-        FORMATS.put("${red}", Formatting.RED.toString());
-        FORMATS.put("${purple}", Formatting.LIGHT_PURPLE.toString());
-        FORMATS.put("${yellow}", Formatting.YELLOW.toString());
-        FORMATS.put("${white}", Formatting.WHITE.toString());
-        FORMATS.put("${bold}", Formatting.BOLD.toString());
-        FORMATS.put("${reset}", Formatting.RESET.toString());
+        FORMATS.put("${black}", ChatFormatting.BLACK.toString());
+        FORMATS.put("${dark_blue}", ChatFormatting.DARK_BLUE.toString());
+        FORMATS.put("${dark_green}", ChatFormatting.DARK_GREEN.toString());
+        FORMATS.put("${dark_aqua}", ChatFormatting.DARK_AQUA.toString());
+        FORMATS.put("${dark_red}", ChatFormatting.DARK_RED.toString());
+        FORMATS.put("${dark_purple}", ChatFormatting.DARK_PURPLE.toString());
+        FORMATS.put("${orange}", ChatFormatting.GOLD.toString());
+        FORMATS.put("${gray}", ChatFormatting.GRAY.toString());
+        FORMATS.put("${dark_gray}", ChatFormatting.DARK_GRAY.toString());
+        FORMATS.put("${blue}", ChatFormatting.BLUE.toString());
+        FORMATS.put("${green}", ChatFormatting.GREEN.toString());
+        FORMATS.put("${aqua}", ChatFormatting.AQUA.toString());
+        FORMATS.put("${red}", ChatFormatting.RED.toString());
+        FORMATS.put("${purple}", ChatFormatting.LIGHT_PURPLE.toString());
+        FORMATS.put("${yellow}", ChatFormatting.YELLOW.toString());
+        FORMATS.put("${white}", ChatFormatting.WHITE.toString());
+        FORMATS.put("${bold}", ChatFormatting.BOLD.toString());
+        FORMATS.put("${reset}", ChatFormatting.RESET.toString());
     }
 
     @Environment(value=EnvType.CLIENT)

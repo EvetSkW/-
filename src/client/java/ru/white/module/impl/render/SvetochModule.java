@@ -1,5 +1,6 @@
 package ru.white.module.impl.render;
 
+import ru.white.utils.render.StagedImmediateRenderer;
 import ru.white.MoluchClient;
 import ru.white.manager.event_impl.EmptyBaseEvent;
 import ru.white.manager.event_impl.WorldRenderEvent;
@@ -17,30 +18,27 @@ import ru.white.utils.animation.EasingFunctions;
 import ru.white.utils.math.ColorUtils;
 import ru.white.utils.math.RenderMathUtils;
 
-import com.mojang.blaze3d.pipeline.BlendFunction;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.pipeline.RenderPipeline.Snippet;
-import com.mojang.blaze3d.platform.DepthTestFunction;
-import com.mojang.blaze3d.vertex.VertexFormat.DrawMode;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline.Snippet;
+import com.mojang.renderpearl.api.pipeline.CompareOp;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.RenderSetup;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.render.VertexConsumerProvider.Immediate;
-import net.minecraft.client.util.BufferAllocator;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.Heightmap.Type;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.rendertype.RenderSetup;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.level.levelgen.Heightmap.Types;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 
@@ -71,52 +69,52 @@ public class SvetochModule extends Module {
    private static final int[][] EDGES = new int[][]{{0, 1}, {1, 2}, {2, 3}, {3, 0}, {4, 5}, {5, 6}, {6, 7}, {7, 4}, {0, 4}, {1, 5}, {2, 6}, {3, 7}};
    private final List<SvetochModule.MoluchClient> particles = new ArrayList<>();
    private final List<SvetochModule.MoluchClient> visible = new ArrayList<>();
-   private final BufferAllocator allocator = new BufferAllocator(65536);
+   private final StagedImmediateRenderer allocator = new StagedImmediateRenderer(65536);
    private long lastFrameTime = System.nanoTime();
-   private static final Identifier GLOW_TEXTURE_BIG = Identifier.of("client", "textures/particles/glow.png");
-   private static final Identifier GLOW_TEXTURE_SMALL = Identifier.of("client", "textures/visuals/particles_2.png");
+   private static final Identifier GLOW_TEXTURE_BIG = Identifier.fromNamespaceAndPath("client", "textures/particles/glow.png");
+   private static final Identifier GLOW_TEXTURE_SMALL = Identifier.fromNamespaceAndPath("client", "textures/visuals/particles_2.png");
    private static final RenderPipeline FILL_PIPELINE = RenderPipelines.register(
-      RenderPipeline.builder(new Snippet[]{RenderPipelines.POSITION_COLOR_SNIPPET})
-         .withLocation(Identifier.of("client", "svetoch_fill"))
-         .withVertexFormat(VertexFormats.POSITION_COLOR, DrawMode.QUADS)
+      ru.white.utils.render.RenderPipelineFactory.builder(new Snippet[]{ru.white.utils.render.RenderPipelineFactory.DEBUG_FILLED_SNIPPET})
+         .withLocation(Identifier.fromNamespaceAndPath("client", "svetoch_fill"))
+         .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, PrimitiveTopology.QUADS)
          .withCull(false)
-         .withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST)
+         .withDepthTestFunction(CompareOp.LESS_THAN_OR_EQUAL)
          .withDepthWrite(false)
          .withBlend(BlendFunction.LIGHTNING)
          .build()
    );
-   private static final RenderLayer FILL_LAYER = RenderLayer.of(
-      "svetoch_fill", RenderSetup.builder(FILL_PIPELINE).expectedBufferSize(8192).build()
+   private static final RenderType FILL_LAYER = RenderType.create(
+      "svetoch_fill", RenderSetup.builder(FILL_PIPELINE).createRenderSetup()
    );
    private static final RenderPipeline LINE_PIPELINE = RenderPipelines.register(
-      RenderPipeline.builder(new Snippet[]{RenderPipelines.POSITION_COLOR_SNIPPET})
-         .withLocation(Identifier.of("client", "svetoch_lines"))
-         .withVertexFormat(VertexFormats.POSITION_COLOR, DrawMode.DEBUG_LINES)
+      ru.white.utils.render.RenderPipelineFactory.builder(new Snippet[]{ru.white.utils.render.RenderPipelineFactory.DEBUG_FILLED_SNIPPET})
+         .withLocation(Identifier.fromNamespaceAndPath("client", "svetoch_lines"))
+         .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, PrimitiveTopology.DEBUG_LINES)
          .withCull(false)
-         .withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST)
+         .withDepthTestFunction(CompareOp.LESS_THAN_OR_EQUAL)
          .withDepthWrite(false)
          .withBlend(BlendFunction.LIGHTNING)
          .build()
    );
-   private static final RenderLayer LINE_LAYER = RenderLayer.of(
-      "svetoch_lines", RenderSetup.builder(LINE_PIPELINE).expectedBufferSize(8192).build()
+   private static final RenderType LINE_LAYER = RenderType.create(
+      "svetoch_lines", RenderSetup.builder(LINE_PIPELINE).createRenderSetup()
    );
    private static final RenderPipeline GLOW_PIPELINE = RenderPipelines.register(
-      RenderPipeline.builder(new Snippet[]{RenderPipelines.POSITION_TEX_COLOR_SNIPPET})
-         .withLocation(Identifier.of("client", "svetoch_glow"))
-         .withVertexFormat(VertexFormats.POSITION_TEXTURE_COLOR, DrawMode.QUADS)
+      ru.white.utils.render.RenderPipelineFactory.builder(new Snippet[]{ru.white.utils.render.RenderPipelineFactory.GUI_TEXTURED_SNIPPET})
+         .withLocation(Identifier.fromNamespaceAndPath("client", "svetoch_glow"))
+         .withVertexFormat(DefaultVertexFormat.POSITION_TEX_COLOR, PrimitiveTopology.QUADS)
          .withCull(false)
-         .withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST)
+         .withDepthTestFunction(CompareOp.LESS_THAN_OR_EQUAL)
          .withDepthWrite(false)
          .withBlend(BlendFunction.LIGHTNING)
          .build()
    );
-   private static final RenderLayer GLOW_LAYER_BIG = RenderLayer.of(
-      "svetoch_glow_big", RenderSetup.builder(GLOW_PIPELINE).texture("Sampler0", GLOW_TEXTURE_BIG).translucent().expectedBufferSize(4096).build()
+   private static final RenderType GLOW_LAYER_BIG = RenderType.create(
+      "svetoch_glow_big", RenderSetup.builder(GLOW_PIPELINE).withTexture("Sampler0", GLOW_TEXTURE_BIG).sortOnUpload().createRenderSetup()
    );
-   private static final RenderLayer GLOW_LAYER_SMALL = RenderLayer.of(
+   private static final RenderType GLOW_LAYER_SMALL = RenderType.create(
       "svetoch_glow_small",
-      RenderSetup.builder(GLOW_PIPELINE).texture("Sampler0", GLOW_TEXTURE_SMALL).translucent().expectedBufferSize(4096).build()
+      RenderSetup.builder(GLOW_PIPELINE).withTexture("Sampler0", GLOW_TEXTURE_SMALL).sortOnUpload().createRenderSetup()
    );
 
    public int getColor() {
@@ -136,30 +134,30 @@ public class SvetochModule extends Module {
 
    @PriorityAnnotation
    public void onUpdate(PositionRotation var1) {
-      if (mc.player != null && mc.world != null) {
+      if (mc.player != null && mc.level != null) {
          int var2 = this.count.getValue().intValue();
          byte var3 = 24;
 
          for (int var4 = 0; var4 < 3 && this.particles.size() < var2; var4++) {
-            Vec3d var5 = mc.player
-               .getEntityPos()
+            Vec3 var5 = mc.player
+               .position()
                .add(
                   (double)RenderMathUtils.randomValue((float)(-var3), (float)var3), 0.0, (double)RenderMathUtils.randomValue((float)(-var3), (float)var3)
                );
-            BlockPos var6 = mc.world.getTopPosition(Type.MOTION_BLOCKING, BlockPos.ofFloored(var5));
+            BlockPos var6 = mc.level.getHeightmapPos(Types.MOTION_BLOCKING, BlockPos.containing(var5));
             double var7 = (double)((float)var6.getX() + RenderMathUtils.randomValue(-3.0F, 3.0F));
             double var9 = (double)((float)var6.getZ() + RenderMathUtils.randomValue(-3.0F, 3.0F));
-            double var11 = mc.player.getY() + (double)RenderMathUtils.randomValue(mc.player.getHeight(), (float)var3);
-            Vec3d var13 = new Vec3d(var7, var11, var9);
+            double var11 = mc.player.getY() + (double)RenderMathUtils.randomValue(mc.player.getBbHeight(), (float)var3);
+            Vec3 var13 = new Vec3(var7, var11, var9);
 
-            while (!mc.world.isAir(BlockPos.ofFloored(var13)) && var13.y < (double)mc.world.getTopYInclusive()) {
+            while (!mc.level.isEmptyBlock(BlockPos.containing(var13)) && var13.y < (double)mc.level.getMaxY()) {
                var13 = var13.add(0.0, 1.0, 0.0);
             }
 
-            Vec3d var14 = new Vec3d(
-               mc.player.getVelocity().x + (double)RenderMathUtils.randomValue(-0.6F, 0.6F),
+            Vec3 var14 = new Vec3(
+               mc.player.getDeltaMovement().x + (double)RenderMathUtils.randomValue(-0.6F, 0.6F),
                RenderMathUtils.randomValue(-0.01, 0.44),
-               mc.player.getVelocity().z + (double)RenderMathUtils.randomValue(-0.6F, 0.6F)
+               mc.player.getDeltaMovement().z + (double)RenderMathUtils.randomValue(-0.6F, 0.6F)
             );
             this.particles.add(new SvetochModule.MoluchClient(var13, var14));
          }
@@ -168,15 +166,15 @@ public class SvetochModule extends Module {
 
    @PriorityAnnotation
    public void onRender3D(WorldRenderEvent var1) {
-      if (!this.particles.isEmpty() && mc.player != null && mc.world != null) {
+      if (!this.particles.isEmpty() && mc.player != null && mc.level != null) {
          long var2 = System.currentTimeMillis();
          long var4 = System.nanoTime();
          float var6 = (float)Math.min((double)(var4 - this.lastFrameTime) / 1.0E9, 0.1) * 60.0F;
          this.lastFrameTime = var4;
-         MatrixStack var7 = var1.getMatrixStack();
-         Vec3d var8 = mc.gameRenderer.getCamera().getCameraPos();
-         Matrix4f var9 = var7.peek().getPositionMatrix();
-         Quaternionf var10 = mc.gameRenderer.getCamera().getRotation();
+         PoseStack var7 = var1.getMatrixStack();
+         Vec3 var8 = mc.gameRenderer.mainCamera().position();
+         Matrix4f var9 = var7.last().pose();
+         Quaternionf var10 = mc.gameRenderer.mainCamera().rotation();
          float var11 = (float)(var2 % 9000L) / 9000.0F * 360.0F;
          float var12 = (float)Math.toRadians((double)(var11 * 0.5F));
          int var13 = this.getColor();
@@ -184,7 +182,7 @@ public class SvetochModule extends Module {
          int var15 = var13 >> 8 & 0xFF;
          int var16 = var13 & 0xFF;
          float var17 = this.cubeSize.getValue();
-         Immediate var18 = VertexConsumerProvider.immediate(this.allocator);
+         StagedImmediateRenderer var18 = this.allocator;
          this.visible.clear();
          Iterator var19 = this.particles.iterator();
 
@@ -218,7 +216,7 @@ public class SvetochModule extends Module {
                   for (int[] var27 : FACES) {
                      for (int var31 : var27) {
                         float[] var32 = CORNERS[var31];
-                        var33.vertex(var22.cubeMatrix, var32[0] * var17, var32[1] * var17, var32[2] * var17).color(var14, var15, var16, var41);
+                        var33.addVertex(var22.cubeMatrix, var32[0] * var17, var32[1] * var17, var32[2] * var17).setColor(var14, var15, var16, var41);
                      }
                   }
                }
@@ -232,8 +230,8 @@ public class SvetochModule extends Module {
                   for (int[] var47 : EDGES) {
                      float[] var48 = CORNERS[var47[0]];
                      float[] var49 = CORNERS[var47[1]];
-                     var33.vertex(var39.cubeMatrix, var48[0] * var17, var48[1] * var17, var48[2] * var17).color(var14, var15, var16, var42);
-                     var33.vertex(var39.cubeMatrix, var49[0] * var17, var49[1] * var17, var49[2] * var17).color(var14, var15, var16, var42);
+                     var33.addVertex(var39.cubeMatrix, var48[0] * var17, var48[1] * var17, var48[2] * var17).setColor(var14, var15, var16, var42);
+                     var33.addVertex(var39.cubeMatrix, var49[0] * var17, var49[1] * var17, var49[2] * var17).setColor(var14, var15, var16, var42);
                   }
                }
             }
@@ -244,37 +242,37 @@ public class SvetochModule extends Module {
                drawGlow(var33, var40.glowMatrix, var14, var15, var16, (int)(80.0F * var40.alphaValue), var17 * 6.0F);
             }
 
-            var18.draw();
+            var18.endBatch();
          }
       }
    }
 
    private static void drawGlow(VertexConsumer var0, Matrix4f var1, int var2, int var3, int var4, int var5, float var6) {
       if (var5 > 0) {
-         var0.vertex(var1, -var6, -var6, 0.0F)
-            .color(var2, var3, var4, var5)
-            .texture(0.0F, 1.0F)
-            .overlay(OverlayTexture.DEFAULT_UV)
-            .light(15728880)
-            .normal(0.0F, 0.0F, 1.0F);
-         var0.vertex(var1, var6, -var6, 0.0F)
-            .color(var2, var3, var4, var5)
-            .texture(1.0F, 1.0F)
-            .overlay(OverlayTexture.DEFAULT_UV)
-            .light(15728880)
-            .normal(0.0F, 0.0F, 1.0F);
-         var0.vertex(var1, var6, var6, 0.0F)
-            .color(var2, var3, var4, var5)
-            .texture(1.0F, 0.0F)
-            .overlay(OverlayTexture.DEFAULT_UV)
-            .light(15728880)
-            .normal(0.0F, 0.0F, 1.0F);
-         var0.vertex(var1, -var6, var6, 0.0F)
-            .color(var2, var3, var4, var5)
-            .texture(0.0F, 0.0F)
-            .overlay(OverlayTexture.DEFAULT_UV)
-            .light(15728880)
-            .normal(0.0F, 0.0F, 1.0F);
+         var0.addVertex(var1, -var6, -var6, 0.0F)
+            .setColor(var2, var3, var4, var5)
+            .setUv(0.0F, 1.0F)
+            .setOverlay(OverlayTexture.NO_OVERLAY)
+            .setLight(15728880)
+            .setNormal(0.0F, 0.0F, 1.0F);
+         var0.addVertex(var1, var6, -var6, 0.0F)
+            .setColor(var2, var3, var4, var5)
+            .setUv(1.0F, 1.0F)
+            .setOverlay(OverlayTexture.NO_OVERLAY)
+            .setLight(15728880)
+            .setNormal(0.0F, 0.0F, 1.0F);
+         var0.addVertex(var1, var6, var6, 0.0F)
+            .setColor(var2, var3, var4, var5)
+            .setUv(1.0F, 0.0F)
+            .setOverlay(OverlayTexture.NO_OVERLAY)
+            .setLight(15728880)
+            .setNormal(0.0F, 0.0F, 1.0F);
+         var0.addVertex(var1, -var6, var6, 0.0F)
+            .setColor(var2, var3, var4, var5)
+            .setUv(0.0F, 0.0F)
+            .setOverlay(OverlayTexture.NO_OVERLAY)
+            .setLight(15728880)
+            .setNormal(0.0F, 0.0F, 1.0F);
       }
    }
 
@@ -297,7 +295,7 @@ public class SvetochModule extends Module {
       final Matrix4f cubeMatrix = new Matrix4f();
       final Matrix4f glowMatrix = new Matrix4f();
 
-      MoluchClient(Vec3d var1, Vec3d var2) {
+      MoluchClient(Vec3 var1, Vec3 var2) {
          this.start = System.currentTimeMillis();
          this.phase = (float)(Math.random() * 100.0);
          this.x = var1.x;
@@ -359,11 +357,11 @@ public class SvetochModule extends Module {
       }
 
       private static boolean isHit(double var0, double var2, double var4) {
-         BlockPos var6 = BlockPos.ofFloored(var0, var2, var4);
+         BlockPos var6 = BlockPos.containing(var0, var2, var4);
          return MinecraftAccessor.mc
-            .world
+            .level
             .getBlockState(var6)
-            .isFullCube(MinecraftAccessor.mc.world, var6);
+            .isCollisionShapeFullBlock(MinecraftAccessor.mc.level, var6);
       }
    }
 }

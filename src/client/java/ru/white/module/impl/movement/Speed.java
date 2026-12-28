@@ -19,11 +19,11 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.effect.StatusEffectInstance;
-import net.minecraft.entity.effect.StatusEffects;
-import net.minecraft.network.packet.s2c.play.PlayerPositionLookS2CPacket;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
 
 @ModuleInfoAnnotation(
    name = "Speed",
@@ -42,8 +42,8 @@ public class Speed extends Module {
 
    @PriorityAnnotation
    public void onEvent(PositionRotation var1) {
-      if (mc.player != null && mc.world != null) {
-         if (this.type.is("Grim Box") && !mc.player.isSubmergedInWater()) {
+      if (mc.player != null && mc.level != null) {
+         if (this.type.is("Grim Box") && !mc.player.isUnderWater()) {
             double var2 = 0.02F;
             if (var2 <= 0.0) {
                return;
@@ -53,7 +53,7 @@ public class Speed extends Module {
             double var5 = Double.MAX_VALUE;
             double var7 = 0.1F;
 
-            for (Entity var10 : mc.world.getEntities()) {
+            for (Entity var10 : mc.level.entitiesForRendering()) {
                if (var10 != mc.player) {
                   if (var10 == AttackAura.target) {
                      double var11 = var10.getX() - mc.player.getX();
@@ -66,28 +66,28 @@ public class Speed extends Module {
                   }
 
                   if (var4 != null) {
-                     double[] var23 = this.getDirectionToPoint(mc.player.getEntityPos(), var4.getEntityPos(), var2);
-                     mc.player.addVelocity(var23[0], 0.0, var23[1]);
+                     double[] var23 = this.getDirectionToPoint(mc.player.position(), var4.position(), var2);
+                     mc.player.push(var23[0], 0.0, var23[1]);
                   }
                }
             }
          }
 
          if (this.type.is("Meta")) {
-            if (mc.player.hasStatusEffect(StatusEffects.SLOWNESS)) {
+            if (mc.player.hasEffect(MobEffects.SLOWNESS)) {
                return;
             }
 
-            String var17 = mc.player.getOffHandStack().getName().getString();
+            String var17 = mc.player.getOffhandItem().getHoverName().getString();
             byte[] var3 = var17.getBytes(StandardCharsets.UTF_8);
             String var18 = Arrays.toString(var3);
             boolean var19 = var18.equals("[-48, -88, -48, -80, -47, -128, 32, 75, 73, 78, 71]");
             boolean var6 = var18.equals(
                "[-48, -94, -48, -72, -48, -77, -47, -128, -48, -72, -48, -67, -48, -67, -48, -80, -47, -113, 32, -48, -77, -48, -66, -48, -69, -48, -66, -48, -78, -48, -80]"
             );
-            StatusEffectInstance var20 = mc.player.getStatusEffect(StatusEffects.SPEED);
-            boolean var8 = mc.player.hasStatusEffect(StatusEffects.SPEED);
-            boolean var21 = mc.player.isOnGround();
+            MobEffectInstance var20 = mc.player.getEffect(MobEffects.SPEED);
+            boolean var8 = mc.player.hasEffect(MobEffects.SPEED);
+            boolean var21 = mc.player.onGround();
             float var22 = (float)mc.player.fallDistance;
             if (var8 && var20 != null && var20.getAmplifier() == 2 && var22 <= 0.2F && !var21) {
                MovementUtils.setSpeed(var19 ? 0.72F : (var6 ? 0.7F : 0.58F));
@@ -106,8 +106,8 @@ public class Speed extends Module {
             }
          }
 
-         if (this.type.is("Vanilla") && !mc.player.isSubmergedInWater()) {
-            if (mc.player.isOnGround()) {
+         if (this.type.is("Vanilla") && !mc.player.isUnderWater()) {
+            if (mc.player.onGround()) {
                MovementUtils.setSpeed(0.3F);
             } else {
                MovementUtils.setSpeed((double)this.speed.getValue().floatValue());
@@ -126,13 +126,13 @@ public class Speed extends Module {
 
    @PriorityAnnotation
    public void onEvent(PacketEvent var1) {
-      if (this.type.is("RW") && var1.getPacket() instanceof PlayerPositionLookS2CPacket && this.ticks % 2 == 1) {
+      if (this.type.is("RW") && var1.getPacket() instanceof ClientboundPlayerPositionPacket && this.ticks % 2 == 1) {
          this.ticks++;
       }
    }
 
    private void handleRW() {
-      if (mc.getRenderTickCounter() instanceof SpeedProvider var1) {
+      if (mc.getDeltaTracker() instanceof SpeedProvider var1) {
          long var8 = this.timerUtil.getTime();
          float var5;
          if (var8 < 100L) {
@@ -158,10 +158,10 @@ public class Speed extends Module {
 
    private boolean canUseRW() {
       return mc.player != null
-         && mc.world != null
-         && mc.player.networkHandler != null
+         && mc.level != null
+         && mc.player.connection != null
          && MovementUtils.isMoving()
-         && !mc.player.hasVehicle()
+         && !mc.player.isPassenger()
          && !mc.player.getAbilities().flying;
    }
 
@@ -169,11 +169,11 @@ public class Speed extends Module {
       this.ticks = 0;
       this.groundTicks = 0;
       if (var1) {
-         mc.player.speed = 0.0F;
+         mc.player.flyDist = 0.0F;
       }
    }
 
-   private double[] getDirectionToPoint(Vec3d var1, Vec3d var2, double var3) {
+   private double[] getDirectionToPoint(Vec3 var1, Vec3 var2, double var3) {
       double var5 = var2.x - var1.x;
       double var7 = var2.z - var1.z;
       double var9 = Math.sqrt(var5 * var5 + var7 * var7);
@@ -188,7 +188,7 @@ public class Speed extends Module {
 
    @Override
    public void onDisable() {
-      if (mc.getRenderTickCounter() instanceof SpeedProvider var1) {
+      if (mc.getDeltaTracker() instanceof SpeedProvider var1) {
          var1.setSpeed(1.0F);
       }
 

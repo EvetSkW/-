@@ -2,9 +2,6 @@ package ru.white.module.impl.utils;
 
 import ru.white.MoluchClient;
 import ru.white.alt.AccountData;
-
-import net.minecraft.entity.player.PlayerEntity;
-
 import java.awt.Color;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
@@ -26,20 +23,21 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.projectile.ProjectileUtil;
-import net.minecraft.text.MutableText;
-import net.minecraft.text.Text;
-import net.minecraft.text.TextColor;
-import net.minecraft.util.Formatting;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.EntityHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.RaycastContext;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.TextColor;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.ProjectileUtil;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import ru.white.utils.render.font.FontHelper;
 import ru.white.module.api.ModuleInfoAnnotation;
 import ru.white.module.api.Module;
@@ -82,7 +80,7 @@ extends Module {
     private static final long STATUS_TTL = 30000L;
     private static final long INFO_COLLECT_MS = 1500L;
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
-    private static final Identifier MARKER_ICON = Identifier.of((String)"client", (String)"textures/ui/metkabind.png");
+    private static final Identifier MARKER_ICON = Identifier.fromNamespaceAndPath((String)"client", (String)"textures/ui/metkabind.png");
     private static final float MARKER_ICON_SIZE = 13.0f;
     private static final float MARKER_DOT_SIZE = 5.5f;
     public final KeybindSetting markerBind = new KeybindSetting(this, "\u0411\u0438\u043d\u0434 \u043c\u0435\u0442\u043a\u0438");
@@ -90,7 +88,7 @@ extends Module {
     public final BoolSetting showMarkers = new BoolSetting((Module)this, "\u041f\u043e\u043a\u0430\u0437\u044b\u0432\u0430\u0442\u044c \u043c\u0435\u0442\u043a\u0438", true);
     public final BoolSetting autoFriends = new BoolSetting((Module)this, "\u0410\u0432\u0442\u043e-\u0434\u043e\u0431\u0430\u0432\u043b\u0435\u043d\u0438\u0435 \u0432 \u0434\u0440\u0443\u0437\u044c\u044f", true);
     public final BoolSetting shareInfo = new BoolSetting((Module)this, "\u041e\u0442\u043f\u0440\u0430\u0432\u043b\u044f\u0442\u044c \u0441\u0432\u043e\u0438 \u043a\u043e\u043e\u0440\u0434\u0438\u043d\u0430\u0442\u044b (.party info)", true);
-    private final Map<String, MoluchClient> markers = new ConcurrentHashMap<String, MoluchClient>();
+    private final Map<String, ru.white.module.impl.utils.PartyManager.MoluchClient> markers = new ConcurrentHashMap<String, ru.white.module.impl.utils.PartyManager.MoluchClient>();
     private final Map<String, iiliilliliilliliilliliillilliililliililiililli> statuses = new ConcurrentHashMap<String, iiliilliliilliliilliliillilliililliililiililli>();
     private final List<String> members = new CopyOnWriteArrayList<String>();
     private String code;
@@ -114,7 +112,7 @@ extends Module {
         return ModuleRegistry.get(PartyManager.class);
     }
 
-    private static long lifetimeOf(MoluchClient MoluchClient2) {
+    private static long lifetimeOf(ru.white.module.impl.utils.PartyManager.MoluchClient MoluchClient2) {
         return MoluchClient2.isEntity() ? 30000L : 20000L;
     }
 
@@ -249,7 +247,7 @@ extends Module {
             return;
         }
         this.send("WHO");
-        MinecraftClient minecraftClient = MinecraftClient.getInstance();
+        Minecraft minecraftClient = Minecraft.getInstance();
         CompletableFuture.delayedExecutor(1500L, TimeUnit.MILLISECONDS).execute(() -> minecraftClient.execute(this::printInfo));
     }
 
@@ -259,8 +257,8 @@ extends Module {
             return;
         }
         ChatMessageUtils.addChatMessage("\u00a77\u041a\u043e\u043c\u0430\u043d\u0434\u0430 \u00a7f" + this.code + " \u00a78| \u00a77\u0423\u0447\u0430\u0441\u0442\u043d\u0438\u043a\u0438 \u00a78[\u00a7f" + this.members.size() + "\u00a78/\u00a7f10\u00a78]:");
-        if (PartyManager.mc.player != null && PartyManager.mc.world != null) {
-            Vec3d vec3d = PartyManager.mc.player.getEntityPos();
+        if (PartyManager.mc.player != null && PartyManager.mc.level != null) {
+            Vec3 vec3d = PartyManager.mc.player.position();
             object = PartyManager.prettyServer(this.currentServerToken()) + " \u00a78\u00b7 \u00a77" + PartyManager.prettyDim(this.curDim()) + " \u00a78\u00b7 \u00a7f" + (int)vec3d.x + ", " + (int)vec3d.y + ", " + (int)vec3d.z;
         } else {
             object = "\u00a78\u043d\u0435\u0442 \u0441\u043e\u0435\u0434\u0438\u043d\u0435\u043d\u0438\u044f";
@@ -280,12 +278,12 @@ extends Module {
     }
 
     private String curDim() {
-        return PartyManager.mc.world != null ? PartyManager.mc.world.getRegistryKey().getValue().toString() : "";
+        return PartyManager.mc.level != null ? PartyManager.mc.level.dimension().identifier().toString() : "";
     }
 
     private String currentServerToken() {
-        if (mc.getNetworkHandler() != null && mc.getNetworkHandler().getServerInfo() != null) {
-            return PartyManager.mc.getNetworkHandler().getServerInfo().address.replaceAll("\\s+", "_");
+        if (mc.getConnection() != null && mc.getConnection().getServerData() != null) {
+            return PartyManager.mc.getConnection().getServerData().ip.replaceAll("\\s+", "_");
         }
         return "singleplayer";
     }
@@ -307,37 +305,37 @@ extends Module {
     }
 
     private void sendStatus() {
-        if (PartyManager.mc.player == null || PartyManager.mc.world == null) {
+        if (PartyManager.mc.player == null || PartyManager.mc.level == null) {
             return;
         }
-        Vec3d vec3d = PartyManager.mc.player.getEntityPos();
+        Vec3 vec3d = PartyManager.mc.player.position();
         this.send("STATUS " + this.selfNick() + " " + this.currentServerToken() + " " + this.curDim() + " " + String.format(Locale.ROOT, "%.1f %.1f %.1f", vec3d.x, vec3d.y, vec3d.z));
     }
 
     public void placeMarker() {
-        MoluchClient MoluchClient2;
+        ru.white.module.impl.utils.PartyManager.MoluchClient MoluchClient2;
         Object object;
         if (this.code == null || !this.joined) {
             ChatMessageUtils.addChatMessage("\u00a7c\u0421\u043d\u0430\u0447\u0430\u043b\u0430 \u0432\u043e\u0439\u0434\u0438 \u0432 \u043a\u043e\u043c\u0430\u043d\u0434\u0443: \u00a7f.party create \u00a77\u0438\u043b\u0438 \u00a7f.party join <\u043a\u043e\u0434>");
             return;
         }
-        if (PartyManager.mc.player == null || PartyManager.mc.world == null) {
+        if (PartyManager.mc.player == null || PartyManager.mc.level == null) {
             return;
         }
-        Vec3d vec3d = PartyManager.mc.player.getCameraPosVec(1.0f);
-        Vec3d vec3d2 = PartyManager.mc.player.getRotationVec(1.0f);
-        Vec3d vec3d3 = vec3d.add(vec3d2.multiply(64.0));
-        BlockHitResult blockHitResult = PartyManager.mc.world.raycast(new RaycastContext(vec3d, vec3d3, RaycastContext.ShapeType.OUTLINE, RaycastContext.FluidHandling.NONE, (Entity)PartyManager.mc.player));
-        EntityHitResult entityHitResult = ProjectileUtil.raycast((Entity)PartyManager.mc.player, (Vec3d)vec3d, (Vec3d)vec3d3, (Box)PartyManager.mc.player.getBoundingBox().stretch(vec3d2.multiply(64.0)).expand(1.0), entity -> entity != PartyManager.mc.player && !entity.isSpectator() && entity.isAlive() && entity.canHit(), (double)4096.0);
-        boolean bl = entityHitResult != null && entityHitResult.getPos().squaredDistanceTo(vec3d) < blockHitResult.getPos().squaredDistanceTo(vec3d);
-        String string = PartyManager.mc.world.getRegistryKey().getValue().toString();
+        Vec3 vec3d = PartyManager.mc.player.getEyePosition(1.0f);
+        Vec3 vec3d2 = PartyManager.mc.player.getViewVector(1.0f);
+        Vec3 vec3d3 = vec3d.add(vec3d2.scale(64.0));
+        BlockHitResult blockHitResult = PartyManager.mc.level.clip(new ClipContext(vec3d, vec3d3, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, (Entity)PartyManager.mc.player));
+        EntityHitResult entityHitResult = ProjectileUtil.getEntityHitResult((Entity)PartyManager.mc.player, (Vec3)vec3d, (Vec3)vec3d3, (AABB)PartyManager.mc.player.getBoundingBox().expandTowards(vec3d2.scale(64.0)).inflate(1.0), entity -> entity != PartyManager.mc.player && !entity.isSpectator() && entity.isAlive() && entity.isPickable(), (double)4096.0);
+        boolean bl = entityHitResult != null && entityHitResult.getLocation().distanceToSqr(vec3d) < blockHitResult.getLocation().distanceToSqr(vec3d);
+        String string = PartyManager.mc.level.dimension().identifier().toString();
         if (bl) {
             object = entityHitResult.getEntity();
-            Vec3d vec3d4 = ((PlayerEntity)object).getEntityPos().add(0.0, (double)((PlayerEntity)object).getHeight() + 0.6, 0.0);
-            MoluchClient2 = new MoluchClient(this.selfNick(), vec3d4, string, System.currentTimeMillis(), ((PlayerEntity)object).getUuid().toString(), ((PlayerEntity)object).getName().getString());
+            Vec3 vec3d4 = ((Player)object).position().add(0.0, (double)((Player)object).getBbHeight() + 0.6, 0.0);
+            MoluchClient2 = new ru.white.module.impl.utils.PartyManager.MoluchClient(this.selfNick(), vec3d4, string, System.currentTimeMillis(), ((Player)object).getUUID().toString(), ((Player)object).getName().getString());
         } else {
-            object = blockHitResult.getType() == HitResult.Type.MISS ? vec3d3 : blockHitResult.getPos().add(0.0, 0.05, 0.0);
-            MoluchClient2 = new MoluchClient(this.selfNick(), (Vec3d)object, string, System.currentTimeMillis(), null, null);
+            object = blockHitResult.getType() == HitResult.Type.MISS ? vec3d3 : blockHitResult.getLocation().add(0.0, 0.05, 0.0);
+            MoluchClient2 = new ru.white.module.impl.utils.PartyManager.MoluchClient(this.selfNick(), (Vec3)object, string, System.currentTimeMillis(), null, null);
         }
         this.markers.put(this.selfNick().toLowerCase(), MoluchClient2);
         object = "MARKER " + this.selfNick() + " " + String.format(Locale.ROOT, "%.1f", MoluchClient2.pos().x) + " " + String.format(Locale.ROOT, "%.1f", MoluchClient2.pos().y) + " " + String.format(Locale.ROOT, "%.1f", MoluchClient2.pos().z) + " " + string;
@@ -395,21 +393,21 @@ extends Module {
         if (!this.showMarkers.getValue().booleanValue() || !this.joined || this.markers.isEmpty()) {
             return;
         }
-        if (PartyManager.mc.player == null || PartyManager.mc.world == null) {
+        if (PartyManager.mc.player == null || PartyManager.mc.level == null) {
             return;
         }
-        if (PartyManager.mc.options.hudHidden) {
+        if (PartyManager.mc.gui.hud.isHidden()) {
             return;
         }
-        String string = PartyManager.mc.world.getRegistryKey().getValue().toString();
+        String string = PartyManager.mc.level.dimension().identifier().toString();
         FontHelper FontHelper2 = FontRegistry.sf_bold;
         FontHelper FontHelper3 = FontRegistry.sf_regular;
         float f = 8.0f;
         float f2 = 7.0f;
-        Vec3d vec3d = PartyManager.mc.gameRenderer.getCamera().getCameraPos();
-        float f3 = Math.max(64, (Integer)PartyManager.mc.options.getViewDistance().getValue() * 16 - 16);
+        Vec3 vec3d = PartyManager.mc.gameRenderer.mainCamera().position();
+        float f3 = Math.max(64, (Integer)PartyManager.mc.options.renderDistance().get() * 16 - 16);
         long l = System.currentTimeMillis();
-        for (MoluchClient MoluchClient2 : this.markers.values()) {
+        for (ru.white.module.impl.utils.PartyManager.MoluchClient MoluchClient2 : this.markers.values()) {
             boolean bl;
             boolean bl2;
             Entity entity;
@@ -423,17 +421,17 @@ extends Module {
             int n = PartyManager.memberColor(MoluchClient2.nick());
             int n2 = ColorUtils.replAlpha(n, f6);
             int n3 = ColorUtils.replAlpha(ColorUtils.multBright(n, 0.65f), f6);
-            Vec3d vec3d2 = MoluchClient2.pos();
+            Vec3 vec3d2 = MoluchClient2.pos();
             if (MoluchClient2.isEntity() && (entity = this.findEntityByUuid(MoluchClient2.entityUuid())) != null) {
-                vec3d2 = entity.getEntityPos().add(0.0, (double)entity.getHeight() + 0.6, 0.0);
+                vec3d2 = entity.position().add(0.0, (double)entity.getBbHeight() + 0.6, 0.0);
             }
             float f7 = (float)vec3d.distanceTo(vec3d2);
-            Vec3d vec3d3 = vec3d2;
+            Vec3 vec3d3 = vec3d2;
             boolean bl3 = bl2 = f7 > f3;
             if (bl2) {
-                vec3d3 = vec3d.add(MoluchClient2.pos().subtract(vec3d).normalize().multiply((double)f3));
+                vec3d3 = vec3d.add(MoluchClient2.pos().subtract(vec3d).normalize().scale((double)f3));
             }
-            Vec3d vec3d4 = ProjectionUtils.worldSpaceToScreenSpace(vec3d3);
+            Vec3 vec3d4 = ProjectionUtils.worldSpaceToScreenSpace(vec3d3);
             if (vec3d4.z <= 0.0 || vec3d4.z >= 1.0) continue;
             float f8 = (float)vec3d4.x;
             float f9 = (float)vec3d4.y;
@@ -719,7 +717,7 @@ extends Module {
             return;
         }
         try {
-            Vec3d vec3d = new Vec3d(Double.parseDouble(stringArray[1]), Double.parseDouble(stringArray[2]), Double.parseDouble(stringArray[3]));
+            Vec3 vec3d = new Vec3(Double.parseDouble(stringArray[1]), Double.parseDouble(stringArray[2]), Double.parseDouble(stringArray[3]));
             String string3 = stringArray[4];
             String string4 = null;
             String string5 = null;
@@ -733,7 +731,7 @@ extends Module {
                     // empty catch block
                 }
             }
-            this.markers.put(string2.toLowerCase(), new MoluchClient(string2, vec3d, string3, System.currentTimeMillis(), string4, string5));
+            this.markers.put(string2.toLowerCase(), new ru.white.module.impl.utils.PartyManager.MoluchClient(string2, vec3d, string3, System.currentTimeMillis(), string4, string5));
             String string6 = string5 != null ? " \u00a77\u043f\u043e\u0441\u0442\u0430\u0432\u0438\u043b \u043c\u0435\u0442\u043a\u0443 \u00a7f\u043d\u0430 " + string5 : " \u00a77\u043f\u043e\u0441\u0442\u0430\u0432\u0438\u043b \u043c\u0435\u0442\u043a\u0443: \u00a7f" + (int)vec3d.x + ", " + (int)vec3d.y + ", " + (int)vec3d.z;
             PartyManager.partyMsg(TextFormatUtils.getColor(PartyManager.memberColor(string2)) + string2 + string6);
             this.playSound("notify_enable", 0.9f, 1.5f);
@@ -992,7 +990,7 @@ extends Module {
 
     private Entity findEntityByUuid(String string) {
         UUID uUID;
-        if (PartyManager.mc.world == null) {
+        if (PartyManager.mc.level == null) {
             return null;
         }
         try {
@@ -1001,8 +999,8 @@ extends Module {
         catch (IllegalArgumentException illegalArgumentException) {
             return null;
         }
-        for (Entity entity : PartyManager.mc.world.getEntities()) {
-            if (!entity.getUuid().equals(uUID)) continue;
+        for (Entity entity : PartyManager.mc.level.entitiesForRendering()) {
+            if (!entity.getUUID().equals(uUID)) continue;
             return entity;
         }
         return null;
@@ -1023,7 +1021,7 @@ extends Module {
     private String selfNick() {
         if (this.mcNick == null) {
             try {
-                String string = mc.getSession().getUsername();
+                String string = mc.getUser().getName();
                 this.mcNick = string != null && !string.isEmpty() ? string : "Player" + ThreadLocalRandom.current().nextInt(10000);
             }
             catch (Throwable throwable) {
@@ -1056,7 +1054,7 @@ extends Module {
         if (string.equalsIgnoreCase(this.selfNick())) {
             return;
         }
-        MinecraftClient minecraftClient = MinecraftClient.getInstance();
+        Minecraft minecraftClient = Minecraft.getInstance();
         minecraftClient.execute(() -> {
             if (ru.white.MoluchClient.get().friendManager().add(string)) {
                 ChatMessageUtils.addChatMessage("\u00a7a" + string + " \u00a77\u0434\u043e\u0431\u0430\u0432\u043b\u0435\u043d \u0432 \u0434\u0440\u0443\u0437\u044c\u044f");
@@ -1072,15 +1070,15 @@ extends Module {
         return string2;
     }
 
-    private static Text prefix() {
+    private static Component prefix() {
         return ChatMessageUtils.gradientText("Party", new Color(ColorUtils.fade(90)), new Color(ColorUtils.fade(180)));
     }
 
-    private static void sendToChat(Text text) {
-        MinecraftClient minecraftClient = MinecraftClient.getInstance();
+    private static void sendToChat(Component text) {
+        Minecraft minecraftClient = Minecraft.getInstance();
         minecraftClient.execute(() -> {
             if (minecraftClient.player != null) {
-                minecraftClient.player.sendMessage(text, false);
+                minecraftClient.player.sendSystemMessage(text);
             } else {
                 System.out.println("[Party] " + text.getString());
             }
@@ -1088,12 +1086,12 @@ extends Module {
     }
 
     private static void partyMsg(String string) {
-        PartyManager.sendToChat((Text)Text.literal((String)"").append((Text)Text.literal((String)LocalTime.now().format(TIME)).formatted(Formatting.DARK_GRAY)).append((Text)Text.literal((String)" \u2502 ").formatted(Formatting.DARK_GRAY)).append(PartyManager.prefix()).append((Text)Text.literal((String)(" " + string)).formatted(Formatting.WHITE)));
+        PartyManager.sendToChat((Component)Component.literal((String)"").append((Component)Component.literal((String)LocalTime.now().format(TIME)).withStyle(ChatFormatting.DARK_GRAY)).append((Component)Component.literal((String)" \u2502 ").withStyle(ChatFormatting.DARK_GRAY)).append(PartyManager.prefix()).append((Component)Component.literal((String)(" " + string)).withStyle(ChatFormatting.WHITE)));
     }
 
     private static void printChatLine(String string, String string2, boolean bl) {
-        MutableText mutableText = Text.literal((String)string).styled(style -> style.withColor(TextColor.fromRgb((int)PartyManager.nickColor(string))).withBold(Boolean.valueOf(bl)));
-        PartyManager.sendToChat((Text)Text.literal((String)"").append((Text)Text.literal((String)LocalTime.now().format(TIME)).formatted(Formatting.DARK_GRAY)).append((Text)Text.literal((String)" \u2502 ").formatted(Formatting.DARK_GRAY)).append(PartyManager.prefix()).append((Text)Text.literal((String)" ").formatted(Formatting.GRAY)).append((Text)mutableText).append((Text)Text.literal((String)" \u2500 ").formatted(Formatting.DARK_GRAY)).append((Text)Text.literal((String)PartyManager.clean(string2)).formatted(Formatting.WHITE)));
+        MutableComponent mutableText = Component.literal((String)string).withStyle(style -> style.withColor(TextColor.fromRgb((int)PartyManager.nickColor(string))).withBold(Boolean.valueOf(bl)));
+        PartyManager.sendToChat((Component)Component.literal((String)"").append((Component)Component.literal((String)LocalTime.now().format(TIME)).withStyle(ChatFormatting.DARK_GRAY)).append((Component)Component.literal((String)" \u2502 ").withStyle(ChatFormatting.DARK_GRAY)).append(PartyManager.prefix()).append((Component)Component.literal((String)" ").withStyle(ChatFormatting.GRAY)).append((Component)mutableText).append((Component)Component.literal((String)" \u2500 ").withStyle(ChatFormatting.DARK_GRAY)).append((Component)Component.literal((String)PartyManager.clean(string2)).withStyle(ChatFormatting.WHITE)));
     }
 
     private static int memberColor(String string) {
@@ -1110,7 +1108,7 @@ extends Module {
     }
 
     @Environment(value=EnvType.CLIENT)
-    public record MoluchClient(String nick, Vec3d pos, String dim, long createdAt, String entityUuid, String targetName) {
+    public record MoluchClient(String nick, Vec3 pos, String dim, long createdAt, String entityUuid, String targetName) {
         public boolean isEntity() {
             return this.entityUuid != null;}
     }

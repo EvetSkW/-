@@ -1,36 +1,36 @@
 package ru.white.manager.event_impl;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.Arm;
-import net.minecraft.util.Hand;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.HumanoidArm;
 
 @Environment(EnvType.CLIENT)
 public class HandRenderEvent extends BaseEvent {
-   private final MatrixStack matrix;
-   private final Hand hand;
-   private final Arm arm;
+   private final PoseStack matrix;
+   private final InteractionHand hand;
+   private final HumanoidArm arm;
 
-   public HandRenderEvent(MatrixStack var1, Hand var2, Arm var3) {
+   public HandRenderEvent(PoseStack var1, InteractionHand var2, HumanoidArm var3) {
       this.matrix = var1;
       this.hand = var2;
       this.arm = var3;
    }
 
-   public MatrixStack getMatrix() {
+   public PoseStack getMatrix() {
       return this.matrix;
    }
 
-   public Hand getHand() {
+   public InteractionHand getHand() {
       return this.hand;
    }
 
-   public Arm getArm() {
+   public HumanoidArm getArm() {
       return this.arm;
    }
 
    public boolean isRightHand() {
-      return this.arm == Arm.RIGHT;
+      return this.arm == HumanoidArm.RIGHT;
    }
 }

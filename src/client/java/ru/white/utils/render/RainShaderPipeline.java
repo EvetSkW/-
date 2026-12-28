@@ -1,28 +1,29 @@
 package ru.white.utils.render;
 
-import com.mojang.blaze3d.buffers.GpuBuffer;
-import com.mojang.blaze3d.buffers.GpuBufferSlice;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.pipeline.RenderPipeline.Snippet;
-import com.mojang.blaze3d.platform.DepthTestFunction;
-import com.mojang.blaze3d.systems.CommandEncoder;
-import com.mojang.blaze3d.systems.RenderPass;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
+import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline.Snippet;
+import com.mojang.renderpearl.api.pipeline.CompareOp;
+import com.mojang.renderpearl.api.pipeline.UniformType;
+import com.mojang.renderpearl.api.commands.CommandEncoder;
+import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.FilterMode;
-import com.mojang.blaze3d.textures.GpuTexture;
-import com.mojang.blaze3d.textures.GpuTextureView;
-import com.mojang.blaze3d.textures.TextureFormat;
-import com.mojang.blaze3d.vertex.VertexFormat.DrawMode;
+import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.renderpearl.api.textures.GpuSampler;
+import com.mojang.renderpearl.api.textures.GpuTexture;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
+import com.mojang.renderpearl.api.GpuFormat;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import java.util.Optional;
 import java.nio.ByteBuffer;
 import java.util.OptionalInt;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.GpuSampler;
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.gl.UniformType;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
@@ -31,14 +32,14 @@ import org.lwjgl.system.MemoryUtil;
 @Environment(EnvType.CLIENT)
 public final class RainShaderPipeline {
    private static final RenderPipeline PIPELINE = RenderPipelines.register(
-      RenderPipeline.builder(new Snippet[]{RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET})
-         .withLocation(Identifier.of("mytheria", "pipeline/shader_rain_fullscreen"))
-         .withVertexShader(Identifier.of("mytheria", "core/shader_rain_fullscreen"))
-         .withFragmentShader(Identifier.of("mytheria", "core/shader_rain_fullscreen"))
-         .withVertexFormat(VertexFormats.EMPTY, DrawMode.TRIANGLES)
+      ru.white.utils.render.RenderPipelineFactory.builder(new Snippet[]{ru.white.utils.render.RenderPipelineFactory.MATRICES_PROJECTION_SNIPPET})
+         .withLocation(Identifier.fromNamespaceAndPath("mytheria", "pipeline/shader_rain_fullscreen"))
+         .withVertexShader(Identifier.fromNamespaceAndPath("mytheria", "core/shader_rain_fullscreen"))
+         .withFragmentShader(Identifier.fromNamespaceAndPath("mytheria", "core/shader_rain_fullscreen"))
+         .withVertexFormat(null, PrimitiveTopology.TRIANGLES)
          .withUniform("RainData", UniformType.UNIFORM_BUFFER)
          .withSampler("SceneSampler")
-         .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+         .withDepthTestFunction(CompareOp.ALWAYS_PASS)
          .withDepthWrite(false)
          .withCull(false)
          .build()
@@ -57,28 +58,28 @@ public final class RainShaderPipeline {
    private RainShaderPipeline() {
    }
 
-   public static void render(MinecraftClient var0, float var1) {
-      if (var0.getFramebuffer() != null && var0.getFramebuffer().getColorAttachment() != null) {
-         int var2 = var0.getFramebuffer().textureWidth;
-         int var3 = var0.getFramebuffer().textureHeight;
+   public static void render(Minecraft var0, float var1) {
+      if (var0.gameRenderer.mainRenderTarget() != null && var0.gameRenderer.mainRenderTarget().getColorTexture() != null) {
+         int var2 = var0.gameRenderer.mainRenderTarget().width;
+         int var3 = var0.gameRenderer.mainRenderTarget().height;
          if (var2 > 0 && var3 > 0) {
             ensure(var2, var3);
             CommandEncoder var4 = RenderSystem.getDevice().createCommandEncoder();
-            var4.copyTextureToTexture(var0.getFramebuffer().getColorAttachment(), scene, 0, 0, 0, 0, 0, var2, var3);
+            var4.copyTextureToTexture(var0.gameRenderer.mainRenderTarget().getColorTexture(), scene, 0, 0, 0, 0, 0, var2, var3);
             data.clear().putFloat((float)(System.currentTimeMillis() % 1000000L) / 1000.0F).putFloat(var1).putFloat((float)var2).putFloat((float)var3).flip();
             var4.writeToBuffer(uniformBuffer.slice(0L, 16L), data);
-            GpuBufferSlice var5 = RenderSystem.getDynamicUniforms().write(RenderSystem.getModelViewMatrix(), COLOR, OFFSET, TEX);
-            GpuSampler var6 = RenderSystem.getSamplerCache().get(FilterMode.LINEAR);
-            RenderPass var7 = var4.createRenderPass(() -> "mytheria:shader_rain", var0.getFramebuffer().getColorAttachmentView(), OptionalInt.empty());
+            GpuBufferSlice var5 = RenderSystem.getDynamicUniforms().writeTransform(RenderSystem.getModelViewMatrixCopy(), COLOR, OFFSET, TEX);
+            GpuSampler var6 = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
+            RenderPass var7 = var4.createRenderPass(() -> "mytheria:shader_rain", var0.gameRenderer.mainRenderTarget().getColorTextureView(), Optional.empty());
 
             try {
-               var7.setPipeline(PIPELINE);
-               var7.setVertexBuffer(0, vertexBuffer);
-               var7.bindTexture("SceneSampler", sceneView, var6);
+               var7.setPipeline(com.mojang.blaze3d.systems.RenderSystem.getCompiledPipeline(PIPELINE));
+               var7.setVertexBuffer(0, vertexBuffer.slice());
+               var7.setUniform("SceneSampler", sceneView, var6);
                RenderSystem.bindDefaultUniforms(var7);
                var7.setUniform("DynamicTransforms", var5);
                var7.setUniform("RainData", uniformBuffer);
-               var7.draw(0, 3);
+               var7.draw(3, 1, 0, 0);
             } catch (Throwable var11) {
                if (var7 != null) {
                   try {
@@ -117,7 +118,7 @@ public final class RainShaderPipeline {
             scene.close();
          }
 
-         scene = RenderSystem.getDevice().createTexture(() -> "mytheria:rain_scene", 5, TextureFormat.RGBA8, var0, var1, 1, 1);
+         scene = RenderSystem.getDevice().createTexture(() -> "mytheria:rain_scene", 5, GpuFormat.RGBA8_UNORM, var0, var1, 1, 1);
          sceneView = RenderSystem.getDevice().createTextureView(scene);
          width = var0;
          height = var1;

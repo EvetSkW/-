@@ -13,7 +13,7 @@ import ru.white.module.impl.utils.ReportHelperModule;
 import ru.white.screen.AutoSwapItemScreen;
 import ru.white.screen.AutoSwapRadialMenu;
 import ru.white.utils.math.Timer;
-
+import com.mojang.blaze3d.platform.InputConstants;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedList;
@@ -22,16 +22,15 @@ import java.util.Queue;
 import java.util.Set;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gui.screen.ChatScreen;
-import net.minecraft.client.gui.screen.ingame.GenericContainerScreen;
-import net.minecraft.client.gui.screen.ingame.InventoryScreen;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.util.InputUtil;
-import net.minecraft.network.packet.Packet;
-import net.minecraft.network.packet.c2s.play.ClickSlotC2SPacket;
-import net.minecraft.network.packet.c2s.play.CraftRequestC2SPacket;
-import net.minecraft.network.packet.s2c.play.CloseScreenS2CPacket;
-import net.minecraft.screen.slot.SlotActionType;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.inventory.ContainerScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientboundContainerClosePacket;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
+import net.minecraft.network.protocol.game.ServerboundPlaceRecipePacket;
+import net.minecraft.world.inventory.ContainerInput;
 
 @ModuleInfoAnnotation(
    name = "Inventory Move",
@@ -43,7 +42,7 @@ public class InventoryMove extends Module {
    public final ModeSetting mode = new ModeSetting(this, "Тип", "FunTime", "Vanilla", "Legit");
    private final List<Packet<?>> packetQueue = new ArrayList<>();
    private final Set<Packet<?>> sendingPackets = new HashSet<>();
-   private final Queue<ClickSlotC2SPacket> windowClickPacketQueue = new LinkedList<>();
+   private final Queue<ServerboundContainerClickPacket> windowClickPacketQueue = new LinkedList<>();
    private final Timer timer = new Timer();
    public boolean stop = false;
    private boolean pendingClose = false;
@@ -63,17 +62,17 @@ public class InventoryMove extends Module {
          }
 
          if (this.mode.is("Vanilla") && !ReportHelperModule.isAutoListActive()) {
-            KeyBinding[] var2 = new KeyBinding[]{
-               mc.options.forwardKey, mc.options.backKey, mc.options.leftKey, mc.options.rightKey, mc.options.jumpKey
+            KeyMapping[] var2 = new KeyMapping[]{
+               mc.options.keyUp, mc.options.keyDown, mc.options.keyLeft, mc.options.keyRight, mc.options.keyJump
             };
-            if (!(mc.currentScreen instanceof ChatScreen)
+            if (!(mc.gui.screen() instanceof ChatScreen)
                && (
-                  mc.currentScreen instanceof InventoryScreen
-                     || mc.currentScreen instanceof AutoSwapRadialMenu
-                     || mc.currentScreen instanceof ClickGuiScreen
+                  mc.gui.screen() instanceof InventoryScreen
+                     || mc.gui.screen() instanceof AutoSwapRadialMenu
+                     || mc.gui.screen() instanceof ClickGuiScreen
                         && !ClickGuiScreen.searchActive
-                     || mc.currentScreen instanceof AutoSwapItemScreen
-                     || mc.currentScreen instanceof GenericContainerScreen
+                     || mc.gui.screen() instanceof AutoSwapItemScreen
+                     || mc.gui.screen() instanceof ContainerScreen
                )) {
                this.updateKeyBindingState(var2);
             }
@@ -101,7 +100,7 @@ public class InventoryMove extends Module {
 
             for (Packet var3 : this.packetQueue) {
                this.sendingPackets.add(var3);
-               mc.getNetworkHandler().getConnection().send(var3, null);
+               mc.getConnection().getConnection().send(var3, null);
             }
 
             this.packetQueue.clear();
@@ -109,7 +108,7 @@ public class InventoryMove extends Module {
                mc.execute(() -> {
                   if (mc.player != null) {
                      this.setKey(true);
-                     mc.player.closeHandledScreen();
+                     mc.player.closeContainer();
                   }
                });
             }
@@ -122,29 +121,29 @@ public class InventoryMove extends Module {
    public boolean isMoving() {
       return mc.player == null
          ? false
-         : mc.player.input.getMovementInput().y != 0.0F || mc.player.input.getMovementInput().x != 0.0F;
+         : mc.player.input.getMoveVector().y != 0.0F || mc.player.input.getMoveVector().x != 0.0F;
    }
 
    @PriorityAnnotation
    public void onPacket(PacketEvent var1) {
-      if (!(var1.getPacket() instanceof CraftRequestC2SPacket)) {
+      if (!(var1.getPacket() instanceof ServerboundPlaceRecipePacket)) {
          if (!ReportHelperModule.isAutoListActive()) {
-            if (var1.getPacket() instanceof CloseScreenS2CPacket) {
+            if (var1.getPacket() instanceof ClientboundContainerClosePacket) {
                if (this.mode.is("FunTime_2")) {
                   var1.cancel();
                }
-            } else if (var1.getPacket() instanceof ClickSlotC2SPacket var2) {
-               if (this.mode.is("Legit") && var1.isSend() && (mc.currentScreen instanceof InventoryScreen || mc.currentScreen instanceof GenericContainerScreen)) {
+            } else if (var1.getPacket() instanceof ServerboundContainerClickPacket var2) {
+               if (this.mode.is("Legit") && var1.isSend() && (mc.gui.screen() instanceof InventoryScreen || mc.gui.screen() instanceof ContainerScreen)) {
                   this.legitStopTicks = 2;
                }
 
                if (this.sendingPackets.contains(var2)) {
                   this.sendingPackets.remove(var2);
                } else {
-                  boolean var4 = mc.currentScreen instanceof InventoryScreen || mc.currentScreen instanceof GenericContainerScreen;
+                  boolean var4 = mc.gui.screen() instanceof InventoryScreen || mc.gui.screen() instanceof ContainerScreen;
                   if (var1.isSend() && var4) {
-                     if (this.mode.is("FunTime_2") && this.canStoppingOnWindowClick() && var2.slot() != -1) {
-                        this.setStop(var2.actionType());
+                     if (this.mode.is("FunTime_2") && this.canStoppingOnWindowClick() && var2.slotNum() != -1) {
+                        this.setStop(var2.containerInput());
                         if (!this.stoppedStatus) {
                            if (!this.windowClickPacketQueue.contains(var2)) {
                               this.windowClickPacketQueue.add(var2);
@@ -155,7 +154,7 @@ public class InventoryMove extends Module {
                         }
                      }
 
-                     if (this.mode.is("FunTime") && (this.isMoving() || mc.options.jumpKey.isPressed())) {
+                     if (this.mode.is("FunTime") && (this.isMoving() || mc.options.keyJump.isDown())) {
                         this.packetQueue.add(var2);
                         var1.cancel();
                      }
@@ -169,7 +168,7 @@ public class InventoryMove extends Module {
    @PriorityAnnotation
    public void onClose(ScreenCloseEvent var1) {
       if (!ReportHelperModule.isAutoListActive()) {
-         if (mc.currentScreen instanceof InventoryScreen || mc.currentScreen instanceof GenericContainerScreen) {
+         if (mc.gui.screen() instanceof InventoryScreen || mc.gui.screen() instanceof ContainerScreen) {
             if (this.mode.is("FunTime")) {
                var1.cancel();
                this.timer.reset();
@@ -188,8 +187,8 @@ public class InventoryMove extends Module {
    }
 
    private void handleBypassMode() {
-      KeyBinding[] var1 = new KeyBinding[]{
-         mc.options.forwardKey, mc.options.backKey, mc.options.leftKey, mc.options.rightKey, mc.options.jumpKey
+      KeyMapping[] var1 = new KeyMapping[]{
+         mc.options.keyUp, mc.options.keyDown, mc.options.keyLeft, mc.options.keyRight, mc.options.keyJump
       };
       if (ReportHelperModule.isAutoListActive()) {
          this.setKey(false);
@@ -204,13 +203,13 @@ public class InventoryMove extends Module {
             this.updateKeyBindingState(var1);
          }
       } else {
-         if (!(mc.currentScreen instanceof ChatScreen)
+         if (!(mc.gui.screen() instanceof ChatScreen)
             && (
-               mc.currentScreen instanceof InventoryScreen
-                  || mc.currentScreen instanceof AutoSwapRadialMenu
-                  || mc.currentScreen instanceof ClickGuiScreen && !ClickGuiScreen.searchActive
-                  || mc.currentScreen instanceof AutoSwapItemScreen
-                  || mc.currentScreen instanceof GenericContainerScreen
+               mc.gui.screen() instanceof InventoryScreen
+                  || mc.gui.screen() instanceof AutoSwapRadialMenu
+                  || mc.gui.screen() instanceof ClickGuiScreen && !ClickGuiScreen.searchActive
+                  || mc.gui.screen() instanceof AutoSwapItemScreen
+                  || mc.gui.screen() instanceof ContainerScreen
             )) {
             this.updateKeyBindingState(var1);
          }
@@ -218,50 +217,50 @@ public class InventoryMove extends Module {
    }
 
    private boolean isClientScreen() {
-      return mc.currentScreen instanceof InventoryScreen
-         || mc.currentScreen instanceof AutoSwapRadialMenu
-         || mc.currentScreen instanceof AutoSwapItemScreen
-         || mc.currentScreen instanceof ClickGuiScreen && !ClickGuiScreen.searchActive;
+      return mc.gui.screen() instanceof InventoryScreen
+         || mc.gui.screen() instanceof AutoSwapRadialMenu
+         || mc.gui.screen() instanceof AutoSwapItemScreen
+         || mc.gui.screen() instanceof ClickGuiScreen && !ClickGuiScreen.searchActive;
    }
 
-   private void updateKeyBindingState(KeyBinding[] var1) {
-      for (KeyBinding var5 : var1) {
-         int var6 = var5.getDefaultKey().getCode();
-         boolean var7 = InputUtil.isKeyPressed(mc.getWindow(), var6);
-         var5.setPressed(var7);
+   private void updateKeyBindingState(KeyMapping[] var1) {
+      for (KeyMapping var5 : var1) {
+         int var6 = var5.getDefaultKey().getValue();
+         boolean var7 = InputConstants.isKeyDown(var6);
+         var5.setDown(var7);
       }
    }
 
    private void setKey(boolean var1) {
-      KeyBinding[] var2 = new KeyBinding[]{
-         mc.options.forwardKey, mc.options.backKey, mc.options.leftKey, mc.options.rightKey, mc.options.jumpKey
+      KeyMapping[] var2 = new KeyMapping[]{
+         mc.options.keyUp, mc.options.keyDown, mc.options.keyLeft, mc.options.keyRight, mc.options.keyJump
       };
 
-      for (KeyBinding var6 : var2) {
-         boolean var7 = var1 && InputUtil.isKeyPressed(mc.getWindow(), var6.getDefaultKey().getCode());
-         var6.setPressed(var7);
+      for (KeyMapping var6 : var2) {
+         boolean var7 = var1 && InputConstants.isKeyDown(var6.getDefaultKey().getValue());
+         var6.setDown(var7);
       }
    }
 
    private boolean canStoppingOnWindowClick() {
-      return this.isMoving() || mc.options.jumpKey.isPressed() || this.stoppedStatus;
+      return this.isMoving() || mc.options.keyJump.isDown() || this.stoppedStatus;
    }
 
-   private void setStop(SlotActionType var1) {
-      this.stopTicksOut = this.ticksWindowClickOffset(var1 == null ? SlotActionType.PICKUP : var1) + 1;
+   private void setStop(ContainerInput var1) {
+      this.stopTicksOut = this.ticksWindowClickOffset(var1 == null ? ContainerInput.PICKUP : var1) + 1;
    }
 
-   private int ticksWindowClickOffset(SlotActionType var1) {
+   private int ticksWindowClickOffset(ContainerInput var1) {
       return 1;
    }
 
    private void useAccumulatedPackets() {
       if (!this.windowClickPacketQueue.isEmpty()) {
          while (!this.windowClickPacketQueue.isEmpty()) {
-            ClickSlotC2SPacket var1 = this.windowClickPacketQueue.poll();
+            ServerboundContainerClickPacket var1 = this.windowClickPacketQueue.poll();
             if (var1 != null) {
                this.sendingPackets.add(var1);
-               mc.getNetworkHandler().getConnection().send(var1, null);
+               mc.getConnection().getConnection().send(var1, null);
             }
          }
 

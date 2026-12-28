@@ -29,8 +29,6 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import net.minecraft.client.MinecraftClient;
-
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStreamReader;
@@ -49,6 +47,7 @@ import java.util.List;
 import java.util.Map;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.Minecraft;
 
 @Environment(EnvType.CLIENT)
 public class ConfigManager {
@@ -222,10 +221,10 @@ public class ConfigManager {
                this.load(AUTO_CONFIG);
             }
          } else if (UnHookModule.shouldShowAlert) {
-            MinecraftClient mc = MinecraftClient.getInstance();
-            if (mc != null && mc.player != null && mc.currentScreen == null) {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc != null && mc.player != null && mc.gui.screen() == null) {
                UnHookModule.shouldShowAlert = false;
-               mc.setScreen(new UnHookAlertScreen(UnHookModule.getCode()));
+               mc.gui.setScreen(new UnHookAlertScreen(UnHookModule.getCode()));
             }
          }
       }

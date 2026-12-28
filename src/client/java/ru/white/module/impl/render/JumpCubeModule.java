@@ -1,5 +1,6 @@
 package ru.white.module.impl.render;
 
+import ru.white.utils.render.StagedImmediateRenderer;
 import ru.white.MoluchClient;
 import ru.white.manager.event_impl.CooldownTickEvent;
 import ru.white.manager.event_impl.EmptyBaseEvent;
@@ -19,32 +20,29 @@ import ru.white.module.api.settings.impl.ModeSetting;
 import ru.white.utils.MinecraftAccessor;
 import ru.white.utils.math.ColorUtils;
 
-import com.mojang.blaze3d.pipeline.BlendFunction;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.pipeline.RenderPipeline.Snippet;
-import com.mojang.blaze3d.platform.DepthTestFunction;
-import com.mojang.blaze3d.vertex.VertexFormat.DrawMode;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline.Snippet;
+import com.mojang.renderpearl.api.pipeline.CompareOp;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import com.mojang.math.Axis;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.RenderSetup;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.render.VertexConsumerProvider.Immediate;
-import net.minecraft.client.util.BufferAllocator;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.RotationAxis;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.rendertype.RenderSetup;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
 @ModuleInfoAnnotation(
@@ -70,50 +68,50 @@ public class JumpCubeModule extends Module implements ModulePreview {
    final Random random = new Random();
    private final List<JumpCubeModule.MoluchClient> cubes = new ArrayList<>();
    private final List<JumpCubeModule.MoluchClient> visible = new ArrayList<>();
-   private final BufferAllocator allocator = new BufferAllocator(65536);
-   private static final Identifier GLOW_TEX_BIG = Identifier.of("client", "textures/visuals/particles_1.png");
-   private static final Identifier GLOW_TEX_SMALL = Identifier.of("client", "textures/visuals/particles_2.png");
+   private final StagedImmediateRenderer allocator = new StagedImmediateRenderer(65536);
+   private static final Identifier GLOW_TEX_BIG = Identifier.fromNamespaceAndPath("client", "textures/visuals/particles_1.png");
+   private static final Identifier GLOW_TEX_SMALL = Identifier.fromNamespaceAndPath("client", "textures/visuals/particles_2.png");
    private static final RenderPipeline FILL_PIPELINE = RenderPipelines.register(
-      RenderPipeline.builder(new Snippet[]{RenderPipelines.POSITION_COLOR_SNIPPET})
-         .withLocation(Identifier.of("client", "jump_cube_fill"))
-         .withVertexFormat(VertexFormats.POSITION_COLOR, DrawMode.QUADS)
+      ru.white.utils.render.RenderPipelineFactory.builder(new Snippet[]{ru.white.utils.render.RenderPipelineFactory.DEBUG_FILLED_SNIPPET})
+         .withLocation(Identifier.fromNamespaceAndPath("client", "jump_cube_fill"))
+         .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, PrimitiveTopology.QUADS)
          .withCull(false)
-         .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+         .withDepthTestFunction(CompareOp.ALWAYS_PASS)
          .withDepthWrite(false)
          .withBlend(BlendFunction.LIGHTNING)
          .build()
    );
-   private static final RenderLayer FILL_LAYER = RenderLayer.of(
-      "jump_cube_fill", RenderSetup.builder(FILL_PIPELINE).expectedBufferSize(8192).build()
+   private static final RenderType FILL_LAYER = RenderType.create(
+      "jump_cube_fill", RenderSetup.builder(FILL_PIPELINE).createRenderSetup()
    );
    private static final RenderPipeline LINE_PIPELINE = RenderPipelines.register(
-      RenderPipeline.builder(new Snippet[]{RenderPipelines.POSITION_COLOR_SNIPPET})
-         .withLocation(Identifier.of("client", "jump_cube_lines"))
-         .withVertexFormat(VertexFormats.POSITION_COLOR, DrawMode.DEBUG_LINES)
+      ru.white.utils.render.RenderPipelineFactory.builder(new Snippet[]{ru.white.utils.render.RenderPipelineFactory.DEBUG_FILLED_SNIPPET})
+         .withLocation(Identifier.fromNamespaceAndPath("client", "jump_cube_lines"))
+         .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, PrimitiveTopology.DEBUG_LINES)
          .withCull(false)
-         .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+         .withDepthTestFunction(CompareOp.ALWAYS_PASS)
          .withDepthWrite(false)
          .withBlend(BlendFunction.LIGHTNING)
          .build()
    );
-   private static final RenderLayer LINE_LAYER = RenderLayer.of(
-      "jump_cube_lines", RenderSetup.builder(LINE_PIPELINE).expectedBufferSize(4096).build()
+   private static final RenderType LINE_LAYER = RenderType.create(
+      "jump_cube_lines", RenderSetup.builder(LINE_PIPELINE).createRenderSetup()
    );
    private static final RenderPipeline GLOW_PIPELINE = RenderPipelines.register(
-      RenderPipeline.builder(new Snippet[]{RenderPipelines.POSITION_TEX_COLOR_SNIPPET})
-         .withLocation(Identifier.of("client", "jump_cube_glow"))
-         .withVertexFormat(VertexFormats.POSITION_TEXTURE_COLOR, DrawMode.QUADS)
+      ru.white.utils.render.RenderPipelineFactory.builder(new Snippet[]{ru.white.utils.render.RenderPipelineFactory.GUI_TEXTURED_SNIPPET})
+         .withLocation(Identifier.fromNamespaceAndPath("client", "jump_cube_glow"))
+         .withVertexFormat(DefaultVertexFormat.POSITION_TEX_COLOR, PrimitiveTopology.QUADS)
          .withCull(false)
-         .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+         .withDepthTestFunction(CompareOp.ALWAYS_PASS)
          .withDepthWrite(false)
          .withBlend(BlendFunction.LIGHTNING)
          .build()
    );
-   private static final RenderLayer GLOW_LAYER_BIG = RenderLayer.of(
-      "jump_cube_glow_big", RenderSetup.builder(GLOW_PIPELINE).texture("Sampler0", GLOW_TEX_BIG).translucent().expectedBufferSize(4096).build()
+   private static final RenderType GLOW_LAYER_BIG = RenderType.create(
+      "jump_cube_glow_big", RenderSetup.builder(GLOW_PIPELINE).withTexture("Sampler0", GLOW_TEX_BIG).sortOnUpload().createRenderSetup()
    );
-   private static final RenderLayer GLOW_LAYER_SMALL = RenderLayer.of(
-      "jump_cube_glow_small", RenderSetup.builder(GLOW_PIPELINE).texture("Sampler0", GLOW_TEX_SMALL).translucent().expectedBufferSize(4096).build()
+   private static final RenderType GLOW_LAYER_SMALL = RenderType.create(
+      "jump_cube_glow_small", RenderSetup.builder(GLOW_PIPELINE).withTexture("Sampler0", GLOW_TEX_SMALL).sortOnUpload().createRenderSetup()
    );
 
    @Override
@@ -156,14 +154,14 @@ public class JumpCubeModule extends Module implements ModulePreview {
 
    @PriorityAnnotation
    public void onTick(CooldownTickEvent var1) {
-      if (mc.player != null && mc.world != null) {
-         Vec3d var2 = mc.player.getEntityPos();
+      if (mc.player != null && mc.level != null) {
+         Vec3 var2 = mc.player.position();
          List var3 = this.getPlaceableAround(var2, 0.6, 2.6, 3);
          int var4 = this.count.getValue().intValue();
 
          for (int var5 = 0; var5 < var4 && !var3.isEmpty(); var5++) {
             int var6 = this.random.nextInt(var3.size());
-            Vec3d var7 = this.findSpawnPoint((BlockPos)var3.get(var6), var2);
+            Vec3 var7 = this.findSpawnPoint((BlockPos)var3.get(var6), var2);
             if (var7 != null) {
                this.cubes.add(new JumpCubeModule.MoluchClient(var7));
             }
@@ -176,10 +174,10 @@ public class JumpCubeModule extends Module implements ModulePreview {
 
    @PriorityAnnotation
    public void onRender(WorldRenderEvent var1) {
-      if (mc.player != null && mc.world != null && !this.cubes.isEmpty()) {
+      if (mc.player != null && mc.level != null && !this.cubes.isEmpty()) {
          float var2 = var1.getTickDelta();
-         Vec3d var3 = mc.gameRenderer.getCamera().getCameraPos();
-         MatrixStack var4 = var1.getMatrixStack();
+         Vec3 var3 = mc.gameRenderer.mainCamera().position();
+         PoseStack var4 = var1.getMatrixStack();
          float var5 = this.size.getValue();
          int var6 = this.typeColor.is("Тема") ? ColorUtils.getClientColor1(1) : this.tintColor.getValue();
          int var7 = var6 >> 16 & 0xFF;
@@ -194,24 +192,24 @@ public class JumpCubeModule extends Module implements ModulePreview {
                   double var13 = var11.spawnPos.x - var3.x;
                   double var15 = var11.spawnPos.y + var11.getJumpYOffset(var2) - var3.y;
                   double var17 = var11.spawnPos.z - var3.z;
-                  var4.push();
+                  var4.pushPose();
                   var4.translate(var13, var15, var17);
                   if (var11.jumpTicksMax > 0) {
-                     float var19 = MathHelper.lerp(var2, (float)var11.prevJumpTicks, (float)var11.jumpTicks);
+                     float var19 = Mth.lerp(var2, (float)var11.prevJumpTicks, (float)var11.jumpTicks);
                      float var20 = 1.0F - var19 / (float)var11.jumpTicksMax;
-                     var4.multiply(RotationAxis.POSITIVE_Y.rotationDegrees((float)var11.jumpYaw));
-                     var4.multiply(RotationAxis.POSITIVE_X.rotationDegrees(90.0F * var20));
+                     var4.rotate(Axis.YP.rotationDegrees((float)var11.jumpYaw));
+                     var4.rotate(Axis.XP.rotationDegrees(90.0F * var20));
                   }
 
                   var4.scale(var12, var12, var12);
-                  var11.cubeMatrix.set(var4.peek().getPositionMatrix());
-                  var4.pop();
-                  var4.push();
+                  var11.cubeMatrix.set(var4.last().pose());
+                  var4.popPose();
+                  var4.pushPose();
                   var4.translate(var13, var15, var17);
-                  var4.multiply(mc.gameRenderer.getCamera().getRotation());
+                  var4.rotate(mc.gameRenderer.mainCamera().rotation());
                   var4.scale(var12, var12, var12);
-                  var11.glowMatrix.set(var4.peek().getPositionMatrix());
-                  var4.pop();
+                  var11.glowMatrix.set(var4.last().pose());
+                  var4.popPose();
                   var11.cachedAlpha = var12;
                   this.visible.add(var11);
                }
@@ -219,7 +217,7 @@ public class JumpCubeModule extends Module implements ModulePreview {
          }
 
          if (!this.visible.isEmpty()) {
-            Immediate var21 = VertexConsumerProvider.immediate(this.allocator);
+            StagedImmediateRenderer var21 = this.allocator;
             VertexConsumer var22 = var21.getBuffer(FILL_LAYER);
 
             for (JumpCubeModule.MoluchClient var30 : this.visible) {
@@ -250,14 +248,14 @@ public class JumpCubeModule extends Module implements ModulePreview {
                drawGlow(var22, var33.glowMatrix, var7, var8, var9, (int)(40.0F * var33.cachedAlpha), var5 * 1.8F);
             }
 
-            var21.draw();
+            var21.endBatch();
          }
       }
    }
 
-   private List<BlockPos> getPlaceableAround(Vec3d var1, double var2, double var4, int var6) {
+   private List<BlockPos> getPlaceableAround(Vec3 var1, double var2, double var4, int var6) {
       ArrayList var7 = new ArrayList();
-      if (mc.world == null) {
+      if (mc.level == null) {
          return var7;
       } else {
          double var8 = var1.x;
@@ -267,7 +265,7 @@ public class JumpCubeModule extends Module implements ModulePreview {
          for (double var14 = var8 - var4; var14 < var8 + var4; var14++) {
             for (double var16 = var12 - var4; var16 < var12 + var4; var16++) {
                for (double var18 = var10 - (double)var6; var18 < var10; var18++) {
-                  BlockPos var20 = BlockPos.ofFloored(var14, var18, var16);
+                  BlockPos var20 = BlockPos.containing(var14, var18, var16);
                   if (this.canPlace(var20) && !var7.contains(var20)) {
                      var7.add(var20);
                   }
@@ -280,21 +278,21 @@ public class JumpCubeModule extends Module implements ModulePreview {
    }
 
    private boolean canPlace(BlockPos var1) {
-      if (mc.world == null) {
+      if (mc.level == null) {
          return false;
-      } else if (!mc.world.isAir(var1)) {
+      } else if (!mc.level.isEmptyBlock(var1)) {
          return false;
       } else {
-         return mc.world.isAir(var1.down()) ? false : mc.world.getOtherEntities(null, new Box(var1)).isEmpty();
+         return mc.level.isEmptyBlock(var1.below()) ? false : mc.level.getEntities(null, new AABB(var1)).isEmpty();
       }
    }
 
-   private Vec3d findSpawnPoint(BlockPos var1, Vec3d var2) {
+   private Vec3 findSpawnPoint(BlockPos var1, Vec3 var2) {
       double var3 = 0.0625;
       double var5 = var3 / 2.0;
 
       for (int var7 = 64; var7 > 0; var7--) {
-         Vec3d var8 = new Vec3d(
+         Vec3 var8 = new Vec3(
             (double)var1.getX() + this.random.nextDouble(),
             (double)var1.getY() + this.random.nextDouble(),
             (double)var1.getZ() + this.random.nextDouble()
@@ -304,7 +302,7 @@ public class JumpCubeModule extends Module implements ModulePreview {
             double var11 = Math.floor(var8.x * 16.0) / 16.0 + var5;
             double var13 = Math.floor(var8.y) + var5 - var3;
             double var15 = Math.floor(var8.z * 16.0) / 16.0 + var5;
-            return new Vec3d(var11, var13, var15);
+            return new Vec3(var11, var13, var15);
          }
       }
 
@@ -313,30 +311,30 @@ public class JumpCubeModule extends Module implements ModulePreview {
 
    private static void drawCubeFill(VertexConsumer var0, Matrix4f var1, float var2, int var3, int var4, int var5, int var6) {
       float var7 = var2 / 2.0F;
-      var0.vertex(var1, -var7, -var7, -var7).color(var3, var4, var5, var6);
-      var0.vertex(var1, var7, -var7, -var7).color(var3, var4, var5, var6);
-      var0.vertex(var1, var7, -var7, var7).color(var3, var4, var5, var6);
-      var0.vertex(var1, -var7, -var7, var7).color(var3, var4, var5, var6);
-      var0.vertex(var1, -var7, var7, -var7).color(var3, var4, var5, var6);
-      var0.vertex(var1, var7, var7, -var7).color(var3, var4, var5, var6);
-      var0.vertex(var1, var7, var7, var7).color(var3, var4, var5, var6);
-      var0.vertex(var1, -var7, var7, var7).color(var3, var4, var5, var6);
-      var0.vertex(var1, -var7, -var7, -var7).color(var3, var4, var5, var6);
-      var0.vertex(var1, var7, -var7, -var7).color(var3, var4, var5, var6);
-      var0.vertex(var1, var7, var7, -var7).color(var3, var4, var5, var6);
-      var0.vertex(var1, -var7, var7, -var7).color(var3, var4, var5, var6);
-      var0.vertex(var1, -var7, -var7, var7).color(var3, var4, var5, var6);
-      var0.vertex(var1, var7, -var7, var7).color(var3, var4, var5, var6);
-      var0.vertex(var1, var7, var7, var7).color(var3, var4, var5, var6);
-      var0.vertex(var1, -var7, var7, var7).color(var3, var4, var5, var6);
-      var0.vertex(var1, -var7, -var7, -var7).color(var3, var4, var5, var6);
-      var0.vertex(var1, -var7, -var7, var7).color(var3, var4, var5, var6);
-      var0.vertex(var1, -var7, var7, var7).color(var3, var4, var5, var6);
-      var0.vertex(var1, -var7, var7, -var7).color(var3, var4, var5, var6);
-      var0.vertex(var1, var7, -var7, -var7).color(var3, var4, var5, var6);
-      var0.vertex(var1, var7, -var7, var7).color(var3, var4, var5, var6);
-      var0.vertex(var1, var7, var7, var7).color(var3, var4, var5, var6);
-      var0.vertex(var1, var7, var7, -var7).color(var3, var4, var5, var6);
+      var0.addVertex(var1, -var7, -var7, -var7).setColor(var3, var4, var5, var6);
+      var0.addVertex(var1, var7, -var7, -var7).setColor(var3, var4, var5, var6);
+      var0.addVertex(var1, var7, -var7, var7).setColor(var3, var4, var5, var6);
+      var0.addVertex(var1, -var7, -var7, var7).setColor(var3, var4, var5, var6);
+      var0.addVertex(var1, -var7, var7, -var7).setColor(var3, var4, var5, var6);
+      var0.addVertex(var1, var7, var7, -var7).setColor(var3, var4, var5, var6);
+      var0.addVertex(var1, var7, var7, var7).setColor(var3, var4, var5, var6);
+      var0.addVertex(var1, -var7, var7, var7).setColor(var3, var4, var5, var6);
+      var0.addVertex(var1, -var7, -var7, -var7).setColor(var3, var4, var5, var6);
+      var0.addVertex(var1, var7, -var7, -var7).setColor(var3, var4, var5, var6);
+      var0.addVertex(var1, var7, var7, -var7).setColor(var3, var4, var5, var6);
+      var0.addVertex(var1, -var7, var7, -var7).setColor(var3, var4, var5, var6);
+      var0.addVertex(var1, -var7, -var7, var7).setColor(var3, var4, var5, var6);
+      var0.addVertex(var1, var7, -var7, var7).setColor(var3, var4, var5, var6);
+      var0.addVertex(var1, var7, var7, var7).setColor(var3, var4, var5, var6);
+      var0.addVertex(var1, -var7, var7, var7).setColor(var3, var4, var5, var6);
+      var0.addVertex(var1, -var7, -var7, -var7).setColor(var3, var4, var5, var6);
+      var0.addVertex(var1, -var7, -var7, var7).setColor(var3, var4, var5, var6);
+      var0.addVertex(var1, -var7, var7, var7).setColor(var3, var4, var5, var6);
+      var0.addVertex(var1, -var7, var7, -var7).setColor(var3, var4, var5, var6);
+      var0.addVertex(var1, var7, -var7, -var7).setColor(var3, var4, var5, var6);
+      var0.addVertex(var1, var7, -var7, var7).setColor(var3, var4, var5, var6);
+      var0.addVertex(var1, var7, var7, var7).setColor(var3, var4, var5, var6);
+      var0.addVertex(var1, var7, var7, -var7).setColor(var3, var4, var5, var6);
    }
 
    private static void drawCubeEdges(VertexConsumer var0, Matrix4f var1, float var2, int var3, int var4, int var5, int var6) {
@@ -358,42 +356,42 @@ public class JumpCubeModule extends Module implements ModulePreview {
    private static void line(
       VertexConsumer var0, Matrix4f var1, float var2, float var3, float var4, float var5, float var6, float var7, int var8, int var9, int var10, int var11
    ) {
-      var0.vertex(var1, var2, var3, var4).color(var8, var9, var10, var11);
-      var0.vertex(var1, var5, var6, var7).color(var8, var9, var10, var11);
+      var0.addVertex(var1, var2, var3, var4).setColor(var8, var9, var10, var11);
+      var0.addVertex(var1, var5, var6, var7).setColor(var8, var9, var10, var11);
    }
 
    private static void drawGlow(VertexConsumer var0, Matrix4f var1, int var2, int var3, int var4, int var5, float var6) {
       if (var5 > 0) {
-         var0.vertex(var1, -var6, -var6, 0.0F)
-            .color(var2, var3, var4, var5)
-            .texture(0.0F, 1.0F)
-            .overlay(OverlayTexture.DEFAULT_UV)
-            .light(15728880)
-            .normal(0.0F, 0.0F, 1.0F);
-         var0.vertex(var1, var6, -var6, 0.0F)
-            .color(var2, var3, var4, var5)
-            .texture(1.0F, 1.0F)
-            .overlay(OverlayTexture.DEFAULT_UV)
-            .light(15728880)
-            .normal(0.0F, 0.0F, 1.0F);
-         var0.vertex(var1, var6, var6, 0.0F)
-            .color(var2, var3, var4, var5)
-            .texture(1.0F, 0.0F)
-            .overlay(OverlayTexture.DEFAULT_UV)
-            .light(15728880)
-            .normal(0.0F, 0.0F, 1.0F);
-         var0.vertex(var1, -var6, var6, 0.0F)
-            .color(var2, var3, var4, var5)
-            .texture(0.0F, 0.0F)
-            .overlay(OverlayTexture.DEFAULT_UV)
-            .light(15728880)
-            .normal(0.0F, 0.0F, 1.0F);
+         var0.addVertex(var1, -var6, -var6, 0.0F)
+            .setColor(var2, var3, var4, var5)
+            .setUv(0.0F, 1.0F)
+            .setOverlay(OverlayTexture.NO_OVERLAY)
+            .setLight(15728880)
+            .setNormal(0.0F, 0.0F, 1.0F);
+         var0.addVertex(var1, var6, -var6, 0.0F)
+            .setColor(var2, var3, var4, var5)
+            .setUv(1.0F, 1.0F)
+            .setOverlay(OverlayTexture.NO_OVERLAY)
+            .setLight(15728880)
+            .setNormal(0.0F, 0.0F, 1.0F);
+         var0.addVertex(var1, var6, var6, 0.0F)
+            .setColor(var2, var3, var4, var5)
+            .setUv(1.0F, 0.0F)
+            .setOverlay(OverlayTexture.NO_OVERLAY)
+            .setLight(15728880)
+            .setNormal(0.0F, 0.0F, 1.0F);
+         var0.addVertex(var1, -var6, var6, 0.0F)
+            .setColor(var2, var3, var4, var5)
+            .setUv(0.0F, 0.0F)
+            .setOverlay(OverlayTexture.NO_OVERLAY)
+            .setLight(15728880)
+            .setNormal(0.0F, 0.0F, 1.0F);
       }
    }
 
    @Environment(EnvType.CLIENT)
    class MoluchClient {
-      final Vec3d spawnPos;
+      final Vec3 spawnPos;
       final long spawnTime = System.currentTimeMillis();
       float cachedAlpha;
       int jumpTicks = 0;
@@ -406,7 +404,7 @@ public class JumpCubeModule extends Module implements ModulePreview {
       final Matrix4f cubeMatrix = new Matrix4f();
       final Matrix4f glowMatrix = new Matrix4f();
 
-      MoluchClient(Vec3d var2) {
+      MoluchClient(Vec3 var2) {
          this.spawnPos = var2;
       }
 
@@ -417,7 +415,7 @@ public class JumpCubeModule extends Module implements ModulePreview {
          }
 
          if (MinecraftAccessor.mc.player != null
-            && MinecraftAccessor.mc.player.getEntityPos().distanceTo(this.spawnPos) > 6.0
+            && MinecraftAccessor.mc.player.position().distanceTo(this.spawnPos) > 6.0
             && !this.outOfRange) {
             this.outOfRange = true;
             this.outOfRangeStart = System.currentTimeMillis();
@@ -434,24 +432,24 @@ public class JumpCubeModule extends Module implements ModulePreview {
       }
 
       float getTimePc() {
-         return MathHelper.clamp((float)(System.currentTimeMillis() - this.spawnTime) / 2000.0F, 0.0F, 1.0F);
+         return Mth.clamp((float)(System.currentTimeMillis() - this.spawnTime) / 2000.0F, 0.0F, 1.0F);
       }
 
       float getRangeFade() {
-         return !this.outOfRange ? 1.0F : MathHelper.clamp(1.0F - (float)(System.currentTimeMillis() - this.outOfRangeStart) / 400.0F, 0.0F, 1.0F);
+         return !this.outOfRange ? 1.0F : Mth.clamp(1.0F - (float)(System.currentTimeMillis() - this.outOfRangeStart) / 400.0F, 0.0F, 1.0F);
       }
 
       float getAlpha() {
          float var1 = this.getTimePc();
          float var2 = var1 < 0.1F ? var1 / 0.1F : (var1 > 0.8F ? 1.0F - (var1 - 0.8F) / 0.2F : 1.0F);
-         return MathHelper.clamp(var2, 0.0F, 1.0F) * this.getRangeFade();
+         return Mth.clamp(var2, 0.0F, 1.0F) * this.getRangeFade();
       }
 
       double getJumpYOffset(float var1) {
          if (this.jumpTicksMax <= 0) {
             return 0.0;
          } else {
-            float var2 = MathHelper.lerp(var1, (float)this.prevJumpTicks, (float)this.jumpTicks) / (float)this.jumpTicksMax;
+            float var2 = Mth.lerp(var1, (float)this.prevJumpTicks, (float)this.jumpTicks) / (float)this.jumpTicksMax;
             if (var2 > 0.5F) {
                var2 = 1.0F - var2;
             }

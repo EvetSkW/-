@@ -17,7 +17,7 @@ public class GcdHelper implements MinecraftAccessor {
 
    public static float getGCD() {
       float var0;
-      return (var0 = (float)((Double)mc.options.getMouseSensitivity().getValue() * 0.6 + 0.2)) * var0 * var0 * 8.0F;
+      return (var0 = (float)((Double)mc.options.sensitivity().get() * 0.6 + 0.2)) * var0 * var0 * 8.0F;
    }
 
    public static float getDeltaMouse(float var0) {
@@ -25,7 +25,7 @@ public class GcdHelper implements MinecraftAccessor {
    }
 
    public static float applyGCD(float var0, float var1) {
-      float var2 = ((Double)mc.options.getMouseSensitivity().getValue()).floatValue();
+      float var2 = ((Double)mc.options.sensitivity().get()).floatValue();
       float var3 = var2 * 0.6F + 0.2F;
       float var4 = var3 * var3 * var3 * 8.0F;
       float var5 = var0 - var1;

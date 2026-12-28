@@ -1,5 +1,7 @@
 package ru.white.utils.render;
 
+import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.platform.NativeImage.Format;
 import java.awt.AlphaComposite;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
@@ -14,13 +16,11 @@ import javax.imageio.metadata.IIOMetadataNode;
 import javax.imageio.stream.ImageInputStream;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.texture.NativeImage;
-import net.minecraft.client.texture.NativeImageBackedTexture;
-import net.minecraft.client.texture.NativeImage.Format;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.resources.Identifier;
 
 @Environment(EnvType.CLIENT)
 public class AnimatedGifRenderer {
@@ -144,7 +144,7 @@ public class AnimatedGifRenderer {
 
             var30.add(var34);
             this.delays.add(this.readDelay(var4, var14));
-            this.frameIds.add(Identifier.of("white", "gif/" + var6 + "/" + var14));
+            this.frameIds.add(Identifier.fromNamespaceAndPath("white", "gif/" + var6 + "/" + var14));
             Graphics2D var22 = var12.createGraphics();
             var22.setComposite(AlphaComposite.Clear);
             if ("restoreToBackgroundColor".equalsIgnoreCase(var19)) {
@@ -191,7 +191,7 @@ public class AnimatedGifRenderer {
          ArrayList var8 = new ArrayList();
          var8.add(var7);
          this.delays.add(100);
-         this.frameIds.add(Identifier.of("white", "gif/" + var6 + "/0"));
+         this.frameIds.add(Identifier.fromNamespaceAndPath("white", "gif/" + var6 + "/0"));
          this.uploadFrames(var8, var6);
       } catch (Exception var9) {
          var9.printStackTrace();
@@ -201,21 +201,21 @@ public class AnimatedGifRenderer {
    private void uploadFrames(List<int[]> var1, String var2) {
       int var3 = Math.max(1, this.width);
       int var4 = Math.max(1, this.height);
-      MinecraftClient.getInstance().execute(() -> {
+      Minecraft.getInstance().execute(() -> {
          for (int var5 = 0; var5 < var1.size(); var5++) {
             int[] var6 = (int[])var1.get(var5);
             NativeImage var7 = new NativeImage(Format.RGBA, var3, var4, false);
 
             for (int var8 = 0; var8 < var4; var8++) {
                for (int var9 = 0; var9 < var3; var9++) {
-                  var7.setColorArgb(var9, var8, var6[var8 * var3 + var9]);
+                  var7.setPixel(var9, var8, var6[var8 * var3 + var9]);
                }
             }
 
             int var10 = var5;
-            NativeImageBackedTexture var11 = new NativeImageBackedTexture(() -> "white:gif_" + var2 + "_" + var10, var7);
+            DynamicTexture var11 = new DynamicTexture(() -> "white:gif_" + var2 + "_" + var10, var7);
             var11.upload();
-            MinecraftClient.getInstance().getTextureManager().registerTexture(this.frameIds.get(var10), var11);
+            Minecraft.getInstance().getTextureManager().register(this.frameIds.get(var10), var11);
          }
 
          this.loaded = true;
@@ -340,21 +340,21 @@ public class AnimatedGifRenderer {
       }
    }
 
-   public void draw(DrawContext var1, int var2, int var3, int var4, int var5) {
+   public void draw(GuiGraphicsExtractor var1, int var2, int var3, int var4, int var5) {
       this.draw(var1, var2, var3, var4, var5, 1.0F);
    }
 
-   public void draw(DrawContext var1, int var2, int var3, int var4, int var5, float var6) {
+   public void draw(GuiGraphicsExtractor var1, int var2, int var3, int var4, int var5, float var6) {
       int var7 = (int)(Math.min(Math.max(var6, 0.0F), 1.0F) * 255.0F) & 0xFF;
       this.draw(var1, var2, var3, var4, var5, var7 << 24 | 16777215);
    }
 
-   public void draw(DrawContext var1, int var2, int var3, int var4, int var5, int var6) {
+   public void draw(GuiGraphicsExtractor var1, int var2, int var3, int var4, int var5, int var6) {
       Identifier var7 = this.currentFrame();
       if (var7 != null) {
          int var8 = Math.max(1, this.width);
          int var9 = Math.max(1, this.height);
-         var1.drawTexture(RenderPipelines.GUI_TEXTURED, var7, var2, var3, 0.0F, 0.0F, var4, var5, var8, var9, var8, var9, var6);
+         var1.blit(RenderPipelines.GUI_TEXTURED, var7, var2, var3, 0.0F, 0.0F, var4, var5, var8, var9, var8, var9, var6);
       }
    }
 
@@ -375,9 +375,9 @@ public class AnimatedGifRenderer {
    }
 
    public void destroy() {
-      MinecraftClient var1 = MinecraftClient.getInstance();
+      Minecraft var1 = Minecraft.getInstance();
       ArrayList<Identifier> var2 = new ArrayList<>(this.frameIds);
-      var1.execute(() -> var2.forEach(var1xx -> var1.getTextureManager().destroyTexture(var1xx)));
+      var1.execute(() -> var2.forEach(var1xx -> var1.getTextureManager().release(var1xx)));
       this.frameIds.clear();
       this.delays.clear();
       this.loaded = false;

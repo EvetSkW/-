@@ -4,13 +4,13 @@ import ru.white.MoluchClient;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.hud.InGameHud;
-import net.minecraft.client.gui.screen.ChatScreen;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.render.RenderTickCounter;
-import net.minecraft.text.Text;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Hud;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -29,22 +29,22 @@ import ru.white.utils.render.Render2D;
 import ru.white.module.impl.render.BoardSpoofer;
 
 @Environment(EnvType.CLIENT)
-@Mixin({InGameHud.class})
+@Mixin({Hud.class})
 public abstract class InGameHudMixin {
    @Inject(
-      method = {"render"},
+      method = {"extractRenderState"},
       at = {@At("TAIL")}
    )
-   public void onRender(DrawContext var1, RenderTickCounter var2, CallbackInfo var3) {
-      MinecraftClient var4 = MinecraftClient.getInstance();
-      if (var4.world != null) {
+   public void onRender(GuiGraphicsExtractor var1, DeltaTracker var2, CallbackInfo var3) {
+      Minecraft var4 = Minecraft.getInstance();
+      if (var4.level != null) {
          ScreenBlur.frame();
-         Screen var5 = var4.currentScreen;
+         Screen var5 = var4.gui.screen();
          if (!this.isLoadingScreen(var5)) {
-            var1.createNewRootLayer();
+            var1.nextStratum();
             Render2D.beginOverlay();
-            var1.getMatrices().pushMatrix();
-            RenderContextEvent var6 = new RenderContextEvent(var1, var2.getTickProgress(false));
+            var1.pose().pushMatrix();
+            RenderContextEvent var6 = new RenderContextEvent(var1, var2.getGameTimeDeltaPartialTick(false));
             ClickGuiModule var7 = MoluchClient.get().moduleManager().get(ClickGuiModule.class);
             boolean var8 = var7 != null && var7.hudEffect.is("Искажение");
             boolean var9 = var7 != null && var7.hudEffect.is("Блюр");
@@ -52,7 +52,7 @@ public abstract class InGameHudMixin {
                ScreenBlur.capture(1);
             }
 
-            MoluchClient.get().componentManager().get(HudLayoutEditor.class).post(var1.getMatrices());
+            MoluchClient.get().componentManager().get(HudLayoutEditor.class).post(var1.pose());
             var6.hook();
             MoluchClient.get().render2D().flushAll();
             MoluchClient.get().render2D().getFontRenderer().flush();
@@ -67,27 +67,27 @@ public abstract class InGameHudMixin {
                }
             }
 
-            var1.getMatrices().popMatrix();
+            var1.pose().popMatrix();
             Render2D.endOverlay();
          }
       }
    }
 
    @Inject(
-      method = {"renderStatusEffectOverlay"},
+      method = {"extractEffects"},
       at = {@At("HEAD")},
       cancellable = true
    )
-   private void onRenderStatusEffectOverlay(DrawContext var1, RenderTickCounter var2, CallbackInfo var3) {
+   private void onRenderStatusEffectOverlay(GuiGraphicsExtractor var1, DeltaTracker var2, CallbackInfo var3) {
       var3.cancel();
    }
 
    @Inject(
-      method = {"renderCrosshair"},
+      method = {"extractCrosshair"},
       at = {@At("HEAD")},
       cancellable = true
    )
-   private void removeVanillaCrosshair(DrawContext var1, RenderTickCounter var2, CallbackInfo var3) {
+   private void removeVanillaCrosshair(GuiGraphicsExtractor var1, DeltaTracker var2, CallbackInfo var3) {
       try {
          CrosshairModule var4 = CrosshairModule.getInstance();
          if (var4.isEnabled()) {
@@ -129,11 +129,11 @@ public abstract class InGameHudMixin {
    }
 
    @Inject(
-      method = {"renderNauseaOverlay"},
+      method = {"extractConfusionOverlay"},
       at = {@At("HEAD")},
       cancellable = true
    )
-   private void onRenderNauseaOverlay(DrawContext var1, float var2, CallbackInfo var3) {
+   private void onRenderNauseaOverlay(GuiGraphicsExtractor var1, float var2, CallbackInfo var3) {
       NoRenderModule var4 = NoRenderModule.getInstance();
       if (var4 != null && var4.isEnabled() && var4.ignoreZalupa.getValue()) {
          var3.cancel();
@@ -141,11 +141,11 @@ public abstract class InGameHudMixin {
    }
 
    @Inject(
-      method = {"renderHotbar"},
+      method = {"extractItemHotbar"},
       at = {@At("HEAD")},
       cancellable = true
    )
-   private void onRenderHotbar(DrawContext var1, RenderTickCounter var2, CallbackInfo var3) {
+   private void onRenderHotbar(GuiGraphicsExtractor var1, DeltaTracker var2, CallbackInfo var3) {
       HudSettingsModule var4 = MoluchClient.get().moduleManager().get(HudSettingsModule.class);
       if (var4 != null && var4.isEnabled() && var4.element.getValue("Hotbar")) {
          var3.cancel();
@@ -153,14 +153,14 @@ public abstract class InGameHudMixin {
    }
 
    @ModifyArg(
-      method = {"method_55439"},
+      method = {"displayScoreboardSidebar"},
       at = @At(
          value = "INVOKE",
-         target = "Lnet/minecraft/client/gui/hud/InGameHud$SidebarEntry;<init>(Lnet/minecraft/text/Text;Lnet/minecraft/text/Text;I)V"
+         target = "Lnet/minecraft/client/gui/Hud$1DisplayEntry;<init>(Lnet/minecraft/network/chat/Component;Lnet/minecraft/network/chat/Component;I)V"
       ),
       index = 0
    )
-   private Text spoofBoardEntry(Text var1) {
+   private Component spoofBoardEntry(Component var1) {
       BoardSpoofer var2 = MoluchClient.get().moduleManager().get(BoardSpoofer.class);
       if (var2 != null && var2.isEnabled()) {
          try {
@@ -174,11 +174,11 @@ public abstract class InGameHudMixin {
    }
 
    @Inject(
-      method = {"renderBossBarHud"},
+      method = {"extractBossOverlay"},
       at = {@At("HEAD")},
       cancellable = true
    )
-   private void onRenderBossBar(DrawContext var1, RenderTickCounter var2, CallbackInfo var3) {
+   private void onRenderBossBar(GuiGraphicsExtractor var1, DeltaTracker var2, CallbackInfo var3) {
       NoRenderModule var4 = NoRenderModule.getInstance();
       if (var4 != null && var4.isEnabled() && var4.ignoreBossBar.getValue()) {
          var3.cancel();

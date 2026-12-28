@@ -17,8 +17,8 @@ import ru.white.utils.render.GlassHandsRenderer;
 import java.util.Locale;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.item.ItemStack;
-import net.minecraft.registry.Registries;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.ItemStack;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -296,20 +296,20 @@ public class GlassHandsModule extends Module {
       if (mc.player == null) {
          return ItemStack.EMPTY;
       } else {
-         ItemStack var1 = mc.player.getMainHandStack();
+         ItemStack var1 = mc.player.getMainHandItem();
          if (this.isEnchantedShard(var1)) {
             return var1;
          } else {
-            ItemStack var2 = mc.player.getOffHandStack();
+            ItemStack var2 = mc.player.getOffhandItem();
             return this.isEnchantedShard(var2) ? var2 : ItemStack.EMPTY;
          }
       }
    }
 
    private boolean isEnchantedShard(ItemStack var1) {
-      if (!var1.isEmpty() && var1.hasGlint()) {
-         String var2 = String.valueOf(Registries.ITEM.getId(var1.getItem())).toLowerCase(Locale.ROOT);
-         String var3 = var1.getName().getString().toLowerCase(Locale.ROOT);
+      if (!var1.isEmpty() && var1.hasFoil()) {
+         String var2 = String.valueOf(BuiltInRegistries.ITEM.getKey(var1.getItem())).toLowerCase(Locale.ROOT);
+         String var3 = var1.getHoverName().getString().toLowerCase(Locale.ROOT);
          return var2.contains("sphere")
             || var2.contains("talisman")
             || var2.contains("amulet")

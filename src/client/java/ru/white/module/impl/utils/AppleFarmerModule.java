@@ -16,24 +16,22 @@ import java.util.ArrayList;
 import java.util.List;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.item.AxeItem;
-import net.minecraft.item.HoeItem;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult.Type;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.RaycastContext;
-import net.minecraft.world.RaycastContext.FluidHandling;
-import net.minecraft.world.RaycastContext.ShapeType;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.component.SwingAnimation;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.ClipContext.Fluid;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult.Type;
+import net.minecraft.world.phys.Vec3;
 
 @ModuleInfoAnnotation(
    name = "Apple Farmer",
@@ -62,7 +60,7 @@ public class AppleFarmerModule extends Module {
       this.breakingBlock = null;
       this.refillTimer = 0;
       if (mc.player != null) {
-         this.farmFacing = mc.player.getHorizontalFacing();
+         this.farmFacing = mc.player.getDirection();
       }
 
       this.timer = 0;
@@ -80,7 +78,7 @@ public class AppleFarmerModule extends Module {
 
    @PriorityAnnotation
    public void onUpdate(TickEvent var1) {
-      if (mc.player != null && mc.world != null) {
+      if (mc.player != null && mc.level != null) {
          this.refillTimer++;
          if (this.refillTimer > 4) {
             this.handleAutoRefill();
@@ -110,12 +108,12 @@ public class AppleFarmerModule extends Module {
    }
 
    private void handleFindSpot() {
-      this.farmFacing = mc.player.getHorizontalFacing();
-      BlockPos var1 = mc.player.getBlockPos();
-      BlockPos var2 = var1.offset(this.farmFacing);
-      BlockPos var3 = var1.offset(this.farmFacing, 2);
-      BlockState var4 = mc.world.getBlockState(var3);
-      if (this.isSpaceClear(var2) && this.isSpaceClear(var2.up())) {
+      this.farmFacing = mc.player.getDirection();
+      BlockPos var1 = mc.player.blockPosition();
+      BlockPos var2 = var1.relative(this.farmFacing);
+      BlockPos var3 = var1.relative(this.farmFacing, 2);
+      BlockState var4 = mc.level.getBlockState(var3);
+      if (this.isSpaceClear(var2) && this.isSpaceClear(var2.above())) {
          if (var4.getBlock() == Blocks.OAK_SAPLING) {
             this.targetPos = var3;
             this.currentState = AppleFarmerModule.MoluchClient.BONEMEAL;
@@ -125,9 +123,9 @@ public class AppleFarmerModule extends Module {
             this.currentState = AppleFarmerModule.MoluchClient.SCAN_TREE;
             this.timer = 0;
          } else {
-            BlockPos var5 = var3.down();
-            if (this.isValidSoil(var5) && var4.isReplaceable()) {
-               this.targetPos = var5.up();
+            BlockPos var5 = var3.below();
+            if (this.isValidSoil(var5) && var4.canBeReplaced()) {
+               this.targetPos = var5.above();
                this.currentState = AppleFarmerModule.MoluchClient.PLACE;
             } else {
                ChatMessageUtils.addChatMessage(
@@ -149,11 +147,11 @@ public class AppleFarmerModule extends Module {
       if (this.targetPos == null) {
          this.currentState = AppleFarmerModule.MoluchClient.FIND_SPOT;
       } else {
-         BlockState var1 = mc.world.getBlockState(this.targetPos);
+         BlockState var1 = mc.level.getBlockState(this.targetPos);
          if (var1.getBlock() == Blocks.OAK_SAPLING) {
             this.currentState = AppleFarmerModule.MoluchClient.BONEMEAL;
             this.timer = 0;
-         } else if (!var1.isReplaceable()) {
+         } else if (!var1.canBeReplaced()) {
             this.currentState = AppleFarmerModule.MoluchClient.FIND_SPOT;
             this.timer = 0;
          } else {
@@ -161,10 +159,10 @@ public class AppleFarmerModule extends Module {
             if (var2 == -1) {
                ChatMessageUtils.addChatMessage("§c[AppleFarmer] §fНет саженцев");
                this.toggle();
-            } else if (this.rotateTo(this.targetPos.down())) {
+            } else if (this.rotateTo(this.targetPos.below())) {
                int var3 = mc.player.getInventory().getSelectedSlot();
                mc.player.getInventory().setSelectedSlot(var2);
-               this.interactBlock(this.targetPos.down());
+               this.interactBlock(this.targetPos.below());
                mc.player.getInventory().setSelectedSlot(var3);
                this.currentState = AppleFarmerModule.MoluchClient.BONEMEAL;
                this.timer = 0;
@@ -175,10 +173,10 @@ public class AppleFarmerModule extends Module {
 
    private void handleBonemeal() {
       if (this.targetPos != null) {
-         BlockState var1 = mc.world.getBlockState(this.targetPos);
+         BlockState var1 = mc.level.getBlockState(this.targetPos);
          if (this.isFarmLog(var1)) {
             this.currentState = AppleFarmerModule.MoluchClient.SCAN_TREE;
-         } else if (var1.isReplaceable()) {
+         } else if (var1.canBeReplaced()) {
             this.currentState = AppleFarmerModule.MoluchClient.PLACE;
          } else if (var1.getBlock() != Blocks.OAK_SAPLING) {
             this.currentState = AppleFarmerModule.MoluchClient.FIND_SPOT;
@@ -212,8 +210,8 @@ public class AppleFarmerModule extends Module {
       for (int var2 = -4; var2 <= 4; var2++) {
          for (int var3 = 0; var3 <= 8; var3++) {
             for (int var4 = -4; var4 <= 4; var4++) {
-               BlockPos var5 = var1.add(var2, var3, var4);
-               BlockState var6 = mc.world.getBlockState(var5);
+               BlockPos var5 = var1.offset(var2, var3, var4);
+               BlockState var6 = mc.level.getBlockState(var5);
                if (this.isFarmTreeBlock(var6) && this.isWithinReach(var5)) {
                   this.blocksToMine.add(var5);
                }
@@ -231,7 +229,7 @@ public class AppleFarmerModule extends Module {
    }
 
    private void handleBreaking() {
-      this.blocksToMine.removeIf(var1x -> !this.isFarmTreeBlock(mc.world.getBlockState(var1x)) || !this.isWithinReach(var1x));
+      this.blocksToMine.removeIf(var1x -> !this.isFarmTreeBlock(mc.level.getBlockState(var1x)) || !this.isWithinReach(var1x));
       if (this.blocksToMine.isEmpty()) {
          this.currentState = AppleFarmerModule.MoluchClient.PLACE;
          this.breakingBlock = null;
@@ -242,7 +240,7 @@ public class AppleFarmerModule extends Module {
             this.breakingBlock = null;
             this.timer = 0;
          } else {
-            BlockState var2 = mc.world.getBlockState(var1);
+            BlockState var2 = mc.level.getBlockState(var1);
             BlockHitResult var3 = this.raycastTarget(var1);
             if (var3 == null) {
                this.breakingBlock = null;
@@ -255,17 +253,17 @@ public class AppleFarmerModule extends Module {
                   this.switchToBestTool(false);
                }
 
-               RotationState var6 = this.calculateRotation(var3.getPos());
+               RotationState var6 = this.calculateRotation(var3.getLocation());
                TargetESP.update(var6, 65.0F, 65.0F, 65.0F, 65.0F, 2, 20, false);
                if (!(new RotationState(mc.player).getDelta(var6) > 6.0F)) {
                   if (!var1.equals(this.breakingBlock)) {
-                     mc.interactionManager.attackBlock(var1, var3.getSide());
+                     mc.gameMode.startDestroyBlock(var1, var3.getDirection());
                      this.breakingBlock = var1;
                   } else {
-                     mc.interactionManager.updateBlockBreakingProgress(var1, var3.getSide());
+                     mc.gameMode.continueDestroyBlock(var1, var3.getDirection());
                   }
 
-                  mc.player.swingHand(Hand.MAIN_HAND);
+                  mc.player.swingAndResetAttackStrength(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
                }
             }
          }
@@ -273,10 +271,10 @@ public class AppleFarmerModule extends Module {
    }
 
    private void interactBlock(BlockPos var1) {
-      Vec3d var2 = this.getHitVec(var1, Direction.UP);
+      Vec3 var2 = this.getHitVec(var1, Direction.UP);
       BlockHitResult var3 = new BlockHitResult(var2, Direction.UP, var1, false);
-      mc.interactionManager.interactBlock(mc.player, Hand.MAIN_HAND, var3);
-      mc.player.swingHand(Hand.MAIN_HAND);
+      mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, var3);
+      mc.player.swingAndResetAttackStrength(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
    }
 
    private boolean rotateTo(BlockPos var1) {
@@ -285,23 +283,23 @@ public class AppleFarmerModule extends Module {
       return new RotationState(mc.player).getDelta(var2) <= 6.0F;
    }
 
-   private Vec3d getHitVec(BlockPos var1, Direction var2) {
-      return new Vec3d(
-         (double)var1.getX() + 0.5 + (double)var2.getOffsetX() * 0.5,
-         (double)var1.getY() + 0.5 + (double)var2.getOffsetY() * 0.5,
-         (double)var1.getZ() + 0.5 + (double)var2.getOffsetZ() * 0.5
+   private Vec3 getHitVec(BlockPos var1, Direction var2) {
+      return new Vec3(
+         (double)var1.getX() + 0.5 + (double)var2.getStepX() * 0.5,
+         (double)var1.getY() + 0.5 + (double)var2.getStepY() * 0.5,
+         (double)var1.getZ() + 0.5 + (double)var2.getStepZ() * 0.5
       );
    }
 
    private RotationState calculateRotation(BlockPos var1) {
-      return this.calculateRotation(new Vec3d((double)var1.getX() + 0.5, (double)var1.getY() + 0.5, (double)var1.getZ() + 0.5));
+      return this.calculateRotation(new Vec3((double)var1.getX() + 0.5, (double)var1.getY() + 0.5, (double)var1.getZ() + 0.5));
    }
 
-   private RotationState calculateRotation(Vec3d var1) {
+   private RotationState calculateRotation(Vec3 var1) {
       if (mc.player == null) {
          return new RotationState(0.0F, 0.0F);
       } else {
-         Vec3d var2 = mc.player.getEyePos();
+         Vec3 var2 = mc.player.getEyePosition();
          double var3 = var1.x - var2.x;
          double var5 = var1.y - var2.y;
          double var7 = var1.z - var2.z;
@@ -313,13 +311,13 @@ public class AppleFarmerModule extends Module {
    }
 
    private boolean isValidSoil(BlockPos var1) {
-      Block var2 = mc.world.getBlockState(var1).getBlock();
+      Block var2 = mc.level.getBlockState(var1).getBlock();
       return var2 == Blocks.GRASS_BLOCK || var2 == Blocks.DIRT || var2 == Blocks.COARSE_DIRT || var2 == Blocks.PODZOL;
    }
 
    private boolean isSpaceClear(BlockPos var1) {
-      BlockState var2 = mc.world.getBlockState(var1);
-      return var2.isAir() || var2.isReplaceable();
+      BlockState var2 = mc.level.getBlockState(var1);
+      return var2.isAir() || var2.canBeReplaced();
    }
 
    private boolean isFarmTreeBlock(BlockState var1) {
@@ -336,12 +334,12 @@ public class AppleFarmerModule extends Module {
 
    private boolean isWithinReach(BlockPos var1) {
       double var2 = (double)Math.min(this.range.getValue(), 4.5F);
-      return mc.player.getEyePos().squaredDistanceTo(Vec3d.ofCenter(var1)) <= var2 * var2;
+      return mc.player.getEyePosition().distanceToSqr(Vec3.atCenterOf(var1)) <= var2 * var2;
    }
 
    private int compareTreeBlocks(BlockPos var1, BlockPos var2) {
-      BlockState var3 = mc.world.getBlockState(var1);
-      BlockState var4 = mc.world.getBlockState(var2);
+      BlockState var3 = mc.level.getBlockState(var1);
+      BlockState var4 = mc.level.getBlockState(var2);
       int var5 = this.getBreakGroup(var1, var3);
       int var6 = this.getBreakGroup(var2, var4);
       if (var5 != var6) {
@@ -358,8 +356,8 @@ public class AppleFarmerModule extends Module {
             if (var9 != 0) {
                return var9;
             } else {
-               double var10 = var1.getSquaredDistance(mc.player.getEntityPos());
-               double var12 = var2.getSquaredDistance(mc.player.getEntityPos());
+               double var10 = var1.distToCenterSqr(mc.player.position());
+               double var12 = var2.distToCenterSqr(mc.player.position());
                return Double.compare(var10, var12);
             }
          }
@@ -386,7 +384,7 @@ public class AppleFarmerModule extends Module {
          Direction var2 = this.farmFacing.getOpposite();
          int var3 = var1.getX() - this.targetPos.getX();
          int var4 = var1.getZ() - this.targetPos.getZ();
-         return var3 * var2.getOffsetX() + var4 * var2.getOffsetZ();
+         return var3 * var2.getStepX() + var4 * var2.getStepZ();
       }
    }
 
@@ -401,15 +399,15 @@ public class AppleFarmerModule extends Module {
    }
 
    private BlockHitResult raycastTarget(BlockPos var1) {
-      Vec3d var2 = mc.player.getEyePos();
+      Vec3 var2 = mc.player.getEyePosition();
       double[] var3 = new double[]{0.5, 0.2, 0.8};
 
       for (double var7 : var3) {
          for (double var12 : var3) {
             for (double var17 : var3) {
-               Vec3d var19 = new Vec3d((double)var1.getX() + var7, (double)var1.getY() + var12, (double)var1.getZ() + var17);
-               BlockHitResult var20 = mc.world
-                  .raycast(new RaycastContext(var2, var19, ShapeType.OUTLINE, FluidHandling.NONE, mc.player));
+               Vec3 var19 = new Vec3((double)var1.getX() + var7, (double)var1.getY() + var12, (double)var1.getZ() + var17);
+               BlockHitResult var20 = mc.level
+                  .clip(new ClipContext(var2, var19, net.minecraft.world.level.ClipContext.Block.OUTLINE, Fluid.NONE, mc.player));
                if (var20.getType() == Type.BLOCK && var20.getBlockPos().equals(var1)) {
                   return var20;
                }
@@ -422,7 +420,7 @@ public class AppleFarmerModule extends Module {
 
    private int findItemSlot(Item var1) {
       for (int var2 = 0; var2 < 9; var2++) {
-         if (mc.player.getInventory().getStack(var2).getItem() == var1) {
+         if (mc.player.getInventory().getItem(var2).getItem() == var1) {
             return var2;
          }
       }
@@ -432,18 +430,18 @@ public class AppleFarmerModule extends Module {
 
    private void switchToBestTool(boolean var1) {
       int var2 = -1;
-      ItemStack var3 = mc.player.getMainHandStack();
-      if (!var1 || !(var3.getItem() instanceof AxeItem)) {
-         if (var1 || !(var3.getItem() instanceof HoeItem)) {
+      ItemStack var3 = mc.player.getMainHandItem();
+      if (!var1 || !(var3.is(net.minecraft.tags.ItemTags.AXES))) {
+         if (var1 || !(var3.is(net.minecraft.tags.ItemTags.HOES))) {
             for (int var4 = 0; var4 < 9; var4++) {
-               ItemStack var5 = mc.player.getInventory().getStack(var4);
+               ItemStack var5 = mc.player.getInventory().getItem(var4);
                if (!var5.isEmpty()) {
-                  if (var1 && var5.getItem() instanceof AxeItem) {
+                  if (var1 && var5.is(net.minecraft.tags.ItemTags.AXES)) {
                      var2 = var4;
                      break;
                   }
 
-                  if (!var1 && var5.getItem() instanceof HoeItem) {
+                  if (!var1 && var5.is(net.minecraft.tags.ItemTags.HOES)) {
                      var2 = var4;
                      break;
                   }
@@ -459,10 +457,10 @@ public class AppleFarmerModule extends Module {
 
    private boolean pullBoneMealFromInventory() {
       for (int var1 = 9; var1 < 36; var1++) {
-         ItemStack var2 = mc.player.getInventory().getStack(var1);
+         ItemStack var2 = mc.player.getInventory().getItem(var1);
          if (var2.getItem() == Items.BONE_MEAL) {
-            mc.interactionManager
-               .clickSlot(mc.player.playerScreenHandler.syncId, var1, mc.player.getInventory().getSelectedSlot(), SlotActionType.SWAP, mc.player);
+            mc.gameMode
+               .handleContainerInput(mc.player.inventoryMenu.containerId, var1, mc.player.getInventory().getSelectedSlot(), ContainerInput.SWAP, mc.player);
             return true;
          }
       }
@@ -472,14 +470,14 @@ public class AppleFarmerModule extends Module {
 
    private void handleAutoRefill() {
       for (int var1 = 0; var1 < 9; var1++) {
-         ItemStack var2 = mc.player.getInventory().getStack(var1);
+         ItemStack var2 = mc.player.getInventory().getItem(var1);
          boolean var3 = var2.getItem() == Items.BONE_MEAL || var2.getItem() == Items.OAK_SAPLING;
          if (var3 && var2.getCount() < 64) {
             int var4 = -1;
             int var5 = var2.getCount();
 
             for (int var6 = 9; var6 < 36; var6++) {
-               ItemStack var7 = mc.player.getInventory().getStack(var6);
+               ItemStack var7 = mc.player.getInventory().getItem(var6);
                if (var7.getItem() == var2.getItem() && var7.getCount() > var5) {
                   var4 = var6;
                   var5 = var7.getCount();
@@ -490,7 +488,7 @@ public class AppleFarmerModule extends Module {
             }
 
             if (var4 != -1) {
-               mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId, var4, var1, SlotActionType.SWAP, mc.player);
+               mc.gameMode.handleContainerInput(mc.player.inventoryMenu.containerId, var4, var1, ContainerInput.SWAP, mc.player);
                this.refillTimer = 0;
                return;
             }

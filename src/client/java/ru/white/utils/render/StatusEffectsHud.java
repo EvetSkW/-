@@ -25,13 +25,13 @@ import java.util.Map;
 import java.util.stream.Collectors;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.gui.hud.InGameHud;
-import net.minecraft.client.gui.screen.ChatScreen;
-import net.minecraft.entity.effect.StatusEffect;
-import net.minecraft.entity.effect.StatusEffectCategory;
-import net.minecraft.entity.effect.StatusEffectInstance;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.gui.Gui;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectCategory;
+import net.minecraft.world.effect.MobEffectInstance;
 import org.joml.Matrix3x2fStack;
 
 @Environment(EnvType.CLIENT)
@@ -62,7 +62,7 @@ public class StatusEffectsHud implements MinecraftAccessor {
    private final Map<String, StatusEffectsHud.MoluchClient> displayedEffects = new LinkedHashMap<>();
 
    public void onRender(HudElementSetting var1, HudSettingsModule var2, RenderContextEvent var3) {
-       Collection<StatusEffectInstance> var4 = mc.player.getStatusEffects();
+       Collection<MobEffectInstance> var4 = mc.player.getActiveEffects();
       this.displayedEffects.values().forEach(var0 -> var0.active = false);
       S = HudSettingsModule.getInstance().scaleFor(var1) * var2.textScale();
       H = 19.0F * S;
@@ -86,13 +86,13 @@ public class StatusEffectsHud implements MinecraftAccessor {
       SEP_OFFSET_Y = 3.2F * S;
       SCROLL_OFFSET_Y = 4.0F * S;
 
-      for (StatusEffectInstance var6 : var4) {
-         StatusEffectCategory var7 = ((StatusEffect)var6.getEffectType().value()).getCategory();
+      for (MobEffectInstance var6 : var4) {
+         MobEffectCategory var7 = ((MobEffect)var6.getEffect().value()).getCategory();
          if (this.shouldShow(var7, var2)) {
-            String var8 = ((StatusEffect)var6.getEffectType().value()).getName().getString();
+            String var8 = ((MobEffect)var6.getEffect().value()).getDisplayName().getString();
             int var9 = var6.getAmplifier() + 1;
             String var10 = this.getDurationString(var6);
-            boolean var11 = var7 == StatusEffectCategory.HARMFUL;
+            boolean var11 = var7 == MobEffectCategory.HARMFUL;
             StatusEffectsHud.MoluchClient var12 = this.displayedEffects
                .computeIfAbsent(
                   var8, var5 -> new StatusEffectsHud.MoluchClient(var8, var10, var9, var11, var6.getDuration(), var6)
@@ -112,7 +112,7 @@ public class StatusEffectsHud implements MinecraftAccessor {
       }
 
       boolean var32 = this.displayedEffects.isEmpty();
-      if (var32 && !var1.hideWhenEmpty && mc.currentScreen instanceof ChatScreen) {
+      if (var32 && !var1.hideWhenEmpty && mc.gui.screen() instanceof ChatScreen) {
          var1.active = false;
       } else {
          float var33 = var1.position.x;
@@ -202,11 +202,11 @@ public class StatusEffectsHud implements MinecraftAccessor {
       }
    }
 
-   private boolean shouldShow(StatusEffectCategory var1, HudSettingsModule var2) {
+   private boolean shouldShow(MobEffectCategory var1, HudSettingsModule var2) {
       if (var2.potionsEffectFilter.is("Негативные")) {
-         return var1 == StatusEffectCategory.HARMFUL;
+         return var1 == MobEffectCategory.HARMFUL;
       } else {
-         return var2.potionsEffectFilter.is("Позитивные") ? var1 != StatusEffectCategory.HARMFUL : true;
+         return var2.potionsEffectFilter.is("Позитивные") ? var1 != MobEffectCategory.HARMFUL : true;
       }
    }
 
@@ -252,17 +252,17 @@ public class StatusEffectsHud implements MinecraftAccessor {
    private void drawEffectIcon(
       RenderContextEvent var1, StatusEffectsHud.MoluchClient var2, float var3, float var4, float var5
    ) {
-      Identifier var6 = InGameHud.getEffectTexture(var2.effectInstance.getEffectType());
-      Matrix3x2fStack var7 = var1.getDrawContext().getMatrices();
+      Identifier var6 = net.minecraft.client.Minecraft.getInstance().gui.hud.getMobEffectSprite(var2.effectInstance.getEffect());
+      Matrix3x2fStack var7 = var1.getDrawContext().pose();
       var7.pushMatrix();
       var7.translate(var3, var4);
       var7.scale(ICON / 12.0F, ICON / 12.0F);
-      var1.getDrawContext().drawGuiTexture(RenderPipelines.GUI_TEXTURED, var6, 0, 0, 12, 12, ColorUtils.getColor(255, var5));
+      var1.getDrawContext().blitSprite(RenderPipelines.GUI_TEXTURED, var6, 0, 0, 12, 12, ColorUtils.getColor(255, var5));
       var7.popMatrix();
    }
 
-   private String getDurationString(StatusEffectInstance var1) {
-      if (var1.isInfinite()) {
+   private String getDurationString(MobEffectInstance var1) {
+      if (var1.isInfiniteDuration()) {
          return "∞";
       } else {
          int var2 = var1.getDuration() / 20;
@@ -281,9 +281,9 @@ public class StatusEffectsHud implements MinecraftAccessor {
       boolean negative;
       int durationTicks;
       int lvl;
-      StatusEffectInstance effectInstance;
+      MobEffectInstance effectInstance;
 
-      public MoluchClient(String var1, String var2, int var3, boolean var4, int var5, StatusEffectInstance var6) {
+      public MoluchClient(String var1, String var2, int var3, boolean var4, int var5, MobEffectInstance var6) {
          this.name = var1;
          this.duration = var2;
          this.prevDuration = var2;

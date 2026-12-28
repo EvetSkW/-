@@ -1,29 +1,38 @@
 package ru.white.mixin;
 
-import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.world.ClientWorld.Properties;
+import net.minecraft.client.ClientClockManager.ClientClockInstance;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.Holder;
+import net.minecraft.world.clock.WorldClock;
+import net.minecraft.world.clock.WorldClocks;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import ru.white.module.impl.render.WorldTweaks;
 
-@Environment(EnvType.CLIENT)
-@Mixin({Properties.class})
-public abstract class ClientWorldPropertiesMixin {
-   @Shadow
-   private long time;
-   @Shadow
-   private long timeOfDay;
+import java.util.Optional;
 
-   @ModifyReturnValue(
-      method = {"getTimeOfDay"},
-      at = {@At("RETURN")}
+@Environment(EnvType.CLIENT)
+@Mixin({ClientClockInstance.class})
+public abstract class ClientWorldPropertiesMixin {
+   @Inject(
+      method = {"totalTicks"},
+      at = {@At("HEAD")},
+      cancellable = true
    )
-   private long hookGetTime(long var1) {
-      return WorldTweaks.get().isEnabled() && WorldTweaks.get().times.getValue()
-         ? (long)(WorldTweaks.get().time.getValue() * 1000.0F)
-         : this.timeOfDay;
+   private void hookGetTime(CallbackInfoReturnable<Long> var1) {
+      WorldTweaks tweaks = WorldTweaks.get();
+      Minecraft minecraft = Minecraft.getInstance();
+      if (minecraft == null || minecraft.level == null || tweaks == null || !tweaks.isEnabled() || !tweaks.times.getValue()) {
+         return;
+      }
+
+      Optional<Holder.Reference<WorldClock>> clock = minecraft.level.registryAccess().get(WorldClocks.OVERWORLD);
+      if (clock.isPresent() && minecraft.level.clockManager().getInstance(clock.get()) == (Object)this) {
+         var1.setReturnValue((long)(tweaks.time.getValue() * 1000.0F));
+      }
    }
 }

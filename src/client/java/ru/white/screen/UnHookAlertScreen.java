@@ -1,13 +1,13 @@
 package ru.white.screen;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.Click;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.input.KeyInput;
-import net.minecraft.text.Text;
-import net.minecraft.util.math.MathHelper;
-import org.lwjgl.glfw.GLFW;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import ru.white.utils.animation.Animator;
 import ru.white.utils.animation.EasingFunctions;
@@ -28,7 +28,7 @@ public class UnHookAlertScreen extends Screen {
     private static final int CLIENT_COLOR = 0x3B82F6;
 
     public UnHookAlertScreen(String code) {
-        super(Text.literal("UnHook"));
+        super(Component.literal("UnHook"));
         this.code = code;
     }
 
@@ -39,23 +39,23 @@ public class UnHookAlertScreen extends Screen {
     }
 
     @Override
-    public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
+    public void extractBackground(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        MinecraftClient mc = MinecraftClient.getInstance();
-        float currentScale = (float) mc.getWindow().getScaleFactor();
+    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+        Minecraft mc = Minecraft.getInstance();
+        float currentScale = (float) mc.getWindow().getGuiScale();
         scaleFix = 2F / currentScale;
-        int sw = (int) (mc.getWindow().getScaledWidth() / scaleFix);
-        int sh = (int) (mc.getWindow().getScaledHeight() / scaleFix);
+        int sw = (int) (mc.getWindow().getGuiScaledWidth() / scaleFix);
+        int sh = (int) (mc.getWindow().getGuiScaledHeight() / scaleFix);
         float mx = (float) (mouseX / scaleFix);
         float my = (float) (mouseY / scaleFix);
 
         alpha.update();
         float a = alpha.get();
 
-        context.getMatrices().pushMatrix();
+        context.pose().pushMatrix();
 
         DrawUtils.Shape.rect(0, 0, sw, sh, argb(0, 0, 0, 140 * a));
 
@@ -101,20 +101,20 @@ public class UnHookAlertScreen extends Screen {
         DrawUtils.Shape.outline(btnX, btnY, btnW, btnH, 1F, argb(255, 255, 255, (30 + bhv * 60) * a), 7F);
         FontRegistry.sf_medium.drawCentered("Скрыть", sw / 2F, btnY + 6.5F, 8.5F, argb(255, 255, 255, 245 * a));
 
-        context.getMatrices().popMatrix();
+        context.pose().popMatrix();
     }
 
     @Override
-    public boolean mouseClicked(Click click, boolean doubled) {
+    public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
         float mx = (float) (click.x() / scaleFix);
         float my = (float) (click.y() / scaleFix);
         if (click.button() == 0) {
             if (RenderMathUtils.isHovered(mx, my, btnX, btnY, btnW, btnH)) {
-                this.close();
+                this.onClose();
                 return true;
             }
             if (mx < panelX || mx > panelX + panelW || my < panelY || my > panelY + panelH) {
-                this.close();
+                this.onClose();
                 return true;
             }
         }
@@ -122,33 +122,33 @@ public class UnHookAlertScreen extends Screen {
     }
 
     @Override
-    public boolean keyPressed(KeyInput input) {
-        if (input.getKeycode() == GLFW.GLFW_KEY_ESCAPE
-                || input.getKeycode() == GLFW.GLFW_KEY_ENTER
-                || input.getKeycode() == GLFW.GLFW_KEY_SPACE) {
-            this.close();
+    public boolean keyPressed(KeyEvent input) {
+        if (input.input() == InputConstants.KEY_ESCAPE
+                || input.input() == InputConstants.KEY_RETURN
+                || input.input() == InputConstants.KEY_SPACE) {
+            this.onClose();
             return true;
         }
         return super.keyPressed(input);
     }
 
     @Override
-    public boolean shouldPause() {
+    public boolean isPauseScreen() {
         return false;
     }
 
     @Override
-    public void close() {
-        MinecraftClient.getInstance().setScreen(null);
+    public void onClose() {
+        Minecraft.getInstance().gui.setScreen(null);
     }
 
     private int argb(int r, int g, int b, float a) {
-        int alpha = (int) MathHelper.clamp(a, 0, 255);
+        int alpha = (int) Mth.clamp(a, 0, 255);
         return (alpha << 24) | ((r & 0xFF) << 16) | ((g & 0xFF) << 8) | (b & 0xFF);
     }
 
     private int withAlpha(int rgb, float a) {
-        int alpha = (int) MathHelper.clamp(a, 0, 255);
+        int alpha = (int) Mth.clamp(a, 0, 255);
         return (alpha << 24) | (rgb & 0x00FFFFFF);
     }
 }

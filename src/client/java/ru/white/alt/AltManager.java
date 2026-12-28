@@ -22,8 +22,8 @@ import java.util.Optional;
 import java.util.Random;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.session.Session;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.User;
 import ru.white.mixin.MinecraftClientAccessor;
 import ru.white.utils.ClientPaths;
 
@@ -490,17 +490,17 @@ public class AltManager {
    }
 
    private void applySession(AccountData var1) {
-      MinecraftClient var2 = MinecraftClient.getInstance();
+      Minecraft var2 = Minecraft.getInstance();
       if (var2 != null) {
-         Session var3 = new Session(var1.name, var1.offlineUuid(), "0", Optional.empty(), Optional.empty());
+         User var3 = new User(var1.name, var1.offlineUuid(), "0", Optional.empty(), Optional.empty());
          ((MinecraftClientAccessor)var2).setSession(var3);
       }
    }
 
    public void bootstrap() {
       if (!this.booted) {
-         MinecraftClient var1 = MinecraftClient.getInstance();
-         if (var1 != null && var1.getSession() != null) {
+         Minecraft var1 = Minecraft.getInstance();
+         if (var1 != null && var1.getUser() != null) {
             this.booted = true;
             if (this.activeName != null) {
                for (AccountData var3 : this.accounts) {
@@ -515,7 +515,7 @@ public class AltManager {
    }
 
    public String currentName() {
-      return MinecraftClient.getInstance().getSession().getUsername();
+      return Minecraft.getInstance().getUser().getName();
    }
 
    public void save() {

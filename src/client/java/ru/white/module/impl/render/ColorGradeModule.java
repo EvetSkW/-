@@ -37,9 +37,9 @@ public class ColorGradeModule extends Module {
       priority = 500
    )
    public void onRender3D(WorldRenderEvent var1) {
-      if (mc.player != null && mc.world != null) {
-         float var2 = (float)mc.getWindow().getFramebufferWidth() / 2.0F;
-         float var3 = (float)mc.getWindow().getFramebufferHeight() / 2.0F;
+      if (mc.player != null && mc.level != null) {
+         float var2 = (float)mc.getWindow().getWidth() / 2.0F;
+         float var3 = (float)mc.getWindow().getHeight() / 2.0F;
          int var7 = this.tintColor.getValue();
          int var4 = var7 >> 16 & 0xFF;
          int var5 = var7 >> 8 & 0xFF;

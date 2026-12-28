@@ -11,9 +11,9 @@ import ru.white.utils.player.PlayerInputData;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.item.Items;
-import net.minecraft.network.packet.c2s.play.PlayerInteractItemC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket.LookAndOnGround;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket.Rot;
+import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
+import net.minecraft.world.item.Items;
 
 @ModuleInfoAnnotation(
    name = "Wind Hop",
@@ -27,17 +27,17 @@ public class WindHopModule extends Module {
 
    @PriorityAnnotation
    public void onPacket(PacketEvent var1) {
-      if (var1.isSend() && var1.getPacket() instanceof PlayerInteractItemC2SPacket var2 && mc.player != null) {
-         if (mc.player.getStackInHand(var2.getHand()).isOf(Items.WIND_CHARGE)) {
-            if (mc.player.isOnGround()) {
-               mc.player.jump();
+      if (var1.isSend() && var1.getPacket() instanceof ServerboundUseItemPacket var2 && mc.player != null) {
+         if (mc.player.getItemInHand(var2.hand()).is(Items.WIND_CHARGE)) {
+            if (mc.player.onGround()) {
+               mc.player.jumpFromGround();
             }
 
             if (this.lookDown.getValue()) {
-               mc.player.setPitch(90.0F);
+               mc.player.setXRot(90.0F);
                mc.player
-                  .networkHandler
-                  .sendPacket(new LookAndOnGround(mc.player.getYaw(), 90.0F, mc.player.isOnGround(), mc.player.horizontalCollision));
+                  .connection
+                  .send(new Rot(mc.player.getYRot(), 90.0F, mc.player.onGround(), mc.player.horizontalCollision));
             }
 
             this.jumpDelay = 2;

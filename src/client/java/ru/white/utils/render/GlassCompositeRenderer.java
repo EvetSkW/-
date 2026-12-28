@@ -1,28 +1,28 @@
 package ru.white.utils.render;
 
-import com.mojang.blaze3d.buffers.GpuBuffer;
-import com.mojang.blaze3d.buffers.GpuBufferSlice;
-import com.mojang.blaze3d.pipeline.BlendFunction;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.pipeline.RenderPipeline.Snippet;
-import com.mojang.blaze3d.platform.DepthTestFunction;
-import com.mojang.blaze3d.platform.DestFactor;
-import com.mojang.blaze3d.platform.SourceFactor;
-import com.mojang.blaze3d.systems.CommandEncoder;
-import com.mojang.blaze3d.systems.RenderPass;
+import com.mojang.renderpearl.api.pipeline.BlendFactor;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
+import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline.Snippet;
+import com.mojang.renderpearl.api.pipeline.CompareOp;
+import com.mojang.renderpearl.api.pipeline.UniformType;
+import com.mojang.renderpearl.api.commands.CommandEncoder;
+import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.FilterMode;
-import com.mojang.blaze3d.textures.GpuTextureView;
-import com.mojang.blaze3d.vertex.VertexFormat.DrawMode;
+import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.renderpearl.api.textures.GpuSampler;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import java.util.Optional;
 import java.nio.ByteBuffer;
 import java.util.OptionalInt;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gl.GpuSampler;
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.gl.UniformType;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
@@ -30,22 +30,22 @@ import org.lwjgl.system.MemoryUtil;
 
 @Environment(EnvType.CLIENT)
 public class GlassCompositeRenderer {
-   private static final Identifier PIPELINE_ID = Identifier.of("client", "pipeline/glass_composite");
-   private static final Identifier VERTEX_SHADER = Identifier.of("client", "core/glass_composite");
-   private static final Identifier FRAGMENT_SHADER = Identifier.of("client", "core/glass_composite");
-   private static final BlendFunction REPLACE_BLEND = new BlendFunction(SourceFactor.ONE, DestFactor.ZERO, SourceFactor.ONE, DestFactor.ZERO);
+   private static final Identifier PIPELINE_ID = Identifier.fromNamespaceAndPath("client", "pipeline/glass_composite");
+   private static final Identifier VERTEX_SHADER = Identifier.fromNamespaceAndPath("client", "core/glass_composite");
+   private static final Identifier FRAGMENT_SHADER = Identifier.fromNamespaceAndPath("client", "core/glass_composite");
+   private static final BlendFunction REPLACE_BLEND = new BlendFunction(BlendFactor.ONE, BlendFactor.ZERO, BlendFactor.ONE, BlendFactor.ZERO);
    private static final RenderPipeline PIPELINE = RenderPipelines.register(
-      RenderPipeline.builder(new Snippet[]{RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET})
+      ru.white.utils.render.RenderPipelineFactory.builder(new Snippet[]{ru.white.utils.render.RenderPipelineFactory.MATRICES_PROJECTION_SNIPPET})
          .withLocation(PIPELINE_ID)
          .withVertexShader(VERTEX_SHADER)
          .withFragmentShader(FRAGMENT_SHADER)
-         .withVertexFormat(VertexFormats.EMPTY, DrawMode.TRIANGLES)
+         .withVertexFormat(null, PrimitiveTopology.TRIANGLES)
          .withUniform("GlassData", UniformType.UNIFORM_BUFFER)
          .withSampler("SceneSampler")
          .withSampler("BlurSampler")
          .withSampler("MaskSampler")
          .withBlend(REPLACE_BLEND)
-         .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+         .withDepthTestFunction(CompareOp.ALWAYS_PASS)
          .withDepthWrite(false)
          .withCull(false)
          .build()
@@ -105,20 +105,20 @@ public class GlassCompositeRenderer {
 
       CommandEncoder var21 = RenderSystem.getDevice().createCommandEncoder();
       var21.writeToBuffer(this.uniformBuffer.slice(), this.dataBuffer);
-      GpuBufferSlice var22 = RenderSystem.getDynamicUniforms().write(RenderSystem.getModelViewMatrix(), COLOR_MODULATOR, MODEL_OFFSET, TEXTURE_MATRIX);
-      GpuSampler var23 = RenderSystem.getSamplerCache().get(FilterMode.LINEAR);
-      RenderPass var24 = var21.createRenderPass(() -> "minecraft:glass_composite_pass", var1, OptionalInt.empty());
+      GpuBufferSlice var22 = RenderSystem.getDynamicUniforms().writeTransform(RenderSystem.getModelViewMatrixCopy(), COLOR_MODULATOR, MODEL_OFFSET, TEXTURE_MATRIX);
+      GpuSampler var23 = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
+      RenderPass var24 = var21.createRenderPass(() -> "minecraft:glass_composite_pass", var1, Optional.empty());
 
       try {
-         var24.setPipeline(PIPELINE);
-         var24.setVertexBuffer(0, this.dummyVertexBuffer);
-         var24.bindTexture("SceneSampler", var2, var23);
-         var24.bindTexture("BlurSampler", var3, var23);
-         var24.bindTexture("MaskSampler", var4, var23);
+         var24.setPipeline(com.mojang.blaze3d.systems.RenderSystem.getCompiledPipeline(PIPELINE));
+         var24.setVertexBuffer(0, this.dummyVertexBuffer.slice());
+         var24.setUniform("SceneSampler", var2, var23);
+         var24.setUniform("BlurSampler", var3, var23);
+         var24.setUniform("MaskSampler", var4, var23);
          RenderSystem.bindDefaultUniforms(var24);
          var24.setUniform("DynamicTransforms", var22);
          var24.setUniform("GlassData", this.uniformBuffer);
-         var24.draw(0, 6);
+         var24.draw(6, 1, 0, 0);
       } catch (Throwable var28) {
          if (var24 != null) {
             try {

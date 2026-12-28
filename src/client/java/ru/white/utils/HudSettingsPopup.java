@@ -19,9 +19,9 @@ import ru.white.utils.render.font.FontRegistry;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.ChatScreen;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.util.Mth;
 import org.joml.Vector2f;
 
 @Environment(EnvType.CLIENT)
@@ -90,11 +90,11 @@ public final class HudSettingsPopup {
          this.openAnim.getOutput();
          float var1 = this.openAnim.getOutput();
          if (!(var1 <= 0.01F)) {
-            int var2 = MinecraftAccessor.mc.getWindow().getScaleFactor();
-            float var3 = (float)(MinecraftAccessor.mc.getWindow().getScaledWidth() * var2) / 2.0F;
-            float var4 = (float)(MinecraftAccessor.mc.getWindow().getScaledHeight() * var2) / 2.0F;
-            float var5 = (float)MinecraftAccessor.mc.mouse.getX() / 2.0F;
-            float var6 = (float)MinecraftAccessor.mc.mouse.getY() / 2.0F;
+            int var2 = MinecraftAccessor.mc.getWindow().getGuiScale();
+            float var3 = (float)(MinecraftAccessor.mc.getWindow().getGuiScaledWidth() * var2) / 2.0F;
+            float var4 = (float)(MinecraftAccessor.mc.getWindow().getGuiScaledHeight() * var2) / 2.0F;
+            float var5 = (float)MinecraftAccessor.mc.mouseHandler.xpos() / 2.0F;
+            float var6 = (float)MinecraftAccessor.mc.mouseHandler.ypos() / 2.0F;
             if (this.draggingScale) {
                if (this.global) {
                   this.applyGlobalScale(var5);
@@ -153,7 +153,7 @@ public final class HudSettingsPopup {
                   ColorUtils.replAlpha(ColorUtils.client(), var1)
                );
                float var17 = 112.0F;
-               float var18 = MathHelper.clamp((this.bound.elementScale - 0.4F) / 1.2F, 0.0F, 1.0F);
+               float var18 = Mth.clamp((this.bound.elementScale - 0.4F) / 1.2F, 0.0F, 1.0F);
                float var19 = var15 + 11.0F;
                DrawUtils.Shape.rect(var11 + 6.0F, var19, var17, 2.5F, ColorUtils.getColor(0, 0.25F * var1), 1.25F);
                DrawUtils.Shape.rect(
@@ -224,7 +224,7 @@ public final class HudSettingsPopup {
       }
    }
 
-   public void render(DrawContext var1) {
+   public void render(GuiGraphicsExtractor var1) {
       this.render();
    }
 
@@ -241,7 +241,7 @@ public final class HudSettingsPopup {
 
       var1.draw(var9, var2 + 6.0F, var8 + 2.2F, 5.0F, ColorUtils.getColor(220, var5));
       float var10 = var4 - 12.0F;
-      float var11 = MathHelper.clamp((var6.sizeHud.getValue() - var6.sizeHud.min) / (var6.sizeHud.max - var6.sizeHud.min), 0.0F, 1.0F);
+      float var11 = Mth.clamp((var6.sizeHud.getValue() - var6.sizeHud.min) / (var6.sizeHud.max - var6.sizeHud.min), 0.0F, 1.0F);
       DrawUtils.Shape.rect(var2 + 6.0F, var8 + 13.0F - 3.0F, var10, 2.5F, ColorUtils.getColor(0, 0.25F * var5), 1.25F);
       DrawUtils.Shape.rect(
          var2 + 6.0F, var8 + 13.0F - 3.0F, var10 * var11, 2.5F, ColorUtils.replAlpha(ColorUtils.client(), var5 * 0.9F), 1.25F
@@ -252,8 +252,8 @@ public final class HudSettingsPopup {
    }
 
    private boolean rowHover(float var1, float var2, float var3, float var4) {
-      float var5 = (float)MinecraftAccessor.mc.mouse.getX() / 2.0F;
-      float var6 = (float)MinecraftAccessor.mc.mouse.getY() / 2.0F;
+      float var5 = (float)MinecraftAccessor.mc.mouseHandler.xpos() / 2.0F;
+      float var6 = (float)MinecraftAccessor.mc.mouseHandler.ypos() / 2.0F;
       return var1 <= var5 && var5 <= var1 + var3 && var2 <= var6 && var6 <= var2 + var4;
    }
 
@@ -370,13 +370,13 @@ public final class HudSettingsPopup {
    private void applyScale(float var1) {
       float var2 = RenderMathUtils.clamp((var1 - (this.position.x + 6.0F)) / Math.max(1.0F, 112.0F), 0.0F, 1.0F);
       float var3 = RenderMathUtils.round(0.4F + 1.2F * var2, 0.05F);
-      this.bound.elementScale = MathHelper.clamp(var3, 0.4F, 1.6F);
+      this.bound.elementScale = Mth.clamp(var3, 0.4F, 1.6F);
    }
 
    private void applyGlobalScale(float var1) {
       HudSettingsModule var2 = HudSettingsModule.getInstance();
       float var3 = Math.max(1.0F, this.bounds.width - 12.0F);
-      float var4 = MathHelper.clamp((var1 - (this.bounds.x + 6.0F)) / var3, 0.0F, 1.0F);
+      float var4 = Mth.clamp((var1 - (this.bounds.x + 6.0F)) / var3, 0.0F, 1.0F);
       float var5 = var2.sizeHud.min + (var2.sizeHud.max - var2.sizeHud.min) * var4;
       var2.sizeHud.set(RenderMathUtils.round(var5, var2.sizeHud.increment));
    }
@@ -530,7 +530,7 @@ public final class HudSettingsPopup {
                } else if (this.bound == var7.potion) {
                   if (var4 < var5 + 13.0F) {
                      float var29 = (this.bounds.width - 12.0F) / 3.0F;
-                     int var9 = MathHelper.clamp((int)((var2.x - this.bounds.x - 6.0F) / var29), 0, 2);
+                     int var9 = Mth.clamp((int)((var2.x - this.bounds.x - 6.0F) / var29), 0, 2);
                      var7.potionsEffectFilter.set(var7.potionsEffectFilter.values.get(var9));
                      return true;
                   }
@@ -583,7 +583,7 @@ public final class HudSettingsPopup {
    }
 
    private Vector2f hudMouse(double var1, double var3) {
-      float var5 = (float)MinecraftAccessor.mc.getWindow().getScaleFactor();
+      float var5 = (float)MinecraftAccessor.mc.getWindow().getGuiScale();
       return new Vector2f((float)(var1 * (double)var5 / 2.0), (float)(var3 * (double)var5 / 2.0));
    }
 

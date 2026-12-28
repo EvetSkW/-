@@ -24,7 +24,7 @@ public class EventBusImpl implements EventBus {
    private final Map<Class<?>, List<LambdaListener>> staticListenerCache;
    private final Map<Class<?>, List<LambdaListener>> listenerMap;
    private final Supplier<List<LambdaListener>> listenerListFactory;
-   private final List<MoluchClient> lambdaFactoryInfos = new CopyOnWriteArrayList<>();
+   private final List<ru.white.manager.events.orbit.EventBusImpl.MoluchClient> lambdaFactoryInfos = new CopyOnWriteArrayList<>();
 
    public EventBusImpl(
       Map<Object, List<LambdaListener>> var1,
@@ -50,7 +50,7 @@ public class EventBusImpl implements EventBus {
 
    @Override
    public void registerLambdaFactory(String var1, EventSubscriber.MoluchClient var2) {
-      this.lambdaFactoryInfos.add(new MoluchClient(var1, var2));
+      this.lambdaFactoryInfos.add(new ru.white.manager.events.orbit.EventBusImpl.MoluchClient(var1, var2));
    }
 
    @Override
@@ -259,7 +259,7 @@ public class EventBusImpl implements EventBus {
    }
 
    private EventSubscriber.MoluchClient getLambdaFactory(Class<?> var1) {
-      for (MoluchClient var3 : this.lambdaFactoryInfos) {
+      for (ru.white.manager.events.orbit.EventBusImpl.MoluchClient var3 : this.lambdaFactoryInfos) {
          if (var1.getName().startsWith(var3.packagePrefix)) {
             return var3.factory;
          }

@@ -1,93 +1,76 @@
 package ru.white.utils.render;
 
-import ru.white.MoluchClient;
-
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.render.OutlineVertexConsumerProvider;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
-import ru.white.module.impl.render.ShaderESP;
 
-@Environment(value=EnvType.CLIENT)
+@Environment(EnvType.CLIENT)
 public final class OutlineVertexConsumer {
-    private OutlineVertexConsumer() {
-    }
+   private OutlineVertexConsumer() {
+   }
 
-    public static VertexConsumerProvider wrap(Object object, VertexConsumerProvider vertexConsumerProvider) {
-        return vertexConsumerProvider;
-    }
+   public static VertexConsumer wrap(VertexConsumer real, VertexConsumer outline) {
+      return new MoluchClient(real, outline);
+   }
 
-    @Environment(value=EnvType.CLIENT)
-    static final class iiliilliliilliliilliliillilliililliililiililli
-    implements VertexConsumerProvider {
-        private final VertexConsumerProvider parent;
-        private final OutlineVertexConsumerProvider outline;
-        private final int color;
+   @Environment(EnvType.CLIENT)
+   record MoluchClient(VertexConsumer real, VertexConsumer mask) implements VertexConsumer {
+      @Override
+      public VertexConsumer addVertex(float x, float y, float z) {
+         this.real.addVertex(x, y, z);
+         this.mask.addVertex(x, y, z);
+         return this;
+      }
 
-        iiliilliliilliliilliliillilliililliililiililli(VertexConsumerProvider vertexConsumerProvider, OutlineVertexConsumerProvider outlineVertexConsumerProvider, int n) {
-            this.parent = vertexConsumerProvider;
-            this.outline = outlineVertexConsumerProvider;
-            this.color = n;
-        }
+      @Override
+      public VertexConsumer setColor(int red, int green, int blue, int alpha) {
+         this.real.setColor(red, green, blue, alpha);
+         return this;
+      }
 
-        public VertexConsumer getBuffer(RenderLayer renderLayer) {
-            VertexConsumer vertexConsumer = this.parent.getBuffer(renderLayer);
-            if (!renderLayer.isOutline() && renderLayer.getAffectedOutline().isEmpty()) {
-                return vertexConsumer;
-            }
-            this.outline.setColor(this.color);
-            return new MoluchClient(vertexConsumer, this.outline.getBuffer(renderLayer));
-        }
-    }
+      @Override
+      public VertexConsumer setColor(int color) {
+         this.real.setColor(color);
+         return this;
+      }
 
-    @Environment(value=EnvType.CLIENT)
-    record MoluchClient(VertexConsumer real, VertexConsumer mask) implements VertexConsumer
-    {
-        public VertexConsumer vertex(float f, float f2, float f3) {
-            this.real.vertex(f, f2, f3);
-            this.mask.vertex(f, f2, f3);
-            return this;
-        }
+      @Override
+      public VertexConsumer setUv(float u, float v) {
+         this.real.setUv(u, v);
+         this.mask.setUv(u, v);
+         return this;
+      }
 
-        public VertexConsumer color(int n, int n2, int n3, int n4) {
-            this.real.color(n, n2, n3, n4);
-            return this;
-        }
+      @Override
+      public VertexConsumer setUv1(int u, int v) {
+         this.real.setUv1(u, v);
+         return this;
+      }
 
-        public VertexConsumer color(int n) {
-            this.real.color(n);
-            return this;
-        }
+      @Override
+      public VertexConsumer setUv2(int u, int v) {
+         this.real.setUv2(u, v);
+         return this;
+      }
 
-        public VertexConsumer texture(float f, float f2) {
-            this.real.texture(f, f2);
-            this.mask.texture(f, f2);
-            return this;
-        }
+      @Override
+      public VertexConsumer setUv3(float u, float v) {
+         this.real.setUv3(u, v);
+         this.mask.setUv3(u, v);
+         return this;
+      }
 
-        public VertexConsumer overlay(int n, int n2) {
-            this.real.overlay(n, n2);
-            return this;
-        }
+      @Override
+      public VertexConsumer setNormal(float x, float y, float z) {
+         this.real.setNormal(x, y, z);
+         return this;
+      }
 
-        public VertexConsumer light(int n, int n2) {
-            this.real.light(n, n2);
-            return this;
-        }
-
-        public VertexConsumer normal(float f, float f2, float f3) {
-            this.real.normal(f, f2, f3);
-            return this;
-        }
-
-        public VertexConsumer lineWidth(float f) {
-            this.real.lineWidth(f);
-            this.mask.lineWidth(f);
-            return this;
-        }
-    }
+      @Override
+      public VertexConsumer setLineWidth(float width) {
+         this.real.setLineWidth(width);
+         this.mask.setLineWidth(width);
+         return this;
+      }
+   }
 }
-
-

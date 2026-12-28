@@ -22,16 +22,16 @@ import java.util.concurrent.ThreadLocalRandom;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.decoration.ArmorStandEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.RaycastContext;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 
 @ModuleInfoAnnotation(
         name = "Aim Assist ",
@@ -57,7 +57,7 @@ public class AimAssistModule extends Module {
 
    public ButtonSetting iiliilliliiliilSettings = new ButtonSetting(
            this, "Настроить Target ESP ", () -> {
-      if (mc.currentScreen instanceof ClickGuiScreen var0) {
+      if (mc.gui.screen() instanceof ClickGuiScreen var0) {
          var0.openModuleSettings(AttackAura.class);
       }
    }
@@ -146,7 +146,7 @@ public class AimAssistModule extends Module {
    private static final long REACTION_NANOS = 40000000L;
 
    private LivingEntity aimSmoothedTarget;
-   private Vec3d aimSmoothedPos;
+   private Vec3 aimSmoothedPos;
    private long aimFilterNanos;
    private long lastAimNanos = 0L;
    private double aimRate;
@@ -162,7 +162,7 @@ public class AimAssistModule extends Module {
    // --- Общее ---
    private long targetTime = 0L;
    private LivingEntity lastHitTarget;
-   private ClientWorld lastWorld;
+   private ClientLevel lastWorld;
 
    // ==================== ЖИЗНЕННЫЙ ЦИКЛ ====================
 
@@ -194,7 +194,7 @@ public class AimAssistModule extends Module {
    }
 
    public void setLastHitTarget(LivingEntity entity) {
-      if (entity != null && entity != mc.player && entity.isAlive() && !(entity instanceof ArmorStandEntity)) {
+      if (entity != null && entity != mc.player && entity.isAlive() && !(entity instanceof ArmorStand)) {
          this.lastHitTarget = entity;
       }
    }
@@ -203,7 +203,7 @@ public class AimAssistModule extends Module {
 
    @PriorityAnnotation
    public void onEvent(TickEvent var1) {
-      if (mc.player == null || mc.world == null) {
+      if (mc.player == null || mc.level == null) {
          this.releaseTarget();
          this.lastWorld = null;
          return;
@@ -214,9 +214,9 @@ public class AimAssistModule extends Module {
       }
 
       if (this.lastWorld == null) {
-         this.lastWorld = mc.world;
-      } else if (this.lastWorld != mc.world) {
-         this.lastWorld = mc.world;
+         this.lastWorld = mc.level;
+      } else if (this.lastWorld != mc.level) {
+         this.lastWorld = mc.level;
          this.releaseTarget();
          this.lastHitTarget = null;
          return;
@@ -307,12 +307,12 @@ public class AimAssistModule extends Module {
          return;
       }
 
-      if (!this.isEnabled() || mc.player == null || mc.world == null) {
+      if (!this.isEnabled() || mc.player == null || mc.level == null) {
          this.stopMotion();
          return;
       }
 
-      if (mc.currentScreen != null && !(mc.currentScreen instanceof ClickGuiScreen)) {
+      if (mc.gui.screen() != null && !(mc.gui.screen() instanceof ClickGuiScreen)) {
          this.stopMotion();
          return;
       }
@@ -323,7 +323,7 @@ public class AimAssistModule extends Module {
          return;
       }
 
-      this.aimAtSmooth(current, mc.getRenderTickCounter().getTickProgress(true));
+      this.aimAtSmooth(current, mc.getDeltaTracker().getGameTimeDeltaPartialTick(true));
    }
 
    private void aimAtSmooth(LivingEntity entity, float tickDelta) {
@@ -339,8 +339,8 @@ public class AimAssistModule extends Module {
          return;
       }
 
-      Vec3d eye = mc.player.getCameraPosVec(tickDelta);
-      Vec3d raw = entity.getLerpedPos(tickDelta);
+      Vec3 eye = mc.player.getEyePosition(tickDelta);
+      Vec3 raw = entity.getPosition(tickDelta);
 
       if (this.aimSmoothedTarget == entity && this.aimSmoothedPos != null) {
          double tau = 0.012 + this.smoothness.getValue() * 0.05;
@@ -361,8 +361,8 @@ public class AimAssistModule extends Module {
          return;
       }
 
-      Vec3d base = this.aimSmoothedPos;
-      Vec3d aim = this.getAimPoint(entity, base, eye);
+      Vec3 base = this.aimSmoothedPos;
+      Vec3 aim = this.getAimPoint(entity, base, eye);
 
       double dx = aim.x - eye.x;
       double dy = aim.y - eye.y;
@@ -373,15 +373,15 @@ public class AimAssistModule extends Module {
       }
 
       double wantYaw = Math.toDegrees(Math.atan2(-dx, dz));
-      double wantPitch = -Math.toDegrees(Math.asin(MathHelper.clamp(dy / dist, -1.0, 1.0)));
+      double wantPitch = -Math.toDegrees(Math.asin(Mth.clamp(dy / dist, -1.0, 1.0)));
 
-      float yaw = mc.player.getYaw();
-      float pitch = mc.player.getPitch();
+      float yaw = mc.player.getYRot();
+      float pitch = mc.player.getXRot();
 
       double dYaw = this.wrapAngle(wantYaw - yaw);
       double dPitch = wantPitch - pitch;
 
-      double height = entity.getHeight();
+      double height = entity.getBbHeight();
       double dead = Math.max(0.0, (double)this.deadZone.getValue());
       double lateral = 0.03 + dead * 0.09;
       double vertical = 0.05 + dead * 0.2;
@@ -483,11 +483,11 @@ public class AimAssistModule extends Module {
       }
 
       if (this.rotateX.getValue()) {
-         mc.player.setYaw((float)(yaw + applyYaw));
+         mc.player.setYRot((float)(yaw + applyYaw));
       }
 
       if (this.rotateY.getValue()) {
-         mc.player.setPitch(MathHelper.clamp((float)(pitch + applyPitch), -90.0F, 90.0F));
+         mc.player.setXRot(Mth.clamp((float)(pitch + applyPitch), -90.0F, 90.0F));
       }
    }
 
@@ -526,8 +526,8 @@ public class AimAssistModule extends Module {
       return Math.abs(step) > Math.abs(max) ? max : step;
    }
 
-   private static Vec3d mix(Vec3d from, Vec3d to, double factor) {
-      return new Vec3d(
+   private static Vec3 mix(Vec3 from, Vec3 to, double factor) {
+      return new Vec3(
               from.x + (to.x - from.x) * factor,
               from.y + (to.y - from.y) * factor,
               from.z + (to.z - from.z) * factor
@@ -537,29 +537,29 @@ public class AimAssistModule extends Module {
    private static double pitchTo(double pointY, double horizontal, double eyeY) {
       double dy = pointY - eyeY;
       double len = Math.hypot(horizontal, dy);
-      return len < 1.0E-4 ? 0.0 : -Math.toDegrees(Math.asin(MathHelper.clamp(dy / len, -1.0, 1.0)));
+      return len < 1.0E-4 ? 0.0 : -Math.toDegrees(Math.asin(Mth.clamp(dy / len, -1.0, 1.0)));
    }
 
-   private Vec3d getAimPoint(LivingEntity entity, Vec3d base, Vec3d eye) {
+   private Vec3 getAimPoint(LivingEntity entity, Vec3 base, Vec3 eye) {
       double distance = mc.player.distanceTo(entity);
 
-      double near = MathHelper.clamp((distance - 2.5) / 1.5, 0.0, 1.0);
-      double mid = MathHelper.clamp((distance - 4.0) / 8.0, 0.0, 1.0);
-      double far = MathHelper.clamp((distance - 12.0) / 13.0, 0.0, 1.0);
+      double near = Mth.clamp((distance - 2.5) / 1.5, 0.0, 1.0);
+      double mid = Mth.clamp((distance - 4.0) / 8.0, 0.0, 1.0);
+      double far = Mth.clamp((distance - 12.0) / 13.0, 0.0, 1.0);
 
       double midSmooth = mid * mid * (3.0 - 2.0 * mid);
       double farSmooth = far * far * (3.0 - 2.0 * far);
 
       double factor = 0.62 - 0.07 * near + 0.30 * midSmooth + 0.20 * farSmooth;
 
-      double delta = base.y + entity.getHeight() * 0.5 - eye.y;
+      double delta = base.y + entity.getBbHeight() * 0.5 - eye.y;
       if (distance > 0.001) {
-         factor -= MathHelper.clamp(delta / distance * 0.15 * near, -0.15, 0.15);
+         factor -= Mth.clamp(delta / distance * 0.15 * near, -0.15, 0.15);
       }
 
-      factor = MathHelper.clamp(factor, 0.2, 1.15);
+      factor = Mth.clamp(factor, 0.2, 1.15);
 
-      return new Vec3d(base.x, base.y + entity.getHeight() * factor, base.z);
+      return new Vec3(base.x, base.y + entity.getBbHeight() * factor, base.z);
    }
 
    private double wrapAngle(double angle) {
@@ -578,13 +578,13 @@ public class AimAssistModule extends Module {
 
    @PriorityAnnotation
    public void onLook(RotationLookEvent var1) {
-      if (!this.isMode("Нейро") || target == null || mc.player == null || mc.world == null) {
+      if (!this.isMode("Нейро") || target == null || mc.player == null || mc.level == null) {
          this.resetNeuroMotion();
       } else if (!this.isValidTarget(target)) {
          target = null;
          this.resetNeuroMotion();
       } else if (this.onlyHelpToInput.getValue()
-              && RayTraceUtil.rayTraceEntity(mc.player.getYaw(), mc.player.getPitch(), 3.0, target)) {
+              && RayTraceUtil.rayTraceEntity(mc.player.getYRot(), mc.player.getXRot(), 3.0, target)) {
          this.mouseVelocityX *= 0.55;
          this.mouseVelocityY *= 0.55;
       } else {
@@ -602,13 +602,13 @@ public class AimAssistModule extends Module {
 
          this.updateNeuroAimPoint(target, var2);
          if (var2 >= this.reactionUntil) {
-            Vec3d var4 = target.getEntityPos()
-                    .add(this.aimOffsetX, (double)target.getHeight() * this.aimOffsetY, this.aimOffsetZ)
-                    .subtract(mc.player.getEyePos());
+            Vec3 var4 = target.position()
+                    .add(this.aimOffsetX, (double)target.getBbHeight() * this.aimOffsetY, this.aimOffsetZ)
+                    .subtract(mc.player.getEyePosition());
             float var5 = (float)Math.toDegrees(Math.atan2(-var4.x, var4.z));
-            float var6 = (float)MathHelper.clamp(-Math.toDegrees(Math.atan2(var4.y, Math.hypot(var4.x, var4.z))), -90.0, 90.0);
-            double var7 = (double)MathHelper.wrapDegrees(var5 - mc.player.getYaw());
-            double var9 = (double)(var6 - mc.player.getPitch());
+            float var6 = (float)Mth.clamp(-Math.toDegrees(Math.atan2(var4.y, Math.hypot(var4.x, var4.z))), -90.0, 90.0);
+            double var7 = (double)Mth.wrapDegrees(var5 - mc.player.getYRot());
+            double var9 = (double)(var6 - mc.player.getXRot());
             double var11 = Math.hypot(var7, var9);
             if (var11 < 0.08) {
                this.mouseVelocityX *= 0.62;
@@ -618,12 +618,12 @@ public class AimAssistModule extends Module {
                double var15 = Math.max(1.0E-4, (double)GcdHelper.getGCDValue());
                double var17 = var7 / var15;
                double var19 = var9 / var15;
-               double var21 = MathHelper.clamp(var11 / 35.0, 0.18, 1.0);
+               double var21 = Mth.clamp(var11 / 35.0, 0.18, 1.0);
                var21 = var21 * var21 * (3.0 - 2.0 * var21);
-               double var23 = MathHelper.clamp(var11 / 8.0, 0.22, 1.0);
+               double var23 = Mth.clamp(var11 / 8.0, 0.22, 1.0);
                double var25 = (0.07 + 0.21 * var21) * var23 * (1.0 - var13 * 0.28);
                double var27 = (double)this.neuroMaxMouse.getValue().floatValue() * (0.45 + var21 * 0.75);
-               if (mc.player.handSwingProgress > 0.0F) {
+               if (mc.player.getSwingAnimation(1.0F) > 0.0F) {
                   var25 *= (double)this.attackSpeedBoost.getValue().floatValue();
                   var27 *= 1.25;
                }
@@ -632,12 +632,12 @@ public class AimAssistModule extends Module {
                double var31 = this.useNoise.getValue() ? (double)this.noiseStrength.getValue().floatValue() * 0.035 * var13 : 0.0;
                double var33 = (Math.sin(var29 * 7.1) + Math.cos(var29 * 3.7)) * var31;
                double var35 = (Math.cos(var29 * 6.4) - Math.sin(var29 * 2.9)) * var31;
-               double var37 = MathHelper.clamp(var11 / 90.0, 0.0, 1.0) * var13;
+               double var37 = Mth.clamp(var11 / 90.0, 0.0, 1.0) * var13;
                var17 += Math.signum(var7) * var37 * 0.65;
                var19 += Math.signum(var9) * var37 * 0.35;
-               double var39 = MathHelper.clamp((double)(var2 - this.neuroCurveStart) / 520.0, 0.0, 1.0);
+               double var39 = Mth.clamp((double)(var2 - this.neuroCurveStart) / 520.0, 0.0, 1.0);
                double var41 = Math.sin(var39 * Math.PI);
-               double var43 = var41 * this.neuroCurveStrength * var13 * MathHelper.clamp(var11 / 22.0, 0.0, 1.0);
+               double var43 = var41 * this.neuroCurveStrength * var13 * Mth.clamp(var11 / 22.0, 0.0, 1.0);
                if (var11 > 0.001) {
                   var17 += -var9 / var11 * var43 * this.neuroCurveSide;
                   var19 += var7 / var11 * var43 * 0.42 * this.neuroCurveSide;
@@ -652,8 +652,8 @@ public class AimAssistModule extends Module {
                this.mouseVelocityY = this.mouseVelocityY
                        + ThreadLocalRandom.current().nextDouble((double)(-this.speedRandomness.getValue()), (double)this.speedRandomness.getValue().floatValue())
                        * var13;
-               double var47 = MathHelper.clamp(this.mouseVelocityX + var33, -var27, var27);
-               double var49 = MathHelper.clamp(this.mouseVelocityY + var35, -var27, var27);
+               double var47 = Mth.clamp(this.mouseVelocityX + var33, -var27, var27);
+               double var49 = Mth.clamp(this.mouseVelocityY + var35, -var27, var27);
                var1.setYaw(var1.getYaw() + var47);
                var1.setPitch(var1.getPitch() + var49);
             }
@@ -664,7 +664,7 @@ public class AimAssistModule extends Module {
    private void updateNeuroAimPoint(LivingEntity var1, long var2) {
       if (var2 >= this.nextAimPointUpdate) {
          double var4 = (double)this.neuroHumanity.getValue().floatValue();
-         double var6 = (double)var1.getWidth() * 0.5;
+         double var6 = (double)var1.getBbWidth() * 0.5;
          this.aimOffsetX = ThreadLocalRandom.current().nextDouble(-var6, var6) * 0.55 * var4;
          this.aimOffsetY = ThreadLocalRandom.current().nextDouble(0.38, 0.82);
          this.aimOffsetZ = ThreadLocalRandom.current().nextDouble(-var6, var6) * 0.55 * var4;
@@ -685,7 +685,7 @@ public class AimAssistModule extends Module {
    // ==================== ТАРГЕТИНГ (порт из AimAssist.java) ====================
 
    private LivingEntity findTarget() {
-      if (mc.player == null || mc.world == null) {
+      if (mc.player == null || mc.level == null) {
          return null;
       }
 
@@ -702,13 +702,13 @@ public class AimAssistModule extends Module {
       double cosLimit = Math.cos(Math.toRadians(halfFov));
       String priority = this.currentPriority();
 
-      Vec3d eye = mc.player.getEyePos();
-      Vec3d look = mc.player.getRotationVec(1.0F).normalize();
+      Vec3 eye = mc.player.getEyePosition();
+      Vec3 look = mc.player.getViewVector(1.0F).normalize();
 
       LivingEntity best = null;
       double bestScore = Double.MAX_VALUE;
 
-      for (Entity entity : mc.world.getEntities()) {
+      for (Entity entity : mc.level.entitiesForRendering()) {
          if (!(entity instanceof LivingEntity living)) {
             continue;
          }
@@ -722,12 +722,12 @@ public class AimAssistModule extends Module {
             continue;
          }
 
-         Vec3d to = living.getEntityPos()
-                 .add(0.0, (double)living.getHeight() * 0.78, 0.0)
+         Vec3 to = living.position()
+                 .add(0.0, (double)living.getBbHeight() * 0.78, 0.0)
                  .subtract(eye)
                  .normalize();
 
-         double dot = look.dotProduct(to);
+         double dot = look.dot(to);
          if (dot < cosLimit) {
             continue;
          }
@@ -736,7 +736,7 @@ public class AimAssistModule extends Module {
             continue;
          }
 
-         double angle = Math.toDegrees(Math.acos(MathHelper.clamp(dot, -1.0, 1.0)));
+         double angle = Math.toDegrees(Math.acos(Mth.clamp(dot, -1.0, 1.0)));
          double score;
          if ("Здоровье".equalsIgnoreCase(priority)) {
             score = (double)(living.getHealth() + living.getAbsorptionAmount());
@@ -769,15 +769,15 @@ public class AimAssistModule extends Module {
          return false;
       }
 
-      Vec3d eye = mc.player.getEyePos();
-      Vec3d to = entity.getEntityPos()
-              .add(0.0, (double)entity.getHeight() * 0.78, 0.0)
+      Vec3 eye = mc.player.getEyePosition();
+      Vec3 to = entity.position()
+              .add(0.0, (double)entity.getBbHeight() * 0.78, 0.0)
               .subtract(eye)
               .normalize();
-      Vec3d look = mc.player.getRotationVec(1.0F).normalize();
+      Vec3 look = mc.player.getViewVector(1.0F).normalize();
       double cosLimit = Math.cos(Math.toRadians(this.fov.getValue() / 2.0));
 
-      return look.dotProduct(to) >= cosLimit;
+      return look.dot(to) >= cosLimit;
    }
 
    private boolean isValidTarget(LivingEntity entity) {
@@ -785,11 +785,11 @@ public class AimAssistModule extends Module {
    }
 
    private boolean isBaseValid(LivingEntity entity) {
-      if (entity == null || mc.player == null || mc.world == null) {
+      if (entity == null || mc.player == null || mc.level == null) {
          return false;
       }
 
-      if (entity == mc.player || entity instanceof ClientPlayerEntity) {
+      if (entity == mc.player || entity instanceof LocalPlayer) {
          return false;
       }
 
@@ -797,7 +797,7 @@ public class AimAssistModule extends Module {
          return false;
       }
 
-      if (entity instanceof ArmorStandEntity || entity.isInvulnerable()) {
+      if (entity instanceof ArmorStand || entity.isInvulnerable()) {
          return false;
       }
 
@@ -805,12 +805,12 @@ public class AimAssistModule extends Module {
          return false;
       }
 
-      boolean hasArmor = entity.getArmorVisibility() > 0.0F;
+      boolean hasArmor = entity.getArmorCoverPercentage() > 0.0F;
       if (this.armorOnly.getValue() && !hasArmor) {
          return false;
       }
 
-      if (entity instanceof PlayerEntity playerEntity) {
+      if (entity instanceof Player playerEntity) {
          if (!this.player.getValue()) {
             return false;
          }
@@ -839,15 +839,15 @@ public class AimAssistModule extends Module {
    }
 
    private boolean isBlocked(LivingEntity entity) {
-      if (mc.player == null || mc.world == null) {
+      if (mc.player == null || mc.level == null) {
          return true;
       }
 
-      Vec3d from = mc.player.getEyePos();
-      Vec3d to = entity.getEntityPos().add(0.0, (double)entity.getHeight() * 0.6, 0.0);
+      Vec3 from = mc.player.getEyePosition();
+      Vec3 to = entity.position().add(0.0, (double)entity.getBbHeight() * 0.6, 0.0);
 
       HitResult result = RayTraceUtil.traceBlock(
-              from, to, RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE
+              from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE
       );
 
       return result != null && result.getType() == HitResult.Type.BLOCK;
@@ -859,8 +859,8 @@ public class AimAssistModule extends Module {
       }
 
       if (this.conditions.getValue("Не целить в инвентаре ")
-              && mc.currentScreen != null
-              && !(mc.currentScreen instanceof ClickGuiScreen)) {
+              && mc.gui.screen() != null
+              && !(mc.gui.screen() instanceof ClickGuiScreen)) {
          return false;
       }
 

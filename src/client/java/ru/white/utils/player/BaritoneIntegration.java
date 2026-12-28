@@ -10,8 +10,8 @@ import java.util.ArrayList;
 import java.util.List;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.block.Block;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.Block;
 
 @Environment(EnvType.CLIENT)
 public final class BaritoneIntegration {
@@ -43,7 +43,7 @@ public final class BaritoneIntegration {
          attempted = true;
 
          try {
-            ClassLoader var0 = MoluchClient.class.getClassLoader();
+            ClassLoader var0 = ru.white.utils.player.BaritoneIntegration.MoluchClient.class.getClassLoader();
             Class var1 = Class.forName(API + ".BaritoneAPI", true, var0);
             Class var2 = Class.forName(API + ".IBaritoneProvider", true, var0);
             Class var3 = Class.forName(API + ".IBaritone", true, var0);

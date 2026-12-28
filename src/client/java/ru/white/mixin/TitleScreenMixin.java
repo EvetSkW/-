@@ -4,8 +4,8 @@ import ru.white.MoluchClient;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.TitleScreen;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.TitleScreen;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -23,7 +23,7 @@ public class TitleScreenMixin {
    )
    private void onInit(CallbackInfo var1) {
       if (!MoluchClient.get().moduleManager().get(UnHookModule.class).isEnabled()) {
-         MinecraftClient.getInstance().setScreen(new MainMenuScreen());
+         Minecraft.getInstance().gui.setScreen(new MainMenuScreen());
       }
    }
 }

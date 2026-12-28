@@ -1,14 +1,7 @@
 package ru.white.mixin;
 
-import net.minecraft.client.gui.Click;
-import net.minecraft.client.input.KeyInput;
 import ru.white.MoluchClient;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.ChatScreen;
-import net.minecraft.client.gui.widget.TextFieldWidget;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -20,11 +13,18 @@ import ru.white.module.impl.utils.UnHookModule;
 
 import java.util.Collections;
 import java.util.List;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 
 @Mixin(ChatScreen.class)
 public class ChatScreenMixin {
    @Shadow
-   protected TextFieldWidget chatField;
+   protected EditBox input;
 
    @Unique
    private List<String> suggestions = Collections.emptyList();
@@ -38,7 +38,7 @@ public class ChatScreenMixin {
    @Unique
    private static final int LINE_H = 12;
 
-   @Inject(method = "sendMessage", at = @At("HEAD"), cancellable = true)
+   @Inject(method = "handleChatInput", at = @At("HEAD"), cancellable = true)
    private void interceptMessage(String message, boolean addToHistory, CallbackInfo ci) {
       if (message.isEmpty()) return;
 
@@ -72,13 +72,13 @@ public class ChatScreenMixin {
    }
 
    @Inject(method = "render", at = @At("TAIL"))
-   private void renderSuggestions(DrawContext context, int mouseX, int mouseY, float delta, CallbackInfo ci) {
+   private void renderSuggestions(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta, CallbackInfo ci) {
       boxCount = 0;
       if (UnHookModule.unhooked) {
          suggestions = Collections.emptyList();
          return;
       }
-      String text = chatField.getText();
+      String text = input.getValue();
       char prefix = MoluchClient.get().commandManager().getPrefix();
       if (text.isEmpty() || text.charAt(0) != prefix) {
          suggestions = Collections.emptyList();
@@ -88,16 +88,16 @@ public class ChatScreenMixin {
       if (suggestions.isEmpty()) return;
 
       if (selected >= suggestions.size()) selected = 0;
-      TextRenderer tr = MinecraftClient.getInstance().textRenderer;
+      Font tr = Minecraft.getInstance().font;
       int count = Math.min(suggestions.size(), 10);
       int width = 0;
       for (int i = 0; i < count; i++) {
-         width = Math.max(width, tr.getWidth(suggestions.get(i)));
+         width = Math.max(width, tr.width(suggestions.get(i)));
       }
       width += 6;
       int boxH = count * LINE_H;
-      int x = chatField.getX() - 2;
-      int y = chatField.getY() - boxH - 1;
+      int x = input.getX() - 2;
+      int y = input.getY() - boxH - 1;
       boxX = x;
       boxY = y;
       boxW = width;
@@ -109,25 +109,25 @@ public class ChatScreenMixin {
          int ly = y + i * LINE_H;
          boolean sel = i == selected;
          if (sel) context.fill(x, ly, x + width, ly + LINE_H, 0x55FFFFFF);
-         context.drawText(tr, suggestions.get(i), x + 3, ly + 2,
+         context.text(tr, suggestions.get(i), x + 3, ly + 2,
                  sel ? 0xFFFFFF55 : 0xFFBBBBBB, false);
       }
    }
 
    @Inject(method = "keyPressed", at = @At("HEAD"), cancellable = true)
-   private void keyPressed(KeyInput input, CallbackInfoReturnable<Boolean> cir) {
+   private void keyPressed(KeyEvent input, CallbackInfoReturnable<Boolean> cir) {
       if (UnHookModule.unhooked || suggestions.isEmpty()) return;
       int n = suggestions.size();
-      switch (input.getKeycode()) {
-         case GLFW.GLFW_KEY_TAB -> {
+      switch (input.input()) {
+         case InputConstants.KEY_TAB -> {
             apply(suggestions.get(Math.min(selected, n - 1)));
             cir.setReturnValue(true);
          }
-         case GLFW.GLFW_KEY_UP -> {
+         case InputConstants.KEY_UP -> {
             selected = (selected - 1 + n) % n;
             cir.setReturnValue(true);
          }
-         case GLFW.GLFW_KEY_DOWN -> {
+         case InputConstants.KEY_DOWN -> {
             selected = (selected + 1) % n;
             cir.setReturnValue(true);
          }
@@ -136,7 +136,7 @@ public class ChatScreenMixin {
    }
 
    @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
-   private void mouseClicked(Click click, boolean doubled, CallbackInfoReturnable<Boolean> cir) {
+   private void mouseClicked(MouseButtonEvent click, boolean doubled, CallbackInfoReturnable<Boolean> cir) {
       if (UnHookModule.unhooked) return;
       int button = click.button();
       double mouseX = click.x();
@@ -154,8 +154,8 @@ public class ChatScreenMixin {
 
    @Unique
    private void apply(String suggestion) {
-      chatField.setText(suggestion);
-      chatField.setCursorToEnd(false);
+      input.setValue(suggestion);
+      input.moveCursorToEnd(false);
       selected = 0;
    }
 }

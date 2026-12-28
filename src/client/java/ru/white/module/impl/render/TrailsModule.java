@@ -1,5 +1,6 @@
 package ru.white.module.impl.render;
 
+import ru.white.utils.render.StagedImmediateRenderer;
 import ru.white.MoluchClient;
 import ru.white.alt.AccountData;
 import ru.white.alt.AltManager;
@@ -20,11 +21,15 @@ import ru.white.module.api.settings.impl.ModeSetting;
 import ru.white.utils.MinecraftAccessor;
 import ru.white.utils.math.ColorUtils;
 
-import com.mojang.blaze3d.pipeline.BlendFunction;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.pipeline.RenderPipeline.Snippet;
-import com.mojang.blaze3d.platform.DepthTestFunction;
-import com.mojang.blaze3d.vertex.VertexFormat.DrawMode;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline.Snippet;
+import com.mojang.renderpearl.api.pipeline.CompareOp;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import com.mojang.math.Axis;
 import java.awt.Color;
 import java.util.ArrayList;
 import java.util.List;
@@ -32,21 +37,14 @@ import java.util.Random;
 import java.util.function.Function;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.RenderSetup;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.render.VertexConsumerProvider.Immediate;
-import net.minecraft.client.util.BufferAllocator;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.rendertype.RenderSetup;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.Mth;
 import net.minecraft.util.Util;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.RotationAxis;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -76,15 +74,15 @@ public class TrailsModule extends Module implements ModulePreview {
    private static final int[] GROUP_SIZES = new int[]{11, 23, 32, 16, 32};
    static final List<Identifier> DASH_TEXTURES = new ArrayList<>();
    static final List<List<Identifier>> DASH_ANIM_GROUPS = new ArrayList<>();
-   private static final Identifier BLOOM_TEX = Identifier.of("client", "textures/particles/glow.png");
+   private static final Identifier BLOOM_TEX = Identifier.fromNamespaceAndPath("client", "textures/particles/glow.png");
    private static final RenderPipeline SPARK_PIPELINE;
-   private static final RenderLayer SPARK_LAYER;
+   private static final RenderType SPARK_LAYER;
    private static final RenderPipeline CUBIC_PIPELINE;
-   private static final Function<Identifier, RenderLayer> CUBIC_LAYER;
+   private static final Function<Identifier, RenderType> CUBIC_LAYER;
    private final List<TrailsModule.iiliilliliilliliilliliillilliililliililiililli> cubics = new ArrayList<>();
    private final List<TrailsModule.iiliilliliilliliilliliillilliililliililiililli> filteredCache = new ArrayList<>();
    final Random rng = new Random(1234567891L);
-   private final BufferAllocator allocator = new BufferAllocator(262144);
+   private final StagedImmediateRenderer allocator = new StagedImmediateRenderer(262144);
    private final Vector3f renderRight = new Vector3f();
    private final Vector3f renderUp = new Vector3f();
    private final Quaternionf bloomRotCache = new Quaternionf();
@@ -149,12 +147,12 @@ public class TrailsModule extends Module implements ModulePreview {
       if (this.previewEntity != null) {
          double var2 = (double)var1.elapsedMs() / 4000.0 * Math.PI * 2.0;
          double var4 = 1.6;
-         Vec3d var6 = var1.anchor();
-         this.previewEntity.setPosition(var6.x + Math.cos(var2) * var4, var6.y, var6.z + Math.sin(var2) * var4);
+         Vec3 var6 = var1.anchor();
+         this.previewEntity.setPos(var6.x + Math.cos(var2) * var4, var6.y, var6.z + Math.sin(var2) * var4);
          float var7 = (float)Math.toDegrees(var2);
-         this.previewEntity.setYaw(var7);
-         this.previewEntity.setBodyYaw(var7);
-         this.previewEntity.setHeadYaw(var7);
+         this.previewEntity.setYRot(var7);
+         this.previewEntity.setYBodyRot(var7);
+         this.previewEntity.setYHeadRot(var7);
       }
    }
 
@@ -211,7 +209,7 @@ public class TrailsModule extends Module implements ModulePreview {
                }
             }
 
-            float var18 = mc.gameRenderer.getCamera().getPitch();
+            float var18 = mc.gameRenderer.mainCamera().xRot();
             boolean var21 = this.motionSmooth.getValue();
             int var22 = this.filteredCache.size();
 
@@ -231,9 +229,9 @@ public class TrailsModule extends Module implements ModulePreview {
             double var24 = this.prevY;
             double var12 = this.prevZ;
             double var14 = this.moveLerp.getValue().doubleValue();
-            this.prevX = MathHelper.lerp(var14, this.prevX, mc.player.getX());
-            this.prevY = MathHelper.lerp(var14, this.prevY, mc.player.getY());
-            this.prevZ = MathHelper.lerp(var14, this.prevZ, mc.player.getZ());
+            this.prevX = Mth.lerp(var14, this.prevX, mc.player.getX());
+            this.prevY = Mth.lerp(var14, this.prevY, mc.player.getY());
+            this.prevZ = Mth.lerp(var14, this.prevZ, mc.player.getZ());
             this.spawnFor(mc.player, var23, var24, var12);
             this.tickPreviewTrail(var14);
          }
@@ -252,9 +250,9 @@ public class TrailsModule extends Module implements ModulePreview {
          double var3 = this.previewPrevX;
          double var5 = this.previewPrevY;
          double var7 = this.previewPrevZ;
-         this.previewPrevX = MathHelper.lerp(var1, this.previewPrevX, this.previewEntity.getX());
-         this.previewPrevY = MathHelper.lerp(var1, this.previewPrevY, this.previewEntity.getY());
-         this.previewPrevZ = MathHelper.lerp(var1, this.previewPrevZ, this.previewEntity.getZ());
+         this.previewPrevX = Mth.lerp(var1, this.previewPrevX, this.previewEntity.getX());
+         this.previewPrevY = Mth.lerp(var1, this.previewPrevY, this.previewEntity.getY());
+         this.previewPrevZ = Mth.lerp(var1, this.previewPrevZ, this.previewEntity.getZ());
          this.spawnFor(this.previewEntity, var3, var5, var7);
       }
    }
@@ -266,7 +264,7 @@ public class TrailsModule extends Module implements ModulePreview {
          double var12 = var1.getZ() - var6;
          if (!(var8 * var8 + var12 * var12 < 0.0064)) {
             double var14 = Math.sqrt(var8 * var8 + var10 * var10 + var12 * var12);
-            int var16 = (int)MathHelper.clamp((float)(var14 / 0.4F), 1.0F, 16.0F);
+            int var16 = (int)Mth.clamp((float)(var14 / 0.4F), 1.0F, 16.0F);
 
             for (int var17 = 0; var17 < var16; var17++) {
                int var18 = (int)((float)(550 + this.rng.nextInt(300)) * this.dashLength.getValue());
@@ -289,15 +287,15 @@ public class TrailsModule extends Module implements ModulePreview {
          float var4 = this.lightAnim;
          int var5 = this.filteredCache.size();
          long var6 = System.currentTimeMillis();
-         MatrixStack var8 = var1.getMatrixStack();
-         Vec3d var9 = mc.getEntityRenderDispatcher().camera.getCameraPos();
+         PoseStack var8 = var1.getMatrixStack();
+         Vec3 var9 = mc.getEntityRenderDispatcher().camera.position();
          double var10 = var9.x;
          double var12 = var9.y;
          double var14 = var9.z;
-         Immediate var16 = VertexConsumerProvider.immediate(this.allocator);
-         float var17 = mc.gameRenderer.getCamera().getYaw();
-         float var18 = mc.gameRenderer.getCamera().getPitch();
-         Quaternionf var19 = mc.gameRenderer.getCamera().getRotation();
+         StagedImmediateRenderer var16 = this.allocator;
+         float var17 = mc.gameRenderer.mainCamera().yRot();
+         float var18 = mc.gameRenderer.mainCamera().xRot();
+         Quaternionf var19 = mc.gameRenderer.mainCamera().rotation();
          var19.transform(this.renderRight.set(1.0F, 0.0F, 0.0F));
          var19.transform(this.renderUp.set(0.0F, 1.0F, 0.0F));
          this.bloomRotCache.identity().rotateY((float)Math.toRadians((double)(-var17))).rotateX((float)Math.toRadians((double)var18));
@@ -309,20 +307,20 @@ public class TrailsModule extends Module implements ModulePreview {
                float var23 = var21.alphaAnim * var3;
                float var24 = 4.224F * var23 * 0.3F;
                int var25 = var21.color;
-               var8.push();
+               var8.pushPose();
                var8.translate(var21.getRenderX(var2) - var10, var21.getRenderY(var2) - var12, var21.getRenderZ(var2) - var14);
                this.applyBodyRotation(var8, var21.rotate, var17, var18);
                var8.scale(-0.1F, -0.1F, 0.1F);
                drawTexQuad(
                   var16.getBuffer(CUBIC_LAYER.apply(var22)),
-                  var8.peek().getPositionMatrix(),
+                  var8.last().pose(),
                   -var24,
                   -var24,
                   var24,
                   var24,
                   ColorUtils.multDark(ColorUtils.overCol(var25, -1, 0.4F), var23)
                );
-               var8.pop();
+               var8.popPose();
             }
          }
 
@@ -335,11 +333,11 @@ public class TrailsModule extends Module implements ModulePreview {
             float var36 = 1.0F - var33.cachedTimePC;
             int var26 = var33.color;
             int var27 = ColorUtils.overCol(var26, -1, 0.18F);
-            var8.push();
+            var8.pushPose();
             var8.translate(var33.getRenderX(var2) - var10, var33.getRenderY(var2) - var12, var33.getRenderZ(var2) - var14);
-            var8.multiply(this.bloomRotCache);
+            var8.rotate(this.bloomRotCache);
             var8.scale(-0.1F, -0.1F, 0.1F);
-            Matrix4f var28 = var8.peek().getPositionMatrix();
+            Matrix4f var28 = var8.last().pose();
             drawTexQuad(var31, var28, -var35 * 6.0F, -var35 * 6.0F, var35 * 6.0F, var35 * 6.0F, ColorUtils.swapAlpha(var27, 15.0F * var34));
             drawTexQuad(var31, var28, -var35 * 2.2F, -var35 * 2.2F, var35 * 2.2F, var35 * 2.2F, ColorUtils.swapAlpha(var27, 70.0F * var34));
             drawTexQuad(var31, var28, -var35 * 1.1F, -var35 * 1.1F, var35 * 1.1F, var35 * 1.1F, ColorUtils.swapAlpha(var27, 140.0F * var34));
@@ -351,20 +349,20 @@ public class TrailsModule extends Module implements ModulePreview {
                );
             }
 
-            var8.pop();
+            var8.popPose();
          }
 
-         var16.draw();
+         var16.endBatch();
       }
    }
 
-   private void applyBodyRotation(MatrixStack var1, float[] var2, float var3, float var4) {
+   private void applyBodyRotation(PoseStack var1, float[] var2, float var3, float var4) {
       if (this.rotateMode.is("Движение")) {
-         var1.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(-var2[0]));
-         var1.multiply(RotationAxis.POSITIVE_X.rotationDegrees(var2[1]));
+         var1.rotate(Axis.YP.rotationDegrees(-var2[0]));
+         var1.rotate(Axis.XP.rotationDegrees(var2[1]));
       } else {
-         var1.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(-var3));
-         var1.multiply(RotationAxis.POSITIVE_X.rotationDegrees(var4));
+         var1.rotate(Axis.YP.rotationDegrees(-var3));
+         var1.rotate(Axis.XP.rotationDegrees(var4));
       }
    }
 
@@ -379,10 +377,10 @@ public class TrailsModule extends Module implements ModulePreview {
       float var16 = var3.x * var4;
       float var17 = var3.y * var4;
       float var18 = var3.z * var4;
-      var0.vertex(var1, var5 - var13 + var16, var6 - var14 + var17, var7 - var15 + var18).color(var9, var10, var11, var12);
-      var0.vertex(var1, var5 + var13 + var16, var6 + var14 + var17, var7 + var15 + var18).color(var9, var10, var11, var12);
-      var0.vertex(var1, var5 + var13 - var16, var6 + var14 - var17, var7 + var15 - var18).color(var9, var10, var11, var12);
-      var0.vertex(var1, var5 - var13 - var16, var6 - var14 - var17, var7 - var15 - var18).color(var9, var10, var11, var12);
+      var0.addVertex(var1, var5 - var13 + var16, var6 - var14 + var17, var7 - var15 + var18).setColor(var9, var10, var11, var12);
+      var0.addVertex(var1, var5 + var13 + var16, var6 + var14 + var17, var7 + var15 + var18).setColor(var9, var10, var11, var12);
+      var0.addVertex(var1, var5 + var13 - var16, var6 + var14 - var17, var7 + var15 - var18).setColor(var9, var10, var11, var12);
+      var0.addVertex(var1, var5 - var13 - var16, var6 - var14 - var17, var7 - var15 - var18).setColor(var9, var10, var11, var12);
    }
 
    private static void drawTexQuad(VertexConsumer var0, Matrix4f var1, float var2, float var3, float var4, float var5, int var6) {
@@ -390,10 +388,10 @@ public class TrailsModule extends Module implements ModulePreview {
       int var8 = var6 >> 8 & 0xFF;
       int var9 = var6 & 0xFF;
       int var10 = var6 >> 24 & 0xFF;
-      var0.vertex(var1, var2, var3, 0.0F).color(var7, var8, var9, var10).texture(0.0F, 1.0F);
-      var0.vertex(var1, var4, var3, 0.0F).color(var7, var8, var9, var10).texture(1.0F, 1.0F);
-      var0.vertex(var1, var4, var5, 0.0F).color(var7, var8, var9, var10).texture(1.0F, 0.0F);
-      var0.vertex(var1, var2, var5, 0.0F).color(var7, var8, var9, var10).texture(0.0F, 0.0F);
+      var0.addVertex(var1, var2, var3, 0.0F).setColor(var7, var8, var9, var10).setUv(0.0F, 1.0F);
+      var0.addVertex(var1, var4, var3, 0.0F).setColor(var7, var8, var9, var10).setUv(1.0F, 1.0F);
+      var0.addVertex(var1, var4, var5, 0.0F).setColor(var7, var8, var9, var10).setUv(1.0F, 0.0F);
+      var0.addVertex(var1, var2, var5, 0.0F).setColor(var7, var8, var9, var10).setUv(0.0F, 0.0F);
    }
 
    int getDashColor() {
@@ -409,43 +407,43 @@ public class TrailsModule extends Module implements ModulePreview {
 
    static {
       for (int var0 = 1; var0 <= 21; var0++) {
-         DASH_TEXTURES.add(Identifier.of("client", "textures/dash_cubes/dashcubic" + var0 + ".png"));
+         DASH_TEXTURES.add(Identifier.fromNamespaceAndPath("client", "textures/dash_cubes/dashcubic" + var0 + ".png"));
       }
 
       for (int var3 = 1; var3 <= GROUP_SIZES.length; var3++) {
          ArrayList var1 = new ArrayList();
 
          for (int var2 = 1; var2 <= GROUP_SIZES[var3 - 1]; var2++) {
-            var1.add(Identifier.of("client", "textures/dash_cubes/group_dashs/group" + var3 + "/dashcubic" + var2 + ".png"));
+            var1.add(Identifier.fromNamespaceAndPath("client", "textures/dash_cubes/group_dashs/group" + var3 + "/dashcubic" + var2 + ".png"));
          }
 
          DASH_ANIM_GROUPS.add(var1);
       }
 
       SPARK_PIPELINE = RenderPipelines.register(
-         RenderPipeline.builder(new Snippet[]{RenderPipelines.POSITION_COLOR_SNIPPET})
-            .withLocation(Identifier.of("client", "pipeline/trails/spark"))
-            .withVertexFormat(VertexFormats.POSITION_COLOR, DrawMode.QUADS)
+         ru.white.utils.render.RenderPipelineFactory.builder(new Snippet[]{ru.white.utils.render.RenderPipelineFactory.DEBUG_FILLED_SNIPPET})
+            .withLocation(Identifier.fromNamespaceAndPath("client", "pipeline/trails/spark"))
+            .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, PrimitiveTopology.QUADS)
             .withCull(false)
-            .withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST)
+            .withDepthTestFunction(CompareOp.LESS_THAN_OR_EQUAL)
             .withDepthWrite(false)
             .withBlend(BlendFunction.LIGHTNING)
             .build()
       );
-      SPARK_LAYER = RenderLayer.of("trails_spark", RenderSetup.builder(SPARK_PIPELINE).expectedBufferSize(16384).build());
+      SPARK_LAYER = RenderType.create("trails_spark", RenderSetup.builder(SPARK_PIPELINE).createRenderSetup());
       CUBIC_PIPELINE = RenderPipelines.register(
-         RenderPipeline.builder(new Snippet[]{RenderPipelines.POSITION_TEX_COLOR_SNIPPET})
-            .withLocation(Identifier.of("client", "pipeline/trails/cubic"))
-            .withVertexFormat(VertexFormats.POSITION_TEXTURE_COLOR, DrawMode.QUADS)
+         ru.white.utils.render.RenderPipelineFactory.builder(new Snippet[]{ru.white.utils.render.RenderPipelineFactory.GUI_TEXTURED_SNIPPET})
+            .withLocation(Identifier.fromNamespaceAndPath("client", "pipeline/trails/cubic"))
+            .withVertexFormat(DefaultVertexFormat.POSITION_TEX_COLOR, PrimitiveTopology.QUADS)
             .withCull(false)
-            .withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST)
+            .withDepthTestFunction(CompareOp.LESS_THAN_OR_EQUAL)
             .withDepthWrite(false)
             .withBlend(BlendFunction.LIGHTNING)
             .build()
       );
       CUBIC_LAYER = Util.memoize(
-         var0x -> RenderLayer.of(
-               "trails_cubic", RenderSetup.builder(CUBIC_PIPELINE).texture("Sampler0", var0x).translucent().expectedBufferSize(1536).build()
+         var0x -> RenderType.create(
+               "trails_cubic", RenderSetup.builder(CUBIC_PIPELINE).withTexture("Sampler0", var0x).sortOnUpload().createRenderSetup()
             )
       );
    }
@@ -466,7 +464,7 @@ public class TrailsModule extends Module implements ModulePreview {
          this.base = var2;
          this.color = TrailsModule.this.getDashColor();
          this.dashTexture = TrailsModule.this.new AltManager();
-         this.recomputeRotate(MinecraftAccessor.mc.gameRenderer.getCamera().getPitch());
+         this.recomputeRotate(MinecraftAccessor.mc.gameRenderer.mainCamera().xRot());
       }
 
       void recomputeRotate(float var1) {
@@ -548,7 +546,7 @@ public class TrailsModule extends Module implements ModulePreview {
       }
 
       void update(long var1) {
-         float var3 = MathHelper.clamp((float)(var1 - this.startTime) / 1000.0F, 0.0F, 1.0F);
+         float var3 = Mth.clamp((float)(var1 - this.startTime) / 1000.0F, 0.0F, 1.0F);
          this.dead = var3 >= 1.0F;
          this.cachedAlphaPC = 1.0F - var3;
          this.prevX = this.posX;
@@ -630,19 +628,19 @@ public class TrailsModule extends Module implements ModulePreview {
       MoluchClient(LivingEntity var1, float var2, float var3, int var4) {
          this.entityId = var1.getId();
          this.rMTime = var4;
-         this.yaw = var1.getYaw();
-         this.prevYaw = var1.lastYaw;
-         double var5 = -(var1.lastRenderX - var1.getX());
-         double var7 = -(var1.lastRenderY - var1.getY());
-         double var9 = -(var1.lastRenderZ - var1.getZ());
+         this.yaw = var1.getYRot();
+         this.prevYaw = var1.yRotO;
+         double var5 = -(var1.xOld - var1.getX());
+         double var7 = -(var1.yOld - var1.getY());
+         double var9 = -(var1.zOld - var1.getZ());
          this.motionX = var5;
          this.motionY = var7;
          this.motionZ = var9;
-         float var11 = var1.getHeight();
-         float var12 = var1.isSubmergedInWater() ? 2.4F : 1.0F;
-         this.posX = var1.lastRenderX - var5 * (double)var3 + -0.0875 + 0.175 * Math.random();
-         this.posY = var1.lastRenderY - var7 * (double)var3 + (double)(var11 / var12) / 3.0 + (double)(var11 / var12) / 4.0 * Math.random() * 2.7;
-         this.posZ = var1.lastRenderZ - var9 * (double)var3 + -0.0875 + 0.175 * Math.random();
+         float var11 = var1.getBbHeight();
+         float var12 = var1.isUnderWater() ? 2.4F : 1.0F;
+         this.posX = var1.xOld - var5 * (double)var3 + -0.0875 + 0.175 * Math.random();
+         this.posY = var1.yOld - var7 * (double)var3 + (double)(var11 / var12) / 3.0 + (double)(var11 / var12) / 4.0 * Math.random() * 2.7;
+         this.posZ = var1.zOld - var9 * (double)var3 + -0.0875 + 0.175 * Math.random();
          this.prevPosX = this.posX;
          this.prevPosY = this.posY;
          this.prevPosZ = this.posZ;
