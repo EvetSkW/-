@@ -427,6 +427,8 @@ public class MainMenuScreen extends Screen implements MinecraftAccessor {
    public boolean mouseClicked(MouseButtonEvent var1, boolean var2) {
       float var3 = (float)(var1.x() / (double)this.scaleFix);
       float var4 = (float)(var1.y() / (double)this.scaleFix);
+      this.lastMouseX = var3;
+      this.lastMouseY = var4;
       int var5 = var1.button();
       if (var5 == 0) {
          if (RenderMathUtils.isHovered(var3, var4, this.langBtnX, this.langBtnY, this.langBtnW, this.langBtnH)) {
@@ -440,7 +442,7 @@ public class MainMenuScreen extends Screen implements MinecraftAccessor {
          }
 
          for (MainMenuScreen.MoluchClient var7 : this.buttons) {
-            if (var7.isHovered()) {
+            if (var7.isHoveredAt(var3, var4)) {
                if (var7 == this.exitButton) {
                   this.exitSlideDragging = true;
                   this.updateExitSlideProgress();
@@ -652,6 +654,10 @@ public class MainMenuScreen extends Screen implements MinecraftAccessor {
          float var13 = var1 + var3 / 2.0F - MainMenuScreen.MENU_FONT.getWidth(var12, 7.5F) / 2.0F;
          MainMenuScreen.MENU_FONT
             .draw(var12, var13, MainMenuScreen.centeredTextY(var2, var4, 7.5F), 7.5F, var11);
+      }
+
+      public boolean isHoveredAt(double var1, double var3) {
+         return RenderMathUtils.isHovered((float)var1, (float)var3, this.lastX, this.lastY, this.lastW, this.lastH);
       }
 
       public boolean isHovered() {

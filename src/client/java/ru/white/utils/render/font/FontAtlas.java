@@ -71,7 +71,6 @@ public class FontAtlas {
          Optional var1 = Minecraft.getInstance().getResourceManager().getResource(this.jsonId);
          if (var1.isEmpty()) {
             DebugLog.print("Font JSON not found: " + this.jsonId);
-            this.loaded.set(true);
             return;
          }
 
@@ -86,7 +85,6 @@ public class FontAtlas {
          }
       } catch (Exception var10) {
          DebugLog.error("Failed to load font: " + this.jsonId, var10);
-         this.loaded.set(true);
       }
    }
 
