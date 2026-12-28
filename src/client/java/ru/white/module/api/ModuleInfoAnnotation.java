@@ -1,0 +1,27 @@
+package ru.white.module.api;
+
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
+
+@Retention(RetentionPolicy.RUNTIME)
+@Target({ElementType.TYPE})
+@Environment(EnvType.CLIENT)
+public @interface ModuleInfoAnnotation {
+   String name();
+
+   String desc() default "У модуля нету описания";
+
+   ModuleCategory category();
+
+   int key() default -1;
+
+   boolean autoEnabled() default false;
+
+   boolean allowDisable() default true;
+
+   boolean hidden() default false;
+}

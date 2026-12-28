@@ -1,0 +1,183 @@
+package ru.white.utils.render;
+
+import ru.white.MoluchClient;
+
+import com.mojang.blaze3d.buffers.GpuBufferSlice;
+import com.mojang.blaze3d.systems.CommandEncoder;
+import com.mojang.blaze3d.systems.RenderPass;
+import com.mojang.blaze3d.systems.RenderSystem;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.OptionalDouble;
+import java.util.OptionalInt;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
+import net.minecraft.client.MinecraftClient;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
+import org.joml.Vector4f;
+
+@Environment(EnvType.CLIENT)
+public final class RenderBatchManager {
+   private static final Vector4f COLOR_MODULATOR = new Vector4f(1.0F, 1.0F, 1.0F, 1.0F);
+   private static final Vector3f MODEL_OFFSET = new Vector3f(0.0F, 0.0F, 0.0F);
+   private static final Matrix4f TEXTURE_MATRIX = new Matrix4f();
+   private static final ArrayList<RenderBatchManager.MoluchClient> active = new ArrayList<>(8);
+   private static boolean enabled = false;
+
+   private RenderBatchManager() {
+   }
+
+   public static boolean isEnabled() {
+      return enabled;
+   }
+
+   public static void setEnabled(boolean var0) {
+      if (!var0) {
+         flushPending();
+      }
+
+      enabled = var0;
+   }
+
+   public static void register(RenderBatchManager.MoluchClient var0) {
+      if (!active.contains(var0)) {
+         active.add(var0);
+      }
+   }
+
+   // $VF: Could not verify finally blocks. A semaphore variable has been added to preserve control flow.
+   // Please report this to the Vineflower issue tracker, at https://github.com/Vineflower/vineflower/issues with a copy of the class file (if you have the rights to distribute it!)
+   public static void flushPending() {
+      if (!active.isEmpty()) {
+         RenderBatchManager.MoluchClient[] var0 = active.toArray(
+            new RenderBatchManager.MoluchClient[0]
+         );
+         active.clear();
+         Arrays.sort(var0, Comparator.comparingInt(RenderBatchManager.MoluchClient::batchLayer));
+         MinecraftClient var1 = MinecraftClient.getInstance();
+         if (var1 != null && var1.getFramebuffer() != null) {
+            CommandEncoder var21 = RenderSystem.getDevice().createCommandEncoder();
+
+            for (RenderBatchManager.MoluchClient var6 : var0) {
+               var6.uploadBatch(var21);
+            }
+
+            GpuBufferSlice var23 = writeDynamicTransforms();
+            boolean var17 = false /* VF: Semaphore variable */;
+
+            try {
+               var17 = true;
+               RenderPass var25 = var21.createRenderPass(
+                  () -> "client:2d_batch", var1.getFramebuffer().getColorAttachmentView(), OptionalInt.empty(), var1.getFramebuffer().getDepthAttachmentView(), OptionalDouble.empty()
+               );
+
+               try {
+                  RenderSystem.bindDefaultUniforms(var25);
+                  var25.setUniform("DynamicTransforms", var23);
+
+                  for (RenderBatchManager.MoluchClient var8 : var0) {
+                     var8.drawBatch(var25);
+                  }
+               } catch (Throwable var19) {
+                  if (var25 != null) {
+                     try {
+                        var25.close();
+                     } catch (Throwable var18) {
+                        var19.addSuppressed(var18);
+                     }
+                  }
+
+                  throw var19;
+               }
+
+               if (var25 != null) {
+                  var25.close();
+                  var17 = false;
+               } else {
+                  var17 = false;
+               }
+            } finally {
+               if (var17) {
+                  for (RenderBatchManager.MoluchClient var13 : var0) {
+                     var13.discardBatch();
+                  }
+               }
+            }
+
+            for (RenderBatchManager.MoluchClient var32 : var0) {
+               var32.discardBatch();
+            }
+         } else {
+            for (RenderBatchManager.MoluchClient var5 : var0) {
+               var5.discardBatch();
+            }
+         }
+      }
+   }
+
+   public static void drawImmediate(RenderBatchManager.MoluchClient var0) {
+      drawImmediate(var0, true);
+   }
+
+   public static void drawImmediate(RenderBatchManager.MoluchClient var0, boolean var1) {
+      MinecraftClient var2 = MinecraftClient.getInstance();
+      if (var2 != null && var2.getFramebuffer() != null) {
+         CommandEncoder var3 = RenderSystem.getDevice().createCommandEncoder();
+         if (var1) {
+            var0.uploadBatch(var3);
+         }
+
+         GpuBufferSlice var4 = writeDynamicTransforms();
+
+         try {
+            RenderPass var5 = var3.createRenderPass(
+               () -> "client:2d_immediate", var2.getFramebuffer().getColorAttachmentView(), OptionalInt.empty(), var2.getFramebuffer().getDepthAttachmentView(), OptionalDouble.empty()
+            );
+
+            try {
+               RenderSystem.bindDefaultUniforms(var5);
+               var5.setUniform("DynamicTransforms", var4);
+               var0.drawBatch(var5);
+            } catch (Throwable var13) {
+               if (var5 != null) {
+                  try {
+                     var5.close();
+                  } catch (Throwable var12) {
+                     var13.addSuppressed(var12);
+                  }
+               }
+
+               throw var13;
+            }
+
+            if (var5 != null) {
+               var5.close();
+            }
+         } finally {
+            var0.discardBatch();
+         }
+      } else {
+         var0.discardBatch();
+      }
+   }
+
+   private static GpuBufferSlice writeDynamicTransforms() {
+      return RenderSystem.getDynamicUniforms().write(RenderSystem.getModelViewMatrix(), COLOR_MODULATOR, MODEL_OFFSET, TEXTURE_MATRIX);
+   }
+
+   @Environment(EnvType.CLIENT)
+   public interface MoluchClient {
+      default int batchLayer() {
+         return 0;
+      }
+
+      void uploadBatch(CommandEncoder var1);
+
+      void drawBatch(RenderPass var1);
+
+      void discardBatch();
+   }
+}
+
