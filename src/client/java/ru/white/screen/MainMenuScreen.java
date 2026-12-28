@@ -214,7 +214,6 @@ public class MainMenuScreen extends Screen implements MinecraftAccessor {
       this.lastMouseX = (double)var2;
       this.lastMouseY = (double)var3;
       this.alpha.update();
-      this.renderOverlay(var1);
    }
 
    public void renderOverlay(GuiGraphicsExtractor var1) {

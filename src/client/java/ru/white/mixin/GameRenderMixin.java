@@ -34,6 +34,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import ru.white.module.impl.render.WorldTweaks;
 import ru.white.screen.HandEditorScreen;
+import ru.white.screen.MainMenuScreen;
 import ru.white.inventorypreset.InventoryPresetHud;
 import ru.white.utils.render.DrawUtils;
 import ru.white.module.impl.render.NoRenderModule;
@@ -68,6 +69,20 @@ public abstract class GameRenderMixin {
    private void onClose(CallbackInfo var1) {
       if (MoluchClient.get() != null && MoluchClient.get().render2D() != null) {
          MoluchClient.get().render2D().close();
+      }
+   }
+
+   @Inject(
+      method = {"render"},
+      at = {@At(
+         value = "INVOKE",
+         target = "Lnet/minecraft/client/gui/render/GuiRenderer;render()V",
+         shift = Shift.BEFORE
+      )}
+   )
+   private void beforeMenuGuiRender(CallbackInfo var1) {
+      if (this.minecraft.gui.screen() instanceof MainMenuScreen var2) {
+         var2.renderOverlay(null);
       }
    }
 
