@@ -153,7 +153,7 @@ public abstract class InGameHudMixin {
    }
 
    @ModifyArg(
-      method = {"displayScoreboardSidebar"},
+      method = {"lambda$displayScoreboardSidebar$1"},
       at = @At(
          value = "INVOKE",
          target = "Lnet/minecraft/client/gui/Hud$1DisplayEntry;<init>(Lnet/minecraft/network/chat/Component;Lnet/minecraft/network/chat/Component;I)V"
