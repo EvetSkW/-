@@ -71,7 +71,7 @@ public class ChatScreenMixin {
       MoluchClient.get().commandManager().handleMessage(message);
    }
 
-   @Inject(method = "render", at = @At("TAIL"))
+   @Inject(method = "extractRenderState", at = @At("TAIL"))
    private void renderSuggestions(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta, CallbackInfo ci) {
       boxCount = 0;
       if (UnHookModule.unhooked) {
