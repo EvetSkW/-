@@ -38,7 +38,6 @@ public final class TotemHudWidget implements HudRenderer {
       this.pop.set(1.0);
       this.widthAnim = 0.0F;
       this.lastCount = -1;
-      this.iconStack = Items.TOTEM_OF_UNDYING.getDefaultInstance();
    }
 
    public void onRender(HudElementSetting var1, HudSettingsModule var2, RenderContextEvent var3) {
