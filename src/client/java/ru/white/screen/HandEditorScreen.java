@@ -35,8 +35,8 @@ public final class HandEditorScreen implements GuiEditor {
    private static final HandEditorScreen INSTANCE = new HandEditorScreen();
    private static final long BOUNDS_TTL_MS = 250L;
    private static final long AUTO_SWING_INTERVAL_MS = 500L;
-   private static final ItemStack RIGHT_PREVIEW_STACK = new ItemStack(Items.NETHERITE_SWORD);
-   private static final ItemStack LEFT_PREVIEW_STACK = new ItemStack(Items.TOTEM_OF_UNDYING);
+   private ItemStack rightPreviewStack;
+   private ItemStack leftPreviewStack;
    private static final float[][] HAND_SAMPLE_POINTS = new float[][]{
       {-0.55F, -0.55F, -0.35F},
       {-0.55F, -0.55F, 0.35F},
@@ -86,7 +86,19 @@ public final class HandEditorScreen implements GuiEditor {
    }
 
    public ItemStack previewStackFor(HumanoidArm var1) {
-      return var1 == HumanoidArm.RIGHT ? RIGHT_PREVIEW_STACK : LEFT_PREVIEW_STACK;
+      if (var1 == HumanoidArm.RIGHT) {
+         if (this.rightPreviewStack == null) {
+            this.rightPreviewStack = new ItemStack(Items.NETHERITE_SWORD);
+         }
+
+         return this.rightPreviewStack;
+      } else {
+         if (this.leftPreviewStack == null) {
+            this.leftPreviewStack = new ItemStack(Items.TOTEM_OF_UNDYING);
+         }
+
+         return this.leftPreviewStack;
+      }
    }
 
    public void open() {
