@@ -41,7 +41,7 @@ implements RenderBatchManager.MoluchClient {
     private static final float FIXED_GUI_SCALE = 2.0f;
     private static final RenderPipeline PIPELINE = RenderPipelines.register((RenderPipeline)ru.white.utils.render.RenderPipelineFactory.builder((RenderPipeline.Snippet[])new RenderPipeline.Snippet[]{ru.white.utils.render.RenderPipelineFactory.MATRICES_PROJECTION_SNIPPET}).withLocation(PIPELINE_ID).withVertexShader(VERTEX_SHADER).withFragmentShader(FRAGMENT_SHADER).withVertexFormat(null, PrimitiveTopology.TRIANGLES).withUniform("TextureData", UniformType.UNIFORM_BUFFER).withSampler("Sampler0").withBlend(BlendFunction.TRANSLUCENT).withDepthTestFunction(CompareOp.ALWAYS_PASS).withDepthWrite(false).withCull(false).build());
     private static final RenderPipeline GLOW_PIPELINE = RenderPipelines.register((RenderPipeline)ru.white.utils.render.RenderPipelineFactory.builder((RenderPipeline.Snippet[])new RenderPipeline.Snippet[]{ru.white.utils.render.RenderPipelineFactory.MATRICES_PROJECTION_SNIPPET}).withLocation(Identifier.fromNamespaceAndPath((String)"client", (String)"pipeline/texture_glow")).withVertexShader(VERTEX_SHADER).withFragmentShader(FRAGMENT_SHADER).withVertexFormat(null, PrimitiveTopology.TRIANGLES).withUniform("TextureData", UniformType.UNIFORM_BUFFER).withSampler("Sampler0").withBlend(BlendFunction.LIGHTNING).withDepthTestFunction(CompareOp.ALWAYS_PASS).withDepthWrite(false).withCull(false).build());
-    private static final int BUFFER_SIZE = 256;
+    private static final int BUFFER_SIZE = 8208;
     private static final int UNIFORM_RING = 64;
     private GpuBuffer[] uniformBuffers;
     private int uniformRingIndex = 0;
@@ -55,7 +55,7 @@ implements RenderBatchManager.MoluchClient {
         if (this.initialized) {
             return;
         }
-        this.dataBuffer = MemoryUtil.memAlloc((int)256);
+        this.dataBuffer = MemoryUtil.memAlloc(BUFFER_SIZE);
         ByteBuffer byteBuffer = MemoryUtil.memAlloc((int)4);
         byteBuffer.putInt(0);
         byteBuffer.flip();
@@ -69,7 +69,7 @@ implements RenderBatchManager.MoluchClient {
         GpuBuffer gpuBuffer = this.uniformBuffers[this.uniformRingIndex];
         if (gpuBuffer == null) {
             int n = this.uniformRingIndex;
-            this.uniformBuffers[this.uniformRingIndex] = gpuBuffer = RenderSystem.getDevice().createBuffer(() -> "minecraft:texture_uniform_" + n, 136, 256L);
+            this.uniformBuffers[this.uniformRingIndex] = gpuBuffer = RenderSystem.getDevice().createBuffer(() -> "minecraft:texture_uniform_" + n, 136, (long)BUFFER_SIZE);
         }
         this.uniformRingIndex = (this.uniformRingIndex + 1) % 64;
         return gpuBuffer;

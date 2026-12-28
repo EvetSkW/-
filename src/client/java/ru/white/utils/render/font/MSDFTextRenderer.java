@@ -45,8 +45,8 @@ implements RenderBatchManager.MoluchClient {
     private static final RenderPipeline PIPELINE = RenderPipelines.register((RenderPipeline)ru.white.utils.render.RenderPipelineFactory.builder((RenderPipeline.Snippet[])new RenderPipeline.Snippet[]{ru.white.utils.render.RenderPipelineFactory.MATRICES_PROJECTION_SNIPPET}).withLocation(PIPELINE_ID).withVertexShader(SHADER_ID).withFragmentShader(SHADER_ID).withVertexFormat(null, PrimitiveTopology.TRIANGLES).withUniform("FontData", UniformType.UNIFORM_BUFFER).withSampler("Sampler0").withBlend(BlendFunction.TRANSLUCENT).withDepthTestFunction(CompareOp.ALWAYS_PASS).withDepthWrite(false).withCull(false).build());
     private static final int[] LEGACY_COLORS = new int[32];
     private static final String LEGACY_CODE_CHARS;
-    private static final int MAX_CHARS = 256;
-    private static final int BUFFER_SIZE = 16448;
+    private static final int MAX_CHARS = 255;
+    private static final int BUFFER_SIZE = 16384;
     private static final int PREPROCESS_CACHE_SIZE = 256;
     private static final Map<String, String> preprocessCache;
     private static final int UNIFORM_RING = 32;
@@ -113,7 +113,7 @@ implements RenderBatchManager.MoluchClient {
         if (this.initialized) {
             return;
         }
-        this.dataBuffer = MemoryUtil.memAlloc((int)16448);
+        this.dataBuffer = MemoryUtil.memAlloc(BUFFER_SIZE);
         ByteBuffer byteBuffer = MemoryUtil.memAlloc((int)4);
         byteBuffer.putInt(0);
         byteBuffer.flip();
@@ -127,7 +127,7 @@ implements RenderBatchManager.MoluchClient {
         GpuBuffer gpuBuffer = this.uniformBuffers[this.uniformRingIndex];
         if (gpuBuffer == null) {
             int n = this.uniformRingIndex;
-            this.uniformBuffers[this.uniformRingIndex] = gpuBuffer = RenderSystem.getDevice().createBuffer(() -> "client:font_uniform_" + n, 136, 16448L);
+            this.uniformBuffers[this.uniformRingIndex] = gpuBuffer = RenderSystem.getDevice().createBuffer(() -> "client:font_uniform_" + n, 136, (long)BUFFER_SIZE);
         }
         this.uniformRingIndex = (this.uniformRingIndex + 1) % 32;
         return gpuBuffer;
@@ -203,7 +203,7 @@ implements RenderBatchManager.MoluchClient {
                 this.appendGlyph(f12, f13, f14, f15, illiilliliillilliiliilililliilliillililliilill2.u0, illiilliliillilliiliilililliilliillililliilill2.v0, illiilliliillilliiliilililliilliillililliilill2.u1, illiilliliillilliiliilililliilliillililliilill2.v1, n3, f9, f10, f11, f6);
             }
             f7 += illiilliliillilliiliilililliilliillililliilill2.xAdvance * f6;
-            if (this.batchedChars >= 256) {
+            if (this.batchedChars >= MAX_CHARS) {
                 this.flush();
                 this.currentAtlas = FontAtlas2;
             }
@@ -275,7 +275,7 @@ implements RenderBatchManager.MoluchClient {
             }
             if (n7 > 0 && illiilliliillilliiliilililliilliillililliilill2 != null && illiilliliillilliiliilililliilliillililliilill2.width > 0.0f && illiilliliillilliiliilililliilliillililliilill2.height > 0.0f) {
                 this.appendGlyph(f + f7 + illiilliliillilliiliilililliilliillililliilill2.xOffset * f6, f2 + illiilliliillilliiliilililliilliillililliilill2.yOffset * f6, illiilliliillilliiliilililliilliillililliilill2.width * f6, illiilliliillilliiliilililliilliillililliilill2.height * f6, illiilliliillilliiliilililliilliillililliilill2.u0, illiilliliillilliiliilililliilliillililliilill2.v0, illiilliliillilliiliilililliilliillililliilill2.u1, illiilliliillilliiliilililliilliillililliilill2.v1, n7 << 24 | n3, 0.0f, 0.0f, 0.0f, f6);
-                if (this.batchedChars >= 256) {
+                if (this.batchedChars >= MAX_CHARS) {
                     this.flush();
                     this.currentAtlas = FontAtlas2;
                 }
@@ -356,7 +356,7 @@ implements RenderBatchManager.MoluchClient {
             }
             if (n7 > 0 && illiilliliillilliiliilililliilliillililliilill2 != null && illiilliliillilliiliilililliilliillililliilill2.width > 0.0f && illiilliliillilliiliilililliilliillililliilill2.height > 0.0f) {
                 this.appendGlyph(f + f10 + illiilliliillilliiliilililliilliillililliilill2.xOffset * f6, f2 + illiilliliillilliiliilililliilliillililliilill2.yOffset * f6, illiilliliillilliiliilililliilliillililliilill2.width * f6, illiilliliillilliiliilililliilliillililliilill2.height * f6, illiilliliillilliiliilililliilliillililliilill2.u0, illiilliliillilliiliilililliilliillililliilill2.v0, illiilliliillilliiliilililliilliillililliilill2.u1, illiilliliillilliiliilililliilliillililliilill2.v1, n7 << 24 | n3, 0.0f, 0.0f, 0.0f, f6);
-                if (this.batchedChars >= 256) {
+                if (this.batchedChars >= MAX_CHARS) {
                     this.flush();
                     this.currentAtlas = FontAtlas2;
                 }
@@ -439,7 +439,7 @@ implements RenderBatchManager.MoluchClient {
             }
             if (n7 > 0 && illiilliliillilliiliilililliilliillililliilill3 != null && illiilliliillilliiliilililliilliillililliilill3.width > 0.0f && illiilliliillilliiliilililliilliillililliilill3.height > 0.0f) {
                 this.appendGlyph(f11 + illiilliliillilliiliilililliilliillililliilill3.xOffset * f8, f2 + illiilliliillilliiliilililliilliillililliilill3.yOffset * f8, illiilliliillilliiliilililliilliillililliilill3.width * f8, illiilliliillilliiliilililliilliillililliilill3.height * f8, illiilliliillilliiliilililliilliillililliilill3.u0, illiilliliillilliiliilililliilliillililliilill3.v0, illiilliliillilliiliilililliilliillililliilill3.u1, illiilliliillilliiliilililliilliillililliilill3.v1, n7 << 24 | n3, 0.0f, 0.0f, 0.0f, f8);
-                if (this.batchedChars >= 256) {
+                if (this.batchedChars >= MAX_CHARS) {
                     this.flush();
                     this.currentAtlas = FontAtlas2;
                 }
@@ -512,7 +512,7 @@ implements RenderBatchManager.MoluchClient {
                 this.appendGlyph(f12, f13, f14, f15, illiilliliillilliiliilililliilliillililliilill2.u0, illiilliliillilliiliilililliilliillililliilill2.v0, illiilliliillilliiliilililliilliillililliilill2.u1, illiilliliillilliiliilililliilliillililliilill2.v1, n3, f11, f6, f7, f8);
             }
             f9 += illiilliliillilliiliilililliilliillililliilill2.xAdvance * f8;
-            if (this.batchedChars >= 256) {
+            if (this.batchedChars >= MAX_CHARS) {
                 this.flush();
                 this.currentAtlas = FontAtlas2;
             }

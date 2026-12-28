@@ -77,10 +77,10 @@ public abstract class GameRenderMixin {
       at = {@At(
          value = "INVOKE",
          target = "Lnet/minecraft/client/gui/render/GuiRenderer;render()V",
-         shift = Shift.BEFORE
+         shift = Shift.AFTER
       )}
    )
-   private void beforeMenuGuiRender(CallbackInfo var1) {
+   private void afterMenuGuiRender(CallbackInfo var1) {
       if (this.minecraft.gui.overlay() == null && this.minecraft.gui.screen() instanceof MainMenuScreen var2) {
          var2.renderOverlay(null);
       }
