@@ -27,10 +27,10 @@ public abstract class OptimizationBlockEntityMixin {
       require = 0
    )
    private <E extends BlockEntity, S extends BlockEntityRenderState> void white$cullBlockEntity(
-      E var1, float var2, CrumblingOverlay var3, CallbackInfoReturnable<S> var4
+      E var1, float var2, CrumblingOverlay var3, boolean var4, CallbackInfoReturnable<S> var5
    ) {
       if (this.cameraPos != null && !OptimizationModule.allowBlockEntity(var1.getBlockPos().distToCenterSqr(this.cameraPos))) {
-         var4.setReturnValue(null);
+         var5.setReturnValue(null);
       }
    }
 }
