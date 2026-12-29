@@ -26,12 +26,29 @@ public final class RenderBatchManager {
    private static final Matrix4f TEXTURE_MATRIX = new Matrix4f();
    private static final ArrayList<RenderBatchManager.MoluchClient> active = new ArrayList<>(8);
    private static boolean enabled = false;
+   private static int[] scissor;
 
    private RenderBatchManager() {
    }
 
    public static boolean isEnabled() {
       return enabled;
+   }
+
+   public static void setScissor(int var0, int var1, int var2, int var3) {
+      scissor = new int[]{var0, var1, var2, var3};
+   }
+
+   public static void clearScissor() {
+      scissor = null;
+   }
+
+   private static void applyScissor(RenderPass var0) {
+      if (scissor == null) {
+         var0.disableScissor();
+      } else {
+         var0.enableScissor(scissor[0], scissor[1], scissor[2], scissor[3]);
+      }
    }
 
    public static void setEnabled(boolean var0) {
@@ -79,6 +96,7 @@ public final class RenderBatchManager {
                   var25.setUniform("DynamicTransforms", var23);
 
                   for (RenderBatchManager.MoluchClient var8 : var0) {
+                     applyScissor(var25);
                      var8.drawBatch(var25);
                   }
                } catch (Throwable var19) {
@@ -140,6 +158,7 @@ public final class RenderBatchManager {
             try {
                RenderSystem.bindDefaultUniforms(var5);
                var5.setUniform("DynamicTransforms", var4);
+               applyScissor(var5);
                var0.drawBatch(var5);
             } catch (Throwable var13) {
                if (var5 != null) {

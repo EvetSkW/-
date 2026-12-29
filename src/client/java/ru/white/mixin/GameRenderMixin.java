@@ -35,6 +35,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import ru.white.module.impl.render.WorldTweaks;
 import ru.white.screen.HandEditorScreen;
 import ru.white.screen.MainMenuScreen;
+import ru.white.screen.UnHookAlertScreen;
+import ru.white.screen.UnHookConfirmScreen;
 import ru.white.screen.HudLayoutEditor;
 import ru.white.inventorypreset.InventoryPresetHud;
 import ru.white.utils.render.DrawUtils;
@@ -167,6 +169,14 @@ public abstract class GameRenderMixin {
                      var8.renderOverlay(var7, deltaTracker);
                   }
 
+                  if (this.minecraft.gui.screen() instanceof UnHookConfirmScreen var8) {
+                     var8.renderOverlay(var7, var4, var5, var6);
+                  }
+
+                  if (this.minecraft.gui.screen() instanceof UnHookAlertScreen var8) {
+                     var8.renderOverlay(var7, var4, var5, var6);
+                  }
+
                   if (this.minecraft.gui.screen() instanceof InventoryScreen) {
                      InventoryPresetHud.render(var7, var4, var5);
                   }
@@ -207,7 +217,7 @@ public abstract class GameRenderMixin {
    private boolean shouldRenderOnTop(Screen var1) {
       if (var1 == null) {
          return true;
-      } else if (var1 instanceof ClickGuiScreen) {
+      } else if (var1 instanceof ClickGuiScreen || var1 instanceof UnHookConfirmScreen || var1 instanceof UnHookAlertScreen) {
          return true;
       } else if (var1 instanceof ChatScreen) {
          return true;

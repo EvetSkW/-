@@ -15,6 +15,7 @@ import ru.white.utils.animation.EasingFunctions;
 import ru.white.utils.MouseButtonConverter;
 import ru.white.utils.math.RenderMathUtils;
 import ru.white.utils.render.DrawUtils;
+import ru.white.utils.render.Render2D;
 import ru.white.utils.render.font.FontRegistry;
 
 public class UnHookConfirmScreen extends Screen {
@@ -60,6 +61,10 @@ public class UnHookConfirmScreen extends Screen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+        scaleFix = 2F / (float) Minecraft.getInstance().getWindow().getGuiScale();
+    }
+
+    public void renderOverlay(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
         Minecraft mc = Minecraft.getInstance();
         float currentScale = (float) mc.getWindow().getGuiScale();
         scaleFix = 2F / currentScale;
@@ -72,6 +77,7 @@ public class UnHookConfirmScreen extends Screen {
         alpha.update();
         float a = alpha.get();
 
+        Render2D.beginOverlay();
         context.pose().pushMatrix();
 
         DrawUtils.Shape.rect(0, 0, sw, sh, argb(0, 0, 0, 150 * a));
@@ -163,6 +169,7 @@ public class UnHookConfirmScreen extends Screen {
         FontRegistry.sf_medium.drawCentered("Отмена", cancelX + cancelW / 2F, cancelY + 6.5F, 8.5F, argb(235, 238, 245, 240 * a));
 
         context.pose().popMatrix();
+        Render2D.endOverlay();
     }
 
     @Override
