@@ -118,6 +118,10 @@ public class NameTagModule extends Module {
       priority = 500
    )
    public void onTick(RenderContextEvent var1) {
+      if (mc.gui.screen() != null) {
+         return;
+      }
+
       GuiGraphicsExtractor var2 = var1.getDrawContext();
       float var3 = var1.getPartialTicks();
       if (mc.level != null && mc.player != null) {
