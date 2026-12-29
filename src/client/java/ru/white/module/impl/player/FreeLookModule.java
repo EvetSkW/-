@@ -10,6 +10,7 @@ import ru.white.module.api.settings.KeybindSetting;
 import ru.white.module.api.settings.impl.ModeSetting;
 import ru.white.module.impl.combat.AttackAura;
 import ru.white.utils.FreeLookController;
+import ru.white.utils.KeyCodeConverter;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -59,7 +60,8 @@ public class FreeLookModule extends Module {
          }
       } else {
          if (this.type.is("Зажать")) {
-            boolean var3 = mc.getWindow() != null && InputConstants.isKeyDown(var2);
+            int sdlKey = KeyCodeConverter.toSdl(var2);
+            boolean var3 = mc.getWindow() != null && sdlKey >= 0 && InputConstants.isKeyDown(sdlKey);
             if (var3 && !this.looking) {
                this.startLook();
             } else if (!var3 && this.looking) {

@@ -9,6 +9,7 @@ import ru.white.module.api.ModuleCategory;
 import ru.white.module.api.ModuleInfoAnnotation;
 import ru.white.module.impl.render.CustomParticles;
 import ru.white.module.impl.render.TotemGhost;
+import ru.white.utils.ClientEntityUtils;
 import ru.white.utils.math.RenderMathUtils;
 
 import com.mojang.authlib.GameProfile;
@@ -23,6 +24,7 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.protocol.game.ClientboundExplodePacket;
 import net.minecraft.network.protocol.game.ServerboundAttackPacket;
+import net.minecraft.network.protocol.game.ServerboundInteractPacket;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
@@ -91,9 +93,11 @@ public class FakePlayerModule extends Module {
                this.onAttack();
             }
 
-            if (var1.getPacket() instanceof ClientboundExplodePacket var5) {
-               this.handleExplosion(var5);
+            if (var1.getPacket() instanceof ServerboundInteractPacket var3 && var3.entityId() == fakePlayer.getId()) {
+               this.onInteraction(var3.hand(), var3.location());
             }
+         } else if (var1.getPacket() instanceof ClientboundExplodePacket var4) {
+            this.handleExplosion(var4);
          }
       }
    }
@@ -263,6 +267,7 @@ public class FakePlayerModule extends Module {
          } else {
             GameProfile var2 = new GameProfile(UUID.fromString("32d0a964-137a-2c03-7cc9-df6700000000"), "SKUIK_NPC");
             fakePlayer = new RemotePlayer(mc.level, var2);
+            fakePlayer.setId(ClientEntityUtils.nextId(mc.level));
             fakePlayer.snapTo(
                mc.player.getX(),
                mc.player.getY(),

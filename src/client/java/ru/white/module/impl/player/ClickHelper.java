@@ -20,6 +20,7 @@ import ru.white.theme.ThemeColors;
 import ru.white.utils.ChatMessageUtils;
 import ru.white.utils.FreeLookController;
 import ru.white.utils.KeyName;
+import ru.white.utils.KeyCodeConverter;
 import ru.white.utils.TargetESP;
 import ru.white.utils.animation.Animator;
 import ru.white.utils.animation.EasingFunctions;
@@ -351,7 +352,8 @@ public class ClickHelper extends Module {
 
             this.expHeld = false;
          } else {
-            boolean var2 = InputConstants.isKeyDown(var1);
+            int sdlKey = KeyCodeConverter.toSdl(var1);
+            boolean var2 = sdlKey >= 0 && InputConstants.isKeyDown(sdlKey);
             if (!this.expHeld && var2 && this.step == 0 && this.expStep == 0) {
                int var3 = -1;
 
@@ -749,7 +751,8 @@ public class ClickHelper extends Module {
 
             this.chorusHeld = false;
          } else {
-            boolean var2 = InputConstants.isKeyDown(var1);
+            int sdlKey = KeyCodeConverter.toSdl(var1);
+            boolean var2 = sdlKey >= 0 && InputConstants.isKeyDown(sdlKey);
             if (!this.chorusHeld && var2 && this.step == 0 && this.chorusStep == 0) {
                int var3 = -1;
 

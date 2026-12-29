@@ -8,13 +8,12 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.renderer.SkyRenderer;
 import net.minecraft.client.renderer.state.level.SkyRenderState;
 import net.minecraft.world.level.MoonPhase;
-import org.joml.Vector3fc;
+import net.minecraft.world.level.dimension.DimensionType;
 import org.joml.Vector4fc;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
-import org.spongepowered.asm.mixin.injection.At.Shift;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import ru.white.module.impl.render.ShaderSkyModule;
 import ru.white.utils.render.CustomSkyShader;
@@ -22,18 +21,13 @@ import ru.white.utils.render.CustomSkyShader;
 @Environment(EnvType.CLIENT)
 @Mixin({SkyRenderer.class})
 public abstract class SkyRendererMixin {
-   @Inject(
-      method = {"render"},
-      at = {@At(
-         value = "INVOKE",
-         target = "Lnet/minecraft/client/renderer/SkyRenderer;renderSkyDisc(Lcom/mojang/renderpearl/api/commands/RenderPass;Lorg/joml/Vector3fc;)V",
-         shift = Shift.AFTER
-      )},
-      require = 0
-   )
+   @Inject(method = {"render"}, at = {@At("RETURN")}, require = 0)
    private void renderShaderSkyLayer(GpuBufferSlice fog, SkyRenderState state, CallbackInfo ci) {
       ShaderSkyModule module = ShaderSkyModule.getInstance();
-      if (module != null && module.isEnabled() && !module.mode.is("Blur")) {
+      if (module != null
+         && module.isEnabled()
+         && !module.mode.is("Blur")
+         && state.skybox != DimensionType.Skybox.END) {
          CustomSkyShader.getInstance().renderCelestialShader();
       }
    }

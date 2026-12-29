@@ -273,6 +273,7 @@ public class NeuroAimModelManager implements MinecraftAccessor {
       this.spawnedDummy = true;
       GameProfile var7 = new GameProfile(UUID.fromString("32d0a964-137a-2c03-7cc9-df6700000001"), "NEURO_DUMMY");
       this.dummy = new RemotePlayer(mc.level, var7);
+      this.dummy.setId(ClientEntityUtils.nextId(mc.level));
       this.dummy.snapTo(this.dummyCenter.x, this.dummyCenter.y, this.dummyCenter.z, 0.0F, 0.0F);
       this.dummy.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.NETHERITE_HELMET));
       this.dummy.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.NETHERITE_CHESTPLATE));

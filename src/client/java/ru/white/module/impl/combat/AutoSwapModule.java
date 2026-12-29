@@ -13,6 +13,7 @@ import ru.white.module.api.settings.impl.ModeSetting;
 import ru.white.screen.AutoSwapItemScreen;
 import ru.white.screen.AutoSwapRadialMenu;
 import ru.white.utils.InventoryUtils;
+import ru.white.utils.KeyCodeConverter;
 import ru.white.utils.MouseButtonConverter;
 import ru.white.utils.math.SimpleTimer;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -61,8 +62,12 @@ public class AutoSwapModule extends Module {
       if (var1 == -1) {
          return false;
       } else {
-         long var2 = mc.getWindow().handle();
-         return var1 >= 0 && var1 <= 7 ? (SDLMouse.SDL_GetMouseState(null, null) & MouseButtonConverter.sdlMask(var1)) != 0 : InputConstants.isKeyDown(var1);
+         if (var1 >= 0 && var1 <= 7) {
+            return (SDLMouse.SDL_GetMouseState(null, null) & MouseButtonConverter.sdlMask(var1)) != 0;
+         }
+
+         int sdlKey = KeyCodeConverter.toSdl(var1);
+         return sdlKey >= 0 && InputConstants.isKeyDown(sdlKey);
       }
    }
 

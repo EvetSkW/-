@@ -8,6 +8,7 @@ import ru.white.module.api.preview.ModulePreview;
 import ru.white.module.api.preview.PreviewContext;
 import ru.white.module.api.preview.PreviewSettings;
 import ru.white.screen.editor.Rect;
+import ru.white.utils.ClientEntityUtils;
 import ru.white.utils.MinecraftAccessor;
 import ru.white.utils.animation.Animator;
 import ru.white.utils.animation.EasingFunctions;
@@ -143,6 +144,7 @@ public final class ModulePreviewEditor implements GuiEditor, MinecraftAccessor {
       if (mc.level != null && mc.player != null) {
          this.removeDummy();
          RemotePlayer var1 = new RemotePlayer(mc.level, new GameProfile(DUMMY_UUID, "SKUIK_PREVIEW"));
+         var1.setId(ClientEntityUtils.nextId(mc.level));
          Vec3 var2 = this.context.anchor();
          var1.snapTo(var2.x, var2.y, var2.z, this.facingYaw(), 0.0F);
          var1.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.NETHERITE_SWORD));
