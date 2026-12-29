@@ -1,7 +1,7 @@
 package ru.white.module.impl.render;
 
 import ru.white.utils.render.StagedImmediateRenderer;
-import ru.white.MoluchClient;
+import ru.white.SkuikDLC;
 import ru.white.manager.event_impl.CooldownTickEvent;
 import ru.white.manager.event_impl.EmptyBaseEvent;
 import ru.white.manager.event_impl.EmptyEvent;

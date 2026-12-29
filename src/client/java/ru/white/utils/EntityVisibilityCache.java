@@ -1,6 +1,6 @@
 package ru.white.utils;
 
-import ru.white.MoluchClient;
+import ru.white.SkuikDLC;
 
 import java.util.HashMap;
 import java.util.Iterator;

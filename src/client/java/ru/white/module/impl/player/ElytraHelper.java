@@ -1,6 +1,6 @@
 package ru.white.module.impl.player;
 
-import ru.white.MoluchClient;
+import ru.white.SkuikDLC;
 import ru.white.manager.event_impl.KeyPressEvent;
 import ru.white.manager.event_impl.TickEvent;
 import ru.white.manager.events.orbit.PriorityAnnotation;
@@ -118,7 +118,7 @@ public class ElytraHelper extends Module {
             for (Player var7 : mc.level.players()) {
                if (var7 != mc.player
                   && var7.isAlive()
-                  && !ru.white.MoluchClient.get().friendManager().isFriend(var7.getName().getString())) {
+                  && !ru.white.SkuikDLC.get().friendManager().isFriend(var7.getName().getString())) {
                   double var8 = (double)mc.player.distanceTo(var7);
                   if (var8 <= 5.0) {
                      var5 = true;

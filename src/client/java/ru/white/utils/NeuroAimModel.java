@@ -7,7 +7,7 @@
  */
 package ru.white.utils;
 
-import ru.white.MoluchClient;
+import ru.white.SkuikDLC;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;

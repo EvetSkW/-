@@ -1,6 +1,6 @@
 package ru.white.module.impl.utils;
 
-import ru.white.MoluchClient;
+import ru.white.SkuikDLC;
 import ru.white.manager.event_impl.PacketEvent;
 import ru.white.manager.event_impl.WorldRenderEvent;
 import ru.white.manager.events.orbit.PriorityAnnotation;
@@ -208,12 +208,12 @@ public class FakePlayerModule extends Module {
 
    private void triggerTotem(RemotePlayer var1) {
       mc.player.playSound(SoundEvents.TOTEM_USE, 1.0F, 1.0F);
-      TotemGhost var2 = MoluchClient.get().moduleManager().get(TotemGhost.class);
+      TotemGhost var2 = SkuikDLC.get().moduleManager().get(TotemGhost.class);
       if (var2 != null) {
          var2.spawnGhost(var1);
       }
 
-      CustomParticles var3 = MoluchClient.get()
+      CustomParticles var3 = SkuikDLC.get()
          .moduleManager()
          .get(CustomParticles.class);
       if (var3.totem.getValue()) {

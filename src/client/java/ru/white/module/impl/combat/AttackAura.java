@@ -1,7 +1,7 @@
 package ru.white.module.impl.combat;
 
 import ru.white.utils.render.StagedImmediateRenderer;
-import ru.white.MoluchClient;
+import ru.white.SkuikDLC;
 import ru.white.alt.AccountData;
 import ru.white.alt.AltManager;
 import ru.white.manager.event_impl.CooldownTickEvent;
@@ -687,7 +687,7 @@ public class AttackAura extends Module {
                return false;
             }
 
-            if (ru.white.MoluchClient.get().friendManager().isFriend(var2.getName().getString()) && !this.targets.getValue("Друзей")) {
+            if (ru.white.SkuikDLC.get().friendManager().isFriend(var2.getName().getString()) && !this.targets.getValue("Друзей")) {
                return false;
             }
          }

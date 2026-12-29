@@ -1,6 +1,6 @@
 package ru.white.module.impl.render;
 
-import ru.white.MoluchClient;
+import ru.white.SkuikDLC;
 import ru.white.manager.event_impl.MouseButtonEvent;
 import ru.white.manager.event_impl.MouseClickedEvent;
 import ru.white.manager.event_impl.RenderContextEvent;

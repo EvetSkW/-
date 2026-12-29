@@ -1,6 +1,6 @@
 package ru.white.screen;
 
-import ru.white.MoluchClient;
+import ru.white.SkuikDLC;
 import ru.white.alt.AccountData;
 import ru.white.manager.event_impl.MouseButtonEvent;
 import ru.white.manager.event_impl.MouseClickedEvent;
@@ -317,7 +317,7 @@ public class HudLayoutEditor extends HudScreenAccessor implements MinecraftAcces
 
    private void initModules() {
       this.modules.clear();
-      ru.white.MoluchClient.get()
+      ru.white.SkuikDLC.get()
          .moduleManager()
          .values()
          .stream()

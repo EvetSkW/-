@@ -1,6 +1,6 @@
 package ru.white.utils.render;
 
-import ru.white.MoluchClient;
+import ru.white.SkuikDLC;
 import ru.white.alt.AccountData;
 import ru.white.manager.event_impl.RenderContextEvent;
 import ru.white.module.api.settings.HudElementSetting;
@@ -177,7 +177,7 @@ public class TargetInfoHud implements HudRenderer {
                .getString()
                .replace(
                   mc.player.getName().getString(),
-                  MoluchClient.get().moduleManager().get(NameProtectModule.class).isEnabled()
+                  SkuikDLC.get().moduleManager().get(NameProtectModule.class).isEnabled()
                      ? "SkuikDLC"
                      : mc.player.getName().getString()
                );
@@ -304,18 +304,18 @@ public class TargetInfoHud implements HudRenderer {
    }
 
    private LivingEntity getCombatTarget() {
-      if (MoluchClient.get().moduleManager().get(AttackAura.class).isEnabled()
+      if (SkuikDLC.get().moduleManager().get(AttackAura.class).isEnabled()
          && AttackAura.target != null) {
          return AttackAura.target;
-      } else if (MoluchClient.get().moduleManager().get(TriggerBot.class).isEnabled()
+      } else if (SkuikDLC.get().moduleManager().get(TriggerBot.class).isEnabled()
          && TriggerBot.targets != null) {
          return TriggerBot.targets;
       } else {
-         LegitAuraModule var1 = MoluchClient.get().moduleManager().get(LegitAuraModule.class);
+         LegitAuraModule var1 = SkuikDLC.get().moduleManager().get(LegitAuraModule.class);
          if (var1 != null && var1.isEnabled() && LegitAuraModule.target != null) {
             return LegitAuraModule.target;
          } else {
-            return MoluchClient.get().moduleManager().get(AimAssistModule.class).isEnabled() ? AimAssistModule.target : null;
+            return SkuikDLC.get().moduleManager().get(AimAssistModule.class).isEnabled() ? AimAssistModule.target : null;
          }
       }
    }

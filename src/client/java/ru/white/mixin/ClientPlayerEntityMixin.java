@@ -1,6 +1,6 @@
 package ru.white.mixin;
 
-import ru.white.MoluchClient;
+import ru.white.SkuikDLC;
 
 import com.mojang.authlib.GameProfile;
 import net.fabricmc.api.EnvType;
@@ -27,7 +27,7 @@ import ru.white.module.impl.player.LockSlotModule;
 import ru.white.manager.rotation.PositionRotation;
 import ru.white.utils.SprintToggle;
 import ru.white.module.impl.player.NoPushModule;
-import ru.white.MoluchClient;
+import ru.white.SkuikDLC;
 import ru.white.utils.MinecraftAccessor;
 import ru.white.manager.event_impl.TickEvent;
 
@@ -120,7 +120,7 @@ public abstract class ClientPlayerEntityMixin extends AbstractClientPlayer {
       cancellable = true
    )
    public void pushOutOfBlocks(double var1, double var3, CallbackInfo var5) {
-      NoPushModule var6 = MoluchClient.get().moduleManager().get(NoPushModule.class);
+      NoPushModule var6 = SkuikDLC.get().moduleManager().get(NoPushModule.class);
       if (var6.block.getValue() && var6.isEnabled()) {
          var5.cancel();
       }

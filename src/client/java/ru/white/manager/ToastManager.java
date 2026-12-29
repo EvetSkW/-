@@ -1,6 +1,6 @@
 package ru.white.manager;
 
-import ru.white.MoluchClient;
+import ru.white.SkuikDLC;
 import ru.white.utils.animation.Animator;
 
 import java.util.ArrayList;

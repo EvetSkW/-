@@ -1,6 +1,6 @@
 package ru.white.alt;
 
-import ru.white.MoluchClient;
+import ru.white.SkuikDLC;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;

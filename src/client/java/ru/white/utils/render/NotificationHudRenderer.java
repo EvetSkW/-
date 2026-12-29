@@ -1,6 +1,6 @@
 package ru.white.utils.render;
 
-import ru.white.MoluchClient;
+import ru.white.SkuikDLC;
 import ru.white.alt.AccountData;
 import ru.white.manager.ToastManager;
 import ru.white.manager.event_impl.RenderContextEvent;
@@ -63,7 +63,7 @@ public class NotificationHudRenderer implements HudRenderer {
 
    public void onTick(BoolSetting var1, BoolSetting var2, BoolSetting var3) {
       if (mc.player != null && mc.level != null) {
-         Collection<Module> var4 = MoluchClient.get().moduleManager().values();
+         Collection<Module> var4 = SkuikDLC.get().moduleManager().values();
          if (!this.moduleStatesInitialized) {
             for (Module var6 : var4) {
                this.prevModuleStates.put(var6.getName(), var6.isEnabled());
@@ -253,7 +253,7 @@ public class NotificationHudRenderer implements HudRenderer {
                   float var22 = (float)var7 / 2.0F - var21 / 2.0F;
                   HudPanelDrawer.draw(var22, var29, var21, ITEM_H, RADIUS, var35);
                   float var24 = var22 + var21 / 2.0F;
-                  MoluchClient.get().render2D().flushAll();
+                  SkuikDLC.get().render2D().flushAll();
                   FontRegistry.sf_regular
                      .drawCentered(formatText(var34, var35, var35), var24, var29 + 3.6F * S, FONT_MAIN, ColorUtils.getColor(255, var35));
                   var29 += STEP_Y * var35;

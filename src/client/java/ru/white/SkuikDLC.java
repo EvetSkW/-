@@ -29,11 +29,11 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.util.Util;
 
 @Environment(EnvType.CLIENT)
-public class MoluchClient implements ClientModInitializer {
+public class SkuikDLC implements ClientModInitializer {
    private static final DateTimeFormatter WINDOW_DATE = DateTimeFormatter.ofPattern("dd.MM.yyyy");
    private static final String[] WINDOW_ANIMATION = new String[]{"|", "/", "-", "\\"};
    private static final LocalDate START_DATE = LocalDate.now();
-   public static MoluchClient get;
+   public static SkuikDLC get;
    private static final EventBusImpl eventHandler = EventBusImpl.threadSafe();
    private ModuleManager moduleManager;
    private Render2D render2D;
@@ -48,7 +48,7 @@ public class MoluchClient implements ClientModInitializer {
    public static String build = "1.8";
    private GuiManager guiManager;
 
-   public static MoluchClient get() {
+   public static SkuikDLC get() {
       return get;
    }
 

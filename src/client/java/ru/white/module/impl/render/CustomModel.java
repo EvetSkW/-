@@ -1,6 +1,6 @@
 package ru.white.module.impl.render;
 
-import ru.white.MoluchClient;
+import ru.white.SkuikDLC;
 import ru.white.module.api.Module;
 import ru.white.module.api.ModuleCategory;
 import ru.white.module.api.ModuleInfoAnnotation;
@@ -100,7 +100,7 @@ public final class CustomModel extends Module {
 
             for (AbstractClientPlayer var7 : var1.level.players()) {
                UUID var8 = var7.getUUID();
-               if (!var8.equals(var4) && MoluchClient.get().friendManager().isFriend(var7.getName().getString())) {
+               if (!var8.equals(var4) && SkuikDLC.get().friendManager().isFriend(var7.getName().getString())) {
                   var5.add(var8);
                   if (this.appliedFriends.add(var8)) {
                      this.applyModelTo(var8, var3);

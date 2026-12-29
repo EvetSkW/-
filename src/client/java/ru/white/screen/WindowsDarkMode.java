@@ -1,6 +1,6 @@
 package ru.white.screen;
 
-import ru.white.MoluchClient;
+import ru.white.SkuikDLC;
 
 import com.sun.jna.Memory;
 import com.sun.jna.Native;

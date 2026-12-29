@@ -1,6 +1,6 @@
 package ru.white.manager.event_impl;
 
-import ru.white.MoluchClient;
+import ru.white.SkuikDLC;
 import ru.white.manager.events.CancellableEvent;
 
 import net.fabricmc.api.EnvType;

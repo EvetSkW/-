@@ -1,6 +1,6 @@
 package ru.white.command.impl;
 
-import ru.white.MoluchClient;
+import ru.white.SkuikDLC;
 import ru.white.alt.AccountData;
 import ru.white.module.impl.utils.UnHookModule;
 
@@ -55,7 +55,7 @@ public class WaypointCommand
     public WaypointCommand() {
         super("way", ".way <add|delete|clear|list>", "\u0412\u0435\u0439\u043f\u043e\u0438\u043d\u0442\u044b \u2014 \u043c\u0435\u0442\u043a\u0438 \u043d\u0430 \u043a\u043e\u043e\u0440\u0434\u0438\u043d\u0430\u0442\u0430\u0445");
         this.load();
-        ru.white.MoluchClient.eventHandler().subscribe(this);
+        ru.white.SkuikDLC.eventHandler().subscribe(this);
     }
 
     @Override

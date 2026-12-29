@@ -12,7 +12,7 @@
   "license": "All-Rights-Reserved",
   "environment": "client",
   "entrypoints": {
-    "client": ["ru.white.MoluchClient"]
+    "client": ["ru.white.SkuikDLC"]
   },
   "mixins": ["mixin.json"],
   "accessWidener": "client.accesswidener",

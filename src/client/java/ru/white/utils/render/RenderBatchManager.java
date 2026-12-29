@@ -1,6 +1,6 @@
 package ru.white.utils.render;
 
-import ru.white.MoluchClient;
+import ru.white.SkuikDLC;
 
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.commands.CommandEncoder;

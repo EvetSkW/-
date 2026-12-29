@@ -1,6 +1,6 @@
 package ru.white.utils.render.shader;
 
-import ru.white.MoluchClient;
+import ru.white.SkuikDLC;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.renderpearl.api.commands.CommandEncoder;
 import com.mojang.blaze3d.systems.RenderSystem;

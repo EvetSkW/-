@@ -1,6 +1,6 @@
 package ru.white.command.impl;
 
-import ru.white.MoluchClient;
+import ru.white.SkuikDLC;
 import ru.white.command.AbstractCommand;
 import ru.white.utils.ChatMessageUtils;
 
@@ -30,7 +30,7 @@ public class ConfigCommand extends AbstractCommand {
                   return;
                }
 
-               MoluchClient.get().configManager().save(var1[1]);
+               SkuikDLC.get().configManager().save(var1[1]);
                ChatMessageUtils.addChatMessage("Конфиг §a" + var1[1] + "§r сохранён");
                break;
             case "load":
@@ -39,7 +39,7 @@ public class ConfigCommand extends AbstractCommand {
                   return;
                }
 
-               boolean var8 = MoluchClient.get().configManager().load(var1[1]);
+               boolean var8 = SkuikDLC.get().configManager().load(var1[1]);
                if (var8) {
                   ChatMessageUtils.addChatMessage("Конфиг §a" + var1[1] + "§r загружен");
                } else {
@@ -47,11 +47,11 @@ public class ConfigCommand extends AbstractCommand {
                }
                break;
             case "reset":
-               MoluchClient.get().configManager().reset();
+               SkuikDLC.get().configManager().reset();
                ChatMessageUtils.addChatMessage("§aВсе модули, настройки и бинды сброшены §7");
                break;
             case "list":
-               List var7 = MoluchClient.get().configManager().listConfigs();
+               List var7 = SkuikDLC.get().configManager().listConfigs();
                if (var7.isEmpty()) {
                   ChatMessageUtils.addChatMessage("§7Нет сохранённых конфигов");
                } else {
@@ -59,7 +59,7 @@ public class ConfigCommand extends AbstractCommand {
                }
                break;
             case "dir":
-               String var4 = MoluchClient.get().configManager().getConfigDir().toAbsolutePath().toString();
+               String var4 = SkuikDLC.get().configManager().getConfigDir().toAbsolutePath().toString();
 
                try {
                   new ProcessBuilder("explorer.exe", var4).start();
@@ -81,7 +81,7 @@ public class ConfigCommand extends AbstractCommand {
          return SUBCOMMANDS.stream().filter(var1x -> var1x.startsWith(var3)).toList();
       } else if (var3.equals("load")) {
          String var4 = var2[1].toLowerCase();
-         return MoluchClient.get()
+         return SkuikDLC.get()
             .configManager()
             .listConfigs()
             .stream()

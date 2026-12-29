@@ -1,6 +1,6 @@
 package ru.white.module.impl.render;
 
-import ru.white.MoluchClient;
+import ru.white.SkuikDLC;
 import ru.white.alt.AccountData;
 import ru.white.config.ConfigManager;
 import ru.white.module.api.Module;
@@ -211,7 +211,7 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
    }
 
    private boolean effect(String var1) {
-      ClickGuiModule var2 = ru.white.MoluchClient.get().moduleManager().get(ClickGuiModule.class);
+      ClickGuiModule var2 = ru.white.SkuikDLC.get().moduleManager().get(ClickGuiModule.class);
       return var2 != null && var2.effect.getValue(var1);
    }
 
@@ -518,7 +518,7 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
    }
 
    private ClickGuiModule clickGui() {
-      return ru.white.MoluchClient.get().moduleManager().get(ClickGuiModule.class);
+      return ru.white.SkuikDLC.get().moduleManager().get(ClickGuiModule.class);
    }
 
    private void spawnParticle(int var1, int var2) {
@@ -650,7 +650,7 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
    private int searchResults() {
       int var1 = 0;
 
-      for (Module var3 : ru.white.MoluchClient.get().moduleManager().values()) {
+      for (Module var3 : ru.white.SkuikDLC.get().moduleManager().values()) {
          if (this.moduleVisible(var3)) {
             var1++;
          }
@@ -694,8 +694,8 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
       GuiSounds.open();
       BackgroundMusic.start(0.15F);
       this.glomalAnim.run(1.0, 0.25, EasingFunctions.SINE_OUT);
-      selectedTheme = ru.white.MoluchClient.get().guiManager().getCurrentTheme();
-      preSelectedTheme = ru.white.MoluchClient.get().guiManager().getCurrentTheme();
+      selectedTheme = ru.white.SkuikDLC.get().guiManager().getCurrentTheme();
+      preSelectedTheme = ru.white.SkuikDLC.get().guiManager().getCurrentTheme();
       themes = ThemeManager.get().getThemes().toArray(Theme[]::new);
    }
 
@@ -944,7 +944,7 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
 
          ScreenBlur.capture(3);
          this.renderModelViewer(var1, (float)var5, (float)var6, var7);
-         S = ru.white.MoluchClient.get().moduleManager().get(ClickGuiModule.class).size.getValue();
+         S = ru.white.SkuikDLC.get().moduleManager().get(ClickGuiModule.class).size.getValue();
          float var106 = 460.0F * S;
          float var107 = 280.0F * S;
          float var108 = (float)var5 / 2.0F - var106 / 2.0F;
@@ -1302,7 +1302,7 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
                float var54 = var109 + 6.0F * S + 26.0F * S;
                float var55 = var54 + (var107 - 12.0F * S - 26.0F * S);
 
-               for (Module var57 : ru.white.MoluchClient.get().moduleManager().values()) {
+               for (Module var57 : ru.white.SkuikDLC.get().moduleManager().values()) {
                   var57.getAnimation14().setDirection(this.moduleVisible(var57) ? EasingDirection.FORWARDS : EasingDirection.BACKWARDS);
                   float var58 = var57.getAnimation14().getOutput();
                   if (var58 > 0.001F) {
@@ -1550,7 +1550,7 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
                float var164 = var148;
                float var165 = var148 + var150;
 
-               for (Module var168 : ru.white.MoluchClient.get().moduleManager().values()) {
+               for (Module var168 : ru.white.SkuikDLC.get().moduleManager().values()) {
                   var168.animation3.setDirection(var168 == this.select ? EasingDirection.FORWARDS : EasingDirection.BACKWARDS);
                   float var169 = var168.animation3.getOutput();
                   if (var169 > 0.0F) {
@@ -2303,12 +2303,12 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
    private List<String> sidePanelItems() {
        ArrayList<String> var1;
        if (this.sidePanel == ClickGuiScreen.iiliilliliilliliilliliillilliililliililiililli.CONFIGS) {
-          var1 = new ArrayList<>(ru.white.MoluchClient.get().configManager().listConfigs());
+          var1 = new ArrayList<>(ru.white.SkuikDLC.get().configManager().listConfigs());
           var1.removeIf(var0 -> var0.equalsIgnoreCase("auto"));
        } else {
           var1 = new ArrayList<String>();
 
-         for (String var3 : ru.white.MoluchClient.get().friendManager().getFriends()) {
+         for (String var3 : ru.white.SkuikDLC.get().friendManager().getFriends()) {
             var1.add(var3);
          }
       }
@@ -2338,7 +2338,7 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
       if (var1.isEmpty()) {
          GuiSounds.editCancel();
       } else {
-         ru.white.MoluchClient.get().friendManager().add(var1);
+         ru.white.SkuikDLC.get().friendManager().add(var1);
          GuiSounds.editCommit();
       }
    }
@@ -2368,7 +2368,7 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
          if (var2.isEmpty()) {
             GuiSounds.editCancel();
          } else if (var1 != null && !var2.equals(var1)) {
-            if (ru.white.MoluchClient.get().configManager().rename(var1, var2)) {
+            if (ru.white.SkuikDLC.get().configManager().rename(var1, var2)) {
                GuiSounds.editCommit();
             } else {
                GuiSounds.editCancel();
@@ -2387,7 +2387,7 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
    }
 
    private String generateConfigName() {
-      HashSet var1 = new HashSet<>(ru.white.MoluchClient.get().configManager().listConfigs());
+      HashSet var1 = new HashSet<>(ru.white.SkuikDLC.get().configManager().listConfigs());
       String[] var2 = new String[]{"кфг", "конфиг"};
       Random var3 = new Random();
 
@@ -2403,7 +2403,7 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
 
    private void createRandomConfig() {
       String var1 = this.generateConfigName();
-      ru.white.MoluchClient.get().configManager().save(var1);
+      ru.white.SkuikDLC.get().configManager().save(var1);
       this.flashConfig(var1);
       GuiSounds.editCommit();
    }
@@ -2424,7 +2424,7 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
 
    private void openConfigsFolder() {
       try {
-         File var1 = ru.white.MoluchClient.get().configManager().getConfigDir().toFile();
+         File var1 = ru.white.SkuikDLC.get().configManager().getConfigDir().toFile();
          if (!var1.exists()) {
             var1.mkdirs();
          }
@@ -2691,7 +2691,7 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
          GlScissorStack.disable();
       } else {
          this.sideEmptyAnim.setDirection(EasingDirection.BACKWARDS);
-         String var81 = var13 ? ru.white.MoluchClient.get().configManager().getCurrentName() : null;
+         String var81 = var13 ? ru.white.SkuikDLC.get().configManager().getCurrentName() : null;
          this.renameAnim.setDirection(this.renameActive ? EasingDirection.FORWARDS : EasingDirection.BACKWARDS);
 
          for (int var82 = 0; var82 < var73.size(); var82++) {
@@ -2806,7 +2806,7 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
                   this.sideNameWidths.put(this.sidePanel + ":" + var84, var97);
                   String var98 = null;
                   if (var13) {
-                     long var99 = ru.white.MoluchClient.get().configManager().getCreatedAt(var84);
+                     long var99 = ru.white.SkuikDLC.get().configManager().getCreatedAt(var84);
                      if (var99 > 0L) {
                         var98 = ConfigManager.formatCreatedAt(var99);
                      }
@@ -2939,7 +2939,7 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
             List var22 = this.sidePanelItems();
             List var23 = this.sideCardLayout(var22, var9, var11, var43);
             if (var16) {
-               ru.white.MoluchClient.get().configManager().getCurrentName();
+               ru.white.SkuikDLC.get().configManager().getCurrentName();
             } else {
                Object var10000 = null;
             }
@@ -2987,9 +2987,9 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
 
                   if (var3 == 1) {
                      if (var16) {
-                        ru.white.MoluchClient.get().configManager().delete(var26);
+                        ru.white.SkuikDLC.get().configManager().delete(var26);
                      } else {
-                        ru.white.MoluchClient.get().friendManager().remove(var26);
+                        ru.white.SkuikDLC.get().friendManager().remove(var26);
                      }
 
                      GuiSounds.button();
@@ -2998,9 +2998,9 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
 
                   if (var3 == 0 && RenderMathUtils.isHovered(var1, var2, var37 - var34 / 2.0F, var33 - var34 / 2.0F, var34, var34)) {
                      if (var16) {
-                        ru.white.MoluchClient.get().configManager().delete(var26);
+                        ru.white.SkuikDLC.get().configManager().delete(var26);
                      } else {
-                        ru.white.MoluchClient.get().friendManager().remove(var26);
+                        ru.white.SkuikDLC.get().friendManager().remove(var26);
                      }
 
                      GuiSounds.button();
@@ -3009,7 +3009,7 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
 
                   if (var3 == 0 && RenderMathUtils.isHovered(var1, var2, var38 - var34 / 2.0F, var33 - var34 / 2.0F, var34, var34)) {
                      if (var16) {
-                        ru.white.MoluchClient.get().configManager().saveWithoutSelect(var26);
+                        ru.white.SkuikDLC.get().configManager().saveWithoutSelect(var26);
                         GuiSounds.editCommit();
                      } else {
                         this.copyToClipboard(var26);
@@ -3021,7 +3021,7 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
 
                   if (var3 == 0) {
                      if (var16) {
-                        if (ru.white.MoluchClient.get().configManager().load(var26)) {
+                        if (ru.white.SkuikDLC.get().configManager().load(var26)) {
                            this.flashConfig(var26);
                            GuiSounds.toggle(true);
                         } else {
@@ -3165,7 +3165,7 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
             var12.set(0, 0xFF000000 | var13 & 16777215);
             var12.set(5, 0xFF000000 | var13 & 16777215);
             ThemeManager.get().saveTheme(var12);
-            ru.white.MoluchClient.get().guiManager().setGuiTheme(var12);
+            ru.white.SkuikDLC.get().guiManager().setGuiTheme(var12);
             preSelectedTheme = var12;
             selectedTheme = var12;
             themes = ThemeManager.get().getThemes().toArray(Theme[]::new);
@@ -3212,7 +3212,7 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
    }
 
    public void openModuleSettings(Class<? extends Module> var1) {
-      Module var2 = ru.white.MoluchClient.get().moduleManager().get(var1);
+      Module var2 = ru.white.SkuikDLC.get().moduleManager().get(var1);
       if (var2 != null) {
          this.select = var2;
          this.active = var2.getCategory();
@@ -3313,7 +3313,7 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
                      animation14.reset();
                      preSelectedTheme = selectedTheme;
                      selectedTheme = var24;
-                     ru.white.MoluchClient.get().guiManager().setGuiTheme(var24);
+                     ru.white.SkuikDLC.get().guiManager().setGuiTheme(var24);
                      GuiSounds.theme(var20, themes.length);
                   } else if (var1.button() == 1 && !var24.builtin) {
                      ThemeManager.get().deleteTheme(var24);
@@ -3410,7 +3410,7 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
                      var3, var4, var10 + 6.0F * S + 36.0F * S, var11 + 6.0F * S + 26.0F * S, 140.0F * S, var9 - 12.0F * S - 26.0F * S
                   );
 
-                  for (Module var31 : ru.white.MoluchClient.get().moduleManager().values()) {
+                  for (Module var31 : ru.white.SkuikDLC.get().moduleManager().values()) {
                      float var32 = var31.getAnimation14().getOutput();
                      if (var32 > 0.001F) {
                         float var33 = this.descHeight(var59, var31.getDesc());

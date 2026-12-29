@@ -1,6 +1,6 @@
 package ru.white.utils.render;
 
-import ru.white.MoluchClient;
+import ru.white.SkuikDLC;
 import ru.white.alt.AccountData;
 import ru.white.module.api.Module;
 import ru.white.module.api.settings.HudElementSetting;
@@ -68,7 +68,7 @@ public class WatermarkHud implements HudRenderer {
       ICON_OFFSET_Y = 0.9F * S;
       SEP_PADDING_X = 4.0F * S;
       SEP_OFFSET_Y = 3.2F * S;
-       List<Module> var3 = MoluchClient.get()
+       List<Module> var3 = SkuikDLC.get()
          .moduleManager()
          .values()
          .stream()

@@ -1,6 +1,6 @@
 package ru.white.inventorypreset;
 
-import ru.white.MoluchClient;
+import ru.white.SkuikDLC;
 import ru.white.alt.AccountData;
 import ru.white.utils.MinecraftAccessor;
 import ru.white.utils.animation.AnimationEasing;
@@ -63,7 +63,7 @@ public final class PresetManagerScreen extends Screen implements MinecraftAccess
    }
 
    private InventoryPresetManager manager() {
-      return ru.white.MoluchClient.get().inventoryPresetManager();
+      return ru.white.SkuikDLC.get().inventoryPresetManager();
    }
 
    protected void init() {

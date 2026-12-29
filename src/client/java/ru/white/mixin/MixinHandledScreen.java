@@ -1,6 +1,6 @@
 package ru.white.mixin;
 
-import ru.white.MoluchClient;
+import ru.white.SkuikDLC;
 import com.mojang.blaze3d.platform.InputConstants;
 import java.util.ArrayList;
 import java.util.Map;
@@ -87,8 +87,8 @@ public abstract class MixinHandledScreen<T extends AbstractContainerMenu> extend
    private void clickPresetUi(MouseButtonEvent var1, boolean var2, CallbackInfoReturnable<Boolean> var3) {
       if (UnHookModule.unhooked) return;
 
-      if (((Object)this) instanceof InventoryScreen && this.minecraft != null && var1.button() == 0 && MoluchClient.get() != null) {
-         InventoryPresetManager var4 = MoluchClient.get().inventoryPresetManager();
+      if (((Object)this) instanceof InventoryScreen && this.minecraft != null && var1.button() == 0 && SkuikDLC.get() != null) {
+         InventoryPresetManager var4 = SkuikDLC.get().inventoryPresetManager();
          if (var4 != null && !var4.activePreset().isEmpty()) {
             HandledScreenAccessor var5 = (HandledScreenAccessor)this;
             int var6 = var5.getScreenX();
@@ -143,8 +143,8 @@ public abstract class MixinHandledScreen<T extends AbstractContainerMenu> extend
    private void clickChestSortUi(MouseButtonEvent var1, boolean var2, CallbackInfoReturnable<Boolean> var3) {
       if (this.minecraft != null
               && var1.button() == 0
-              && MoluchClient.get() != null
-              && MoluchClient.get().chestSortManager() != null) {
+              && SkuikDLC.get() != null
+              && SkuikDLC.get().chestSortManager() != null) {
          if (ChestSortRenderer.mouseClicked((AbstractContainerScreen<?>)(Object)this, var1.x(), var1.y())) {
             var3.setReturnValue(true);
          }
@@ -170,8 +170,8 @@ public abstract class MixinHandledScreen<T extends AbstractContainerMenu> extend
    private void scrollPresetMissing(double var1, double var3, double var5, double var7, CallbackInfoReturnable<Boolean> var9) {
       if (UnHookModule.unhooked) return;
 
-      if (((Object)this) instanceof InventoryScreen && MoluchClient.get() != null) {
-         InventoryPresetManager var10 = MoluchClient.get().inventoryPresetManager();
+      if (((Object)this) instanceof InventoryScreen && SkuikDLC.get() != null) {
+         InventoryPresetManager var10 = SkuikDLC.get().inventoryPresetManager();
          if (var10 != null && !var10.activePreset().isEmpty()) {
             int var11 = var10.missingItems().size();
             if (var11 > 8) {
@@ -235,7 +235,7 @@ public abstract class MixinHandledScreen<T extends AbstractContainerMenu> extend
    )
    private void onKeyPressed(KeyEvent var1, CallbackInfoReturnable<Boolean> var2) {
       if (this.minecraft != null && this.minecraft.player != null) {
-         LockSlotModule var3 = MoluchClient.get().moduleManager().get(LockSlotModule.class);
+         LockSlotModule var3 = SkuikDLC.get().moduleManager().get(LockSlotModule.class);
          if (this.minecraft.options.keyDrop.matches(var1)
                  && this.hoveredSlot != null
                  && this.hoveredSlot.hasItem()

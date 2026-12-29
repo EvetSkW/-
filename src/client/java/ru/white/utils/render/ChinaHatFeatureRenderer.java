@@ -1,6 +1,6 @@
 package ru.white.utils.render;
 
-import ru.white.MoluchClient;
+import ru.white.SkuikDLC;
 import ru.white.module.impl.render.ChinaHatModule;
 import ru.white.module.impl.render.CosmeticsModule;
 import ru.white.utils.math.ColorUtils;
@@ -133,7 +133,7 @@ public class ChinaHatFeatureRenderer extends RenderLayer<AvatarRenderState, Play
          }
 
          if (var2.level.getEntity(var1.id) instanceof Player var4) {
-            return MoluchClient.get().friendManager().isFriend(var4.getName().getString());
+            return SkuikDLC.get().friendManager().isFriend(var4.getName().getString());
          }
       } catch (Exception var5) {
       }

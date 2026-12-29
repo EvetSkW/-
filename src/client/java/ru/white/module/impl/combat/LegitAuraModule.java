@@ -1,6 +1,6 @@
 package ru.white.module.impl.combat;
 
-import ru.white.MoluchClient;
+import ru.white.SkuikDLC;
 import ru.white.manager.event_impl.RenderContextEvent;
 import ru.white.manager.event_impl.TickEvent;
 import ru.white.manager.events.orbit.PriorityAnnotation;
@@ -225,7 +225,7 @@ public class LegitAuraModule extends Module {
             }
 
             if (var1 instanceof Player var3) {
-               if (MoluchClient.get().friendManager().isFriend(var3.getName().getString())) {
+               if (SkuikDLC.get().friendManager().isFriend(var3.getName().getString())) {
                   return false;
                } else if (!this.targetType.getValue("Игроки")) {
                   return false;

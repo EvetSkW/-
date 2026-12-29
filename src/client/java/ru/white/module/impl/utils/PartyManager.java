@@ -1,6 +1,6 @@
 package ru.white.module.impl.utils;
 
-import ru.white.MoluchClient;
+import ru.white.SkuikDLC;
 import ru.white.alt.AccountData;
 import java.awt.Color;
 import java.io.BufferedReader;
@@ -1056,7 +1056,7 @@ extends Module {
         }
         Minecraft minecraftClient = Minecraft.getInstance();
         minecraftClient.execute(() -> {
-            if (ru.white.MoluchClient.get().friendManager().add(string)) {
+            if (ru.white.SkuikDLC.get().friendManager().add(string)) {
                 ChatMessageUtils.addChatMessage("\u00a7a" + string + " \u00a77\u0434\u043e\u0431\u0430\u0432\u043b\u0435\u043d \u0432 \u0434\u0440\u0443\u0437\u044c\u044f");
             }
         });

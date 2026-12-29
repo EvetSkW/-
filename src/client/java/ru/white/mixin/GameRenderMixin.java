@@ -1,6 +1,6 @@
 package ru.white.mixin;
 
-import ru.white.MoluchClient;
+import ru.white.SkuikDLC;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -67,8 +67,8 @@ public abstract class GameRenderMixin {
       at = {@At("RETURN")}
    )
    private void onClose(CallbackInfo var1) {
-      if (MoluchClient.get() != null && MoluchClient.get().render2D() != null) {
-         MoluchClient.get().render2D().close();
+      if (SkuikDLC.get() != null && SkuikDLC.get().render2D() != null) {
+         SkuikDLC.get().render2D().close();
       }
    }
 
@@ -81,9 +81,9 @@ public abstract class GameRenderMixin {
       )}
    )
    private void afterMenuGuiRender(CallbackInfo var1) {
-      if (this.minecraft.gui.overlay() == null && this.minecraft.gui.screen() instanceof MainMenuScreen var2) {
-         var2.renderOverlay(null);
-      }
+      // if (this.minecraft.gui.overlay() == null && this.minecraft.gui.screen() instanceof MainMenuScreen var2) {
+      //    var2.renderOverlay(null);
+      // }
    }
 
    @Inject(
@@ -240,7 +240,7 @@ public abstract class GameRenderMixin {
       CallbackInfo var2
    ) {
       if (this.minecraft.level != null && this.minecraft.player != null) {
-         MoggEffectModule var7 = MoluchClient.get().moduleManager().get(MoggEffectModule.class);
+         MoggEffectModule var7 = SkuikDLC.get().moduleManager().get(MoggEffectModule.class);
          if (var7 != null) {
             var7.renderEffect();
          }

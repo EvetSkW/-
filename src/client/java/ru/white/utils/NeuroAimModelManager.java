@@ -1,6 +1,6 @@
 package ru.white.utils;
 
-import ru.white.MoluchClient;
+import ru.white.SkuikDLC;
 import ru.white.manager.event_impl.AttackTargetEvent;
 import ru.white.manager.event_impl.CooldownTickEvent;
 import ru.white.manager.event_impl.RenderContextEvent;
@@ -74,7 +74,7 @@ public class NeuroAimModelManager implements MinecraftAccessor {
    public static NeuroAimModelManager get() {
       if (instance == null) {
          instance = new NeuroAimModelManager();
-         MoluchClient.eventHandler().subscribe(instance);
+         SkuikDLC.eventHandler().subscribe(instance);
       }
 
       return instance;

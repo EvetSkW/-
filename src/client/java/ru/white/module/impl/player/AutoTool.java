@@ -1,6 +1,6 @@
 package ru.white.module.impl.player;
 
-import ru.white.MoluchClient;
+import ru.white.SkuikDLC;
 import ru.white.manager.event_impl.TickEvent;
 import ru.white.manager.events.orbit.PriorityAnnotation;
 import ru.white.module.api.Module;

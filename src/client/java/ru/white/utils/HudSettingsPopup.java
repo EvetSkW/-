@@ -1,6 +1,6 @@
 package ru.white.utils;
 
-import ru.white.MoluchClient;
+import ru.white.SkuikDLC;
 import ru.white.alt.AccountData;
 import ru.white.manager.event_impl.MouseButtonEvent;
 import ru.white.manager.event_impl.MouseClickedEvent;
@@ -230,7 +230,7 @@ public final class HudSettingsPopup {
 
    private void renderGlobal(FontHelper var1, float var2, float var3, float var4, float var5) {
       HudSettingsModule var6 = HudSettingsModule.getInstance();
-      ClickGuiModule var7 = ru.white.MoluchClient.get().moduleManager().get(ClickGuiModule.class);
+      ClickGuiModule var7 = ru.white.SkuikDLC.get().moduleManager().get(ClickGuiModule.class);
       float var8 = var3 + 15.0F + 6.0F;
       this.drawHudEffectSwitch(var1, var7, var2, var8, var4, var5);
       var8 += 13.0F;
@@ -402,7 +402,7 @@ public final class HudSettingsPopup {
             return true;
          } else if (this.global) {
             HudSettingsModule var24 = HudSettingsModule.getInstance();
-            ClickGuiModule var25 = ru.white.MoluchClient.get().moduleManager().get(ClickGuiModule.class);
+            ClickGuiModule var25 = ru.white.SkuikDLC.get().moduleManager().get(ClickGuiModule.class);
             if (var4 <= 15.0F) {
                return true;
             } else {

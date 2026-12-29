@@ -1,6 +1,6 @@
 package ru.white.config;
 
-import ru.white.MoluchClient;
+import ru.white.SkuikDLC;
 import ru.white.manager.event_impl.CooldownTickEvent;
 import ru.white.manager.event_impl.EmptyBaseEvent;
 import ru.white.manager.events.orbit.PriorityAnnotation;
@@ -69,7 +69,7 @@ public class ConfigManager {
 
    public void setup() {
       ClientPaths.setup();
-      MoluchClient.eventHandler().subscribe(this);
+      SkuikDLC.eventHandler().subscribe(this);
    }
 
    public void init() {
@@ -106,7 +106,7 @@ public class ConfigManager {
          if (root.has("savedModules")) {
             JsonArray arr = root.getAsJsonArray("savedModules");
             for (JsonElement el : arr) {
-               Module m = MoluchClient.get().moduleManager().get(el.getAsString());
+               Module m = SkuikDLC.get().moduleManager().get(el.getAsString());
                if (m != null && !(m instanceof UnHookModule)) {
                   UnHookModule.getSavedModules().add(m);
                }
@@ -135,13 +135,13 @@ public class ConfigManager {
       UnHookModule.shouldShowAlert = true;
       UnHookModule.unhooked = true;
 
-      UnHookModule unhook = MoluchClient.get().moduleManager().get(UnHookModule.class);
+      UnHookModule unhook = SkuikDLC.get().moduleManager().get(UnHookModule.class);
       if (unhook != null) {
          unhook.setEnabled(true, false);
       }
 
-      if (MoluchClient.get().commandManager() != null) {
-         MoluchClient.get().commandManager().setPrefix('!');
+      if (SkuikDLC.get().commandManager() != null) {
+         SkuikDLC.get().commandManager().setPrefix('!');
       }
 
       return true;
@@ -163,7 +163,7 @@ public class ConfigManager {
       JsonObject root = new JsonObject();
       JsonObject modules = new JsonObject();
 
-      for (Module module : MoluchClient.get().moduleManager().values()) {
+      for (Module module : SkuikDLC.get().moduleManager().values()) {
          JsonObject obj = new JsonObject();
          obj.addProperty("enabled", false);
          obj.addProperty("key", -1);
@@ -199,7 +199,7 @@ public class ConfigManager {
       // страховка: если база модуля не дала отменить включение из onEnable
       if (UnHookModule.pendingCancel) {
          UnHookModule.pendingCancel = false;
-         UnHookModule unhook = MoluchClient.get().moduleManager().get(UnHookModule.class);
+         UnHookModule unhook = SkuikDLC.get().moduleManager().get(UnHookModule.class);
          if (unhook != null && unhook.isEnabled() && !UnHookModule.unhooked) {
             unhook.setEnabled(false, false);
          }
@@ -208,15 +208,15 @@ public class ConfigManager {
       if (UnHookModule.unhooked) {
          if (!this.hasBackup()) {
             // backup.json удалили руками — возвращаем клиент
-            UnHookModule unhook = MoluchClient.get().moduleManager().get(UnHookModule.class);
+            UnHookModule unhook = SkuikDLC.get().moduleManager().get(UnHookModule.class);
             if (unhook != null && unhook.isEnabled()) {
                unhook.setEnabled(false, false);
             } else {
                UnHookModule.unhooked = false;
                UnHookModule.shouldShowAlert = false;
                UnHookModule.setCode("");
-               if (MoluchClient.get().commandManager() != null) {
-                  MoluchClient.get().commandManager().setPrefix('.');
+               if (SkuikDLC.get().commandManager() != null) {
+                  SkuikDLC.get().commandManager().setPrefix('.');
                }
                this.load(AUTO_CONFIG);
             }
@@ -266,7 +266,7 @@ public class ConfigManager {
       JsonObject var1 = new JsonObject();
       JsonObject var2 = new JsonObject();
 
-      for (Module var4 : MoluchClient.get().moduleManager().values()) {
+      for (Module var4 : SkuikDLC.get().moduleManager().values()) {
          JsonObject var5 = new JsonObject();
          var5.addProperty("enabled", !(var4 instanceof UnHookModule) && var4.isEnabled());
          var5.addProperty("key", var4.getKey());
@@ -308,7 +308,7 @@ public class ConfigManager {
          JsonObject var4 = JsonParser.parseReader(var3).getAsJsonObject();
          JsonObject var5 = var4.getAsJsonObject("modules");
 
-         for (Module var7 : MoluchClient.get().moduleManager().values()) {
+         for (Module var7 : SkuikDLC.get().moduleManager().values()) {
             if (var7 instanceof UnHookModule) {
                var7.setEnabled(false, false);
                continue;
@@ -395,10 +395,10 @@ public class ConfigManager {
          return;
       }
 
-      ClickGuiModule var1 = MoluchClient.get().moduleManager().get(ClickGuiModule.class);
+      ClickGuiModule var1 = SkuikDLC.get().moduleManager().get(ClickGuiModule.class);
       int var2 = var1 != null ? var1.getKey() : -1;
 
-      for (Module var4 : MoluchClient.get().moduleManager().values()) {
+      for (Module var4 : SkuikDLC.get().moduleManager().values()) {
          var4.setEnabled(false, false);
          var4.setKey(-1);
 

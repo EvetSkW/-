@@ -1,6 +1,6 @@
 package ru.white.utils.animation;
 
-import ru.white.MoluchClient;
+import ru.white.SkuikDLC;
 
 import java.util.ArrayDeque;
 import java.util.Deque;

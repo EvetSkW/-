@@ -1,6 +1,6 @@
 package ru.white.utils.math;
 
-import ru.white.MoluchClient;
+import ru.white.SkuikDLC;
 import ru.white.module.impl.render.ClickGuiScreen;
 import ru.white.module.impl.render.HudModule;
 import ru.white.theme.Theme;

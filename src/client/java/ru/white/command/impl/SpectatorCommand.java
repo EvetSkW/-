@@ -1,6 +1,6 @@
 package ru.white.command.impl;
 
-import ru.white.MoluchClient;
+import ru.white.SkuikDLC;
 import ru.white.command.AbstractCommand;
 import ru.white.manager.event_impl.CooldownTickEvent;
 import ru.white.manager.event_impl.EmptyBaseEvent;
@@ -28,7 +28,7 @@ public class SpectatorCommand extends AbstractCommand implements MinecraftAccess
 
    public SpectatorCommand() {
       super("spec", ".spec [ник|id|off|next|prev|info]", "Вселиться в сущность (только клиент)");
-      MoluchClient.eventHandler().subscribe(this);
+      SkuikDLC.eventHandler().subscribe(this);
    }
 
    @Override

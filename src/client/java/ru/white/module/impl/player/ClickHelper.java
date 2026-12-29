@@ -1,6 +1,6 @@
 package ru.white.module.impl.player;
 
-import ru.white.MoluchClient;
+import ru.white.SkuikDLC;
 import ru.white.alt.AccountData;
 import ru.white.manager.event_impl.CooldownTickEvent;
 import ru.white.manager.event_impl.KeyPressEvent;
@@ -188,10 +188,10 @@ public class ClickHelper extends Module {
          if (var1 != null && var1.getType() == Type.ENTITY) {
             if (((EntityHitResult)var1).getEntity() instanceof Player var3) {
                String var4 = var3.getName().getString();
-               if (!MoluchClient.get().friendManager().isFriend(var4)) {
-                  MoluchClient.get().friendManager().add(var4);
+               if (!SkuikDLC.get().friendManager().isFriend(var4)) {
+                  SkuikDLC.get().friendManager().add(var4);
                } else {
-                  MoluchClient.get().friendManager().remove(var4);
+                  SkuikDLC.get().friendManager().remove(var4);
                }
             }
          }

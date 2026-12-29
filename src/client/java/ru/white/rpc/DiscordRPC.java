@@ -1,6 +1,6 @@
 package ru.white.rpc;
 
-import ru.white.MoluchClient;
+import ru.white.SkuikDLC;
 import ru.white.utils.MinecraftAccessor;
 import ru.white.utils.player.ServerInfoTracker;
 

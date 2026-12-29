@@ -1,6 +1,6 @@
 package ru.white.command.impl;
 
-import ru.white.MoluchClient;
+import ru.white.SkuikDLC;
 import ru.white.command.AbstractCommand;
 import ru.white.manager.event_impl.RenderContextEvent;
 import ru.white.manager.events.orbit.PriorityAnnotation;
@@ -26,7 +26,7 @@ public class GpsCommand extends AbstractCommand implements MinecraftAccessor {
 
    public GpsCommand() {
       super("gps", ".gps <set|off> <x> <z>", "Стрелка на экране ведущая к координатам");
-      MoluchClient.eventHandler().subscribe(this);
+      SkuikDLC.eventHandler().subscribe(this);
    }
 
    @Override
@@ -112,7 +112,7 @@ public class GpsCommand extends AbstractCommand implements MinecraftAccessor {
                   float var19 = var12 - var18 * (float)Math.sin((double)var16);
                   float var20 = var13 + var18 * (float)Math.cos((double)var16);
                   int var21 = ColorUtils.fade(1);
-                  MoluchClient.get()
+                  SkuikDLC.get()
                           .render2D()
                           .getTexturePipeline()
                           .drawGlowTexture(

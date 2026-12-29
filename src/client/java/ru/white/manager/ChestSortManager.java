@@ -1,6 +1,6 @@
 package ru.white.manager;
 
-import ru.white.MoluchClient;
+import ru.white.SkuikDLC;
 import ru.white.alt.AccountData;
 import ru.white.alt.AltManager;
 import ru.white.manager.event_impl.CooldownTickEvent;
@@ -56,7 +56,7 @@ public final class ChestSortManager {
    private int pendingCount;
 
    public void init() {
-      ru.white.MoluchClient.eventHandler().subscribe(this);
+      ru.white.SkuikDLC.eventHandler().subscribe(this);
    }
 
    public boolean isSorting() {

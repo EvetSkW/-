@@ -1,6 +1,6 @@
 package ru.white.module.impl.render;
 
-import ru.white.MoluchClient;
+import ru.white.SkuikDLC;
 import ru.white.alt.AccountData;
 import ru.white.manager.event_impl.RenderContextEvent;
 import ru.white.manager.events.orbit.PriorityAnnotation;

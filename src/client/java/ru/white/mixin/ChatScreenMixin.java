@@ -1,6 +1,6 @@
 package ru.white.mixin;
 
-import ru.white.MoluchClient;
+import ru.white.SkuikDLC;
 import com.mojang.blaze3d.platform.InputConstants;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -49,7 +49,7 @@ public class ChatScreenMixin {
          boolean matchesCode = code != null && !code.isEmpty() && message.trim().equals(code.trim());
          if (matchesCode) {
             ci.cancel();
-            UnHookModule unhook = MoluchClient.get().moduleManager().get(UnHookModule.class);
+            UnHookModule unhook = SkuikDLC.get().moduleManager().get(UnHookModule.class);
             if (unhook != null) {
                unhook.setEnabled(false, false);
             } else {
@@ -65,10 +65,10 @@ public class ChatScreenMixin {
       }
 
       // Стандартная обработка команд (когда UnHook выключен)
-      char prefix = MoluchClient.get().commandManager().getPrefix();
+      char prefix = SkuikDLC.get().commandManager().getPrefix();
       if (message.charAt(0) != prefix) return;
       ci.cancel();
-      MoluchClient.get().commandManager().handleMessage(message);
+      SkuikDLC.get().commandManager().handleMessage(message);
    }
 
    @Inject(method = "extractRenderState", at = @At("TAIL"))
@@ -79,12 +79,12 @@ public class ChatScreenMixin {
          return;
       }
       String text = input.getValue();
-      char prefix = MoluchClient.get().commandManager().getPrefix();
+      char prefix = SkuikDLC.get().commandManager().getPrefix();
       if (text.isEmpty() || text.charAt(0) != prefix) {
          suggestions = Collections.emptyList();
          return;
       }
-      suggestions = MoluchClient.get().commandManager().getSuggestions(text);
+      suggestions = SkuikDLC.get().commandManager().getSuggestions(text);
       if (suggestions.isEmpty()) return;
 
       if (selected >= suggestions.size()) selected = 0;

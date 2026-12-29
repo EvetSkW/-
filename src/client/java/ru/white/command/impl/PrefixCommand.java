@@ -1,6 +1,6 @@
 package ru.white.command.impl;
 
-import ru.white.MoluchClient;
+import ru.white.SkuikDLC;
 import ru.white.command.AbstractCommand;
 import ru.white.utils.ChatMessageUtils;
 
@@ -18,10 +18,10 @@ public class PrefixCommand extends AbstractCommand {
    public void execute(String[] var1) {
       if (var1.length != 0 && !var1[0].isEmpty()) {
          char var3 = var1[0].charAt(0);
-         MoluchClient.get().commandManager().setPrefix(var3);
+         SkuikDLC.get().commandManager().setPrefix(var3);
          ChatMessageUtils.addChatMessage("§7Префикс изменён на: §a" + var3);
       } else {
-         char var2 = MoluchClient.get().commandManager().getPrefix();
+         char var2 = SkuikDLC.get().commandManager().getPrefix();
          ChatMessageUtils.addChatMessage("§7Текущий префикс: §a" + var2);
          ChatMessageUtils.addChatMessage("§7Использование: " + var2 + "prefix <символ>");
       }

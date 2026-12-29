@@ -1,6 +1,6 @@
 package ru.white.module.api;
 
-import ru.white.MoluchClient;
+import ru.white.SkuikDLC;
 import ru.white.manager.event_impl.KeyPressEvent;
 import ru.white.manager.events.orbit.PriorityAnnotation;
 import ru.white.module.impl.combat.AimAssistModule;
@@ -153,7 +153,7 @@ public final class ModuleManager extends LinkedHashMap<Class<? extends Module>, 
               new ItemPhysicsModule()
       );
       this.values().stream().filter(Module::isAutoEnabled).forEach(var0 -> var0.setEnabled(true, false));
-      MoluchClient.eventHandler().subscribe(this);
+      SkuikDLC.eventHandler().subscribe(this);
    }
 
    public void addSorted(Module... var1) {

@@ -1,6 +1,6 @@
 package ru.white.manager.events.orbit;
 
-import ru.white.MoluchClient;
+import ru.white.SkuikDLC;
 import ru.white.manager.event_impl.Cancellable;
 import ru.white.manager.events.orbit.listeners.LambdaListener;
 

@@ -1,6 +1,6 @@
 package ru.white.module.impl.combat;
 
-import ru.white.MoluchClient;
+import ru.white.SkuikDLC;
 import ru.white.manager.event_impl.TickEvent;
 import ru.white.manager.events.orbit.PriorityAnnotation;
 import ru.white.manager.rotation.RotationState;
@@ -78,7 +78,7 @@ public class ProjectileAimAssist extends Module {
       this.smoothV = new FloatSetting(this, "Плавность вертикаль", 0.15F, 0.01F, 1.0F, 0.01F);
       this.predictMult = new FloatSetting(this, "Сила предикта", 1.0F, 0.0F, 2.0F, 0.05F);
       this.iiliilliliiliilSettings = new ButtonSetting(this, "Настроить Target ESP", () -> {
-         TargetEspModule var0 = MoluchClient.get().moduleManager().get(TargetEspModule.class);
+         TargetEspModule var0 = SkuikDLC.get().moduleManager().get(TargetEspModule.class);
          if (var0 != null && !var0.isEnabled()) {
             var0.setEnabled(true);
          }
@@ -326,7 +326,7 @@ public class ProjectileAimAssist extends Module {
             } else {
                return var2.isInvisible() && !this.targetType.getValue("Невидимки")
                   ? false
-                  : this.friendsSet.getValue() || !MoluchClient.get().friendManager().isFriend(var2.getName().getString());
+                  : this.friendsSet.getValue() || !SkuikDLC.get().friendManager().isFriend(var2.getName().getString());
             }
          } else if (var1 instanceof Enemy || var1 instanceof Slime) {
             return this.targetType.getValue("Мобы");

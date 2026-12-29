@@ -1,6 +1,6 @@
 package ru.white.command.impl;
 
-import ru.white.MoluchClient;
+import ru.white.SkuikDLC;
 import ru.white.command.AbstractCommand;
 import ru.white.utils.ChatMessageUtils;
 import ru.white.utils.player.ServerInfoTracker;
@@ -30,7 +30,7 @@ public class ClanCommand extends AbstractCommand {
          ChatMessageUtils.addChatMessage("§c.ccc поддерживается только на FunTime и ReallyWorld");
       } else {
          var2.player.connection.sendChat("/clan create " + this.randomName());
-         Set<String> var3 = MoluchClient.get().friendManager().getFriends();
+         Set<String> var3 = SkuikDLC.get().friendManager().getFriends();
          String var4 = var2.getUser().getName();
          CompletableFuture.delayedExecutor(100L, TimeUnit.MILLISECONDS)
             .execute(

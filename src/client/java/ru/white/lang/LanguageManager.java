@@ -1,6 +1,6 @@
 package ru.white.lang;
 
-import ru.white.MoluchClient;
+import ru.white.SkuikDLC;
 import ru.white.utils.DebugLog;
 
 import java.nio.charset.StandardCharsets;

@@ -1,6 +1,6 @@
 package ru.white.mixin;
 
-import ru.white.MoluchClient;
+import ru.white.SkuikDLC;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import ru.white.screen.WindowsDarkMode;
-import ru.white.MoluchClient;
+import ru.white.SkuikDLC;
 import ru.white.manager.event_impl.CooldownTickEvent;
 
 @Environment(EnvType.CLIENT)
@@ -39,12 +39,12 @@ public class ClientMixin {
          var2.options.save();
       }
 
-      MoluchClient.updateWindowTitle();
+      SkuikDLC.updateWindowTitle();
       if (!var2.isPaused()) {
          LocalPlayer var3 = var2.player;
          ClientLevel var4 = var2.level;
          if (var3 != null && var4 != null) {
-            MoluchClient.eventHandler().post(new CooldownTickEvent());
+            SkuikDLC.eventHandler().post(new CooldownTickEvent());
          }
       }
    }
@@ -55,7 +55,7 @@ public class ClientMixin {
       cancellable = true
    )
    private void getWindowTitle(CallbackInfoReturnable<String> var1) {
-      var1.setReturnValue(MoluchClient.getWindowTitle());
+      var1.setReturnValue(SkuikDLC.getWindowTitle());
    }
 }
 

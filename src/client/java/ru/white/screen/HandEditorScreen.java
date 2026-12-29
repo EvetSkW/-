@@ -1,6 +1,6 @@
 package ru.white.screen;
 
-import ru.white.MoluchClient;
+import ru.white.SkuikDLC;
 import ru.white.alt.AccountData;
 import ru.white.lang.LanguageManager;
 import ru.white.module.api.settings.FloatSetting;
@@ -126,8 +126,8 @@ public final class HandEditorScreen implements GuiEditor {
    @Override
    public void saveAndExit() {
       if (this.active) {
-         if (ru.white.MoluchClient.get() != null && ru.white.MoluchClient.get().configManager() != null) {
-            ru.white.MoluchClient.get().configManager().autoSave();
+         if (ru.white.SkuikDLC.get() != null && ru.white.SkuikDLC.get().configManager() != null) {
+            ru.white.SkuikDLC.get().configManager().autoSave();
          }
 
          this.deactivate();
@@ -137,8 +137,8 @@ public final class HandEditorScreen implements GuiEditor {
    @Override
    public void closeFromMenuRemoval() {
       if (this.active) {
-         if (ru.white.MoluchClient.get() != null && ru.white.MoluchClient.get().configManager() != null) {
-            ru.white.MoluchClient.get().configManager().autoSave();
+         if (ru.white.SkuikDLC.get() != null && ru.white.SkuikDLC.get().configManager() != null) {
+            ru.white.SkuikDLC.get().configManager().autoSave();
          }
 
          this.deactivate();
@@ -193,7 +193,7 @@ public final class HandEditorScreen implements GuiEditor {
          this.resetLeftButton.update(var3, var4);
          this.resetRightButton.update(var3, var4);
          DrawUtils.Shape.rect(0.0F, 0.0F, var1, var2, ColorUtils.getColor(0, 0.3F * var6));
-         ru.white.MoluchClient.get().render2D().flushAll();
+         ru.white.SkuikDLC.get().render2D().flushAll();
          GlassHandsRenderer.getInstance().restoreHandsAfterOverlay();
          this.drawHeader(var1, var6);
          this.widgets.drawButton(this.resetLeftButton, var6);
@@ -210,7 +210,7 @@ public final class HandEditorScreen implements GuiEditor {
    }
 
    private void drawHeader(float var1, float var2) {
-      ru.white.MoluchClient.get().render2D().flushAll();
+      ru.white.SkuikDLC.get().render2D().flushAll();
       FontRegistry.sf_regular
          .drawCentered(LanguageManager.tr("Редактор рук"), var1 / 2.0F, 16.0F, 8.0F, ColorUtils.getColor(240, var2));
       FontRegistry.sf_regular

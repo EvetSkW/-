@@ -1,6 +1,6 @@
 package ru.white.utils;
 
-import ru.white.MoluchClient;
+import ru.white.SkuikDLC;
 import ru.white.alt.AccountData;
 import ru.white.manager.ToastManager;
 import ru.white.manager.event_impl.TickEvent;

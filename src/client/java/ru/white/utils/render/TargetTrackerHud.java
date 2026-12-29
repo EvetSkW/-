@@ -1,6 +1,6 @@
 package ru.white.utils.render;
 
-import ru.white.MoluchClient;
+import ru.white.SkuikDLC;
 import ru.white.alt.AccountData;
 import ru.white.module.api.settings.HudElementSetting;
 import ru.white.module.impl.combat.UseTrackerModule;

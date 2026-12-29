@@ -1,6 +1,6 @@
 package ru.white.inventorypreset;
 
-import ru.white.MoluchClient;
+import ru.white.SkuikDLC;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;

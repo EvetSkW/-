@@ -1,6 +1,6 @@
 package ru.white.command.impl;
 
-import ru.white.MoluchClient;
+import ru.white.SkuikDLC;
 import ru.white.command.AbstractCommand;
 import ru.white.utils.ChatMessageUtils;
 import ru.white.utils.MinecraftAccessor;
@@ -33,7 +33,7 @@ public class FriendCommand extends AbstractCommand {
                }
 
                String var7 = var1[1];
-               boolean var9 = MoluchClient.get().friendManager().add(var7);
+               boolean var9 = SkuikDLC.get().friendManager().add(var7);
                if (var9) {
                   ChatMessageUtils.addChatMessage("§a" + var7 + "§r добавлен в друзья");
                } else {
@@ -47,7 +47,7 @@ public class FriendCommand extends AbstractCommand {
                }
 
                String var6 = var1[1];
-               boolean var8 = MoluchClient.get().friendManager().remove(var6);
+               boolean var8 = SkuikDLC.get().friendManager().remove(var6);
                if (var8) {
                   ChatMessageUtils.addChatMessage("§c" + var6 + "§r удалён из друзей");
                } else {
@@ -55,7 +55,7 @@ public class FriendCommand extends AbstractCommand {
                }
                break;
             case "list":
-               Set<String> var4 = MoluchClient.get().friendManager().getFriends();
+               Set<String> var4 = SkuikDLC.get().friendManager().getFriends();
                if (var4.isEmpty()) {
                   ChatMessageUtils.addChatMessage("§7Список друзей пуст");
                } else {
@@ -77,7 +77,7 @@ public class FriendCommand extends AbstractCommand {
          return SUBCOMMANDS.stream().filter(var1x -> var1x.startsWith(var3)).toList();
       } else if (var3.equals("remove")) {
          String var5 = var2[1].toLowerCase();
-         return MoluchClient.get()
+         return SkuikDLC.get()
             .friendManager()
             .getFriends()
             .stream()

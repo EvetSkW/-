@@ -1,6 +1,6 @@
 package ru.white.command.impl;
 
-import ru.white.MoluchClient;
+import ru.white.SkuikDLC;
 import ru.white.command.AbstractCommand;
 import ru.white.manager.event_impl.KeyPressEvent;
 import ru.white.manager.events.orbit.PriorityAnnotation;
@@ -34,12 +34,12 @@ import net.minecraft.client.Minecraft;
 public final class MacroCommand extends AbstractCommand {
    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
    private final Map<Integer, String> macros = new LinkedHashMap<>();
-   private final Path file = MoluchClient.get().configManager().getConfigDir().resolve("macros.json");
+   private final Path file = SkuikDLC.get().configManager().getConfigDir().resolve("macros.json");
 
    public MacroCommand() {
       super("macros", ".macros add <клавиша> <текст>", "Макросы на клавиши");
       this.load();
-      MoluchClient.eventHandler().subscribe(this);
+      SkuikDLC.eventHandler().subscribe(this);
    }
 
    @Override
@@ -77,7 +77,7 @@ public final class MacroCommand extends AbstractCommand {
       String var2 = this.macros.get(var1.getKey());
       if (var2 != null && !var2.isBlank()) {
          if (var2.charAt(0) == '.') {
-            MoluchClient.get().commandManager().handleMessage(var2);
+            SkuikDLC.get().commandManager().handleMessage(var2);
          } else {
             Minecraft var3 = Minecraft.getInstance();
             if (var3.player == null) {

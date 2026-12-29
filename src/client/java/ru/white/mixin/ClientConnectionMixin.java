@@ -1,6 +1,6 @@
 package ru.white.mixin;
 
-import ru.white.MoluchClient;
+import ru.white.SkuikDLC;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;

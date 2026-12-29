@@ -1,6 +1,6 @@
 package ru.white.module.impl.utils;
 
-import ru.white.MoluchClient;
+import ru.white.SkuikDLC;
 import ru.white.alt.AccountData;
 import ru.white.alt.AltManager;
 

@@ -1,6 +1,6 @@
 package ru.white.module.impl.utils;
 
-import ru.white.MoluchClient;
+import ru.white.SkuikDLC;
 import ru.white.manager.event_impl.TickEvent;
 import ru.white.manager.events.orbit.PriorityAnnotation;
 import ru.white.manager.rotation.RotationState;
