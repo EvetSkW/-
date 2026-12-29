@@ -17,8 +17,8 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.network.AbstractClientPlayerEntity;
-import net.minecraft.entity.Entity;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.world.entity.Entity;
 
 @Environment(EnvType.CLIENT)
 public class SpectatorCommand extends AbstractCommand implements MinecraftAccessor {
@@ -33,7 +33,7 @@ public class SpectatorCommand extends AbstractCommand implements MinecraftAccess
 
    @Override
    public void execute(String[] var1) {
-      if (mc.player != null && mc.world != null) {
+      if (mc.player != null && mc.level != null) {
          if (var1.length != 0) {
             String var6 = var1[0].toLowerCase(Locale.ROOT);
             switch (var6) {
@@ -68,7 +68,7 @@ public class SpectatorCommand extends AbstractCommand implements MinecraftAccess
          } else if (CameraTarget.isActive()) {
             this.stop();
          } else {
-            Entity var2 = mc.targetedEntity;
+            Entity var2 = mc.crosshairPickEntity;
             if (var2 != null && var2 != mc.player) {
                this.attach(var2);
             } else {
@@ -103,9 +103,9 @@ public class SpectatorCommand extends AbstractCommand implements MinecraftAccess
    @Override
    public List<String> getSuggestions(String var1) {
       String var2 = var1.toLowerCase(Locale.ROOT);
-       Stream<String> var3 = mc.world == null
+       Stream<String> var3 = mc.level == null
           ? Stream.empty()
-          : mc.world.getPlayers().stream().filter(var0 -> var0 != mc.player).map(var0 -> var0.getName().getString());
+          : mc.level.players().stream().filter(var0 -> var0 != mc.player).map(var0 -> var0.getName().getString());
        return Stream.concat(var3, ACTIONS.stream()).filter(var1x -> var1x.toLowerCase(Locale.ROOT).startsWith(var2)).distinct().collect(Collectors.toList());
    }
 
@@ -122,7 +122,7 @@ public class SpectatorCommand extends AbstractCommand implements MinecraftAccess
                + " §8["
                + var1.getId()
                + "]§7, §f"
-               + (int)Math.sqrt(mc.player.squaredDistanceTo(var1))
+               + (int)Math.sqrt(mc.player.distanceToSqr(var1))
                + "§7 блоков §8| §7терра: "
                + this.terrainStatus(var1)
          );
@@ -146,10 +146,10 @@ public class SpectatorCommand extends AbstractCommand implements MinecraftAccess
       } else {
          ChatMessageUtils.addChatMessage("§7Цель: §f" + var1.getName().getString() + " §8[" + var1.getId() + "]");
          ChatMessageUtils.addChatMessage(
-            "§7Дистанция: §f" + (int)Math.sqrt(mc.player.squaredDistanceTo(var1)) + " §8| §7терра: " + this.terrainStatus(var1)
+            "§7Дистанция: §f" + (int)Math.sqrt(mc.player.distanceToSqr(var1)) + " §8| §7терра: " + this.terrainStatus(var1)
          );
          ChatMessageUtils.addChatMessage(
-            "§7Всего чанков у клиента: §f" + mc.world.getChunkManager().getLoadedChunkCount() + " §8| §7прорисовка: §f" + (int)mc.worldRenderer.getViewDistance()
+            "§7Всего чанков у клиента: §f" + mc.level.getChunkSource().getLoadedChunksCount() + " §8| §7прорисовка: §f" + (int)mc.levelExtractor.lastViewDistance()
          );
       }
    }
@@ -163,27 +163,27 @@ public class SpectatorCommand extends AbstractCommand implements MinecraftAccess
    private Entity find(String var1) {
       String var2 = var1.toLowerCase(Locale.ROOT);
 
-      for (AbstractClientPlayerEntity var4 : mc.world.getPlayers()) {
+      for (AbstractClientPlayer var4 : mc.level.players()) {
          if (var4 != mc.player && var4.getName().getString().equalsIgnoreCase(var1)) {
             return var4;
          }
       }
 
-      for (AbstractClientPlayerEntity var9 : mc.world.getPlayers()) {
+      for (AbstractClientPlayer var9 : mc.level.players()) {
          if (var9 != mc.player && var9.getName().getString().toLowerCase(Locale.ROOT).startsWith(var2)) {
             return var9;
          }
       }
 
       try {
-         Entity var7 = mc.world.getEntityById(Integer.parseInt(var1));
+         Entity var7 = mc.level.getEntity(Integer.parseInt(var1));
          if (var7 != null && var7 != mc.player) {
             return var7;
          }
       } catch (NumberFormatException var5) {
       }
 
-      for (Entity var10 : mc.world.getEntities()) {
+      for (Entity var10 : mc.level.entitiesForRendering()) {
          if (var10 != mc.player && var10.getName().getString().toLowerCase(Locale.ROOT).startsWith(var2)) {
             return var10;
          }
@@ -194,11 +194,11 @@ public class SpectatorCommand extends AbstractCommand implements MinecraftAccess
 
    private void cycle(int var1) {
       ArrayList var2 = new ArrayList(
-         mc.world
-            .getPlayers()
+         mc.level
+            .players()
             .stream()
             .filter(var0 -> var0 != mc.player)
-            .sorted(Comparator.comparingDouble(var0 -> var0.squaredDistanceTo(mc.player)))
+            .sorted(Comparator.comparingDouble(var0 -> var0.distanceToSqr(mc.player)))
             .collect(Collectors.toList())
       );
       if (var2.isEmpty()) {

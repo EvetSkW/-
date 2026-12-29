@@ -5,12 +5,15 @@ import ru.white.command.AbstractCommand;
 import ru.white.manager.event_impl.KeyPressEvent;
 import ru.white.manager.events.orbit.PriorityAnnotation;
 import ru.white.utils.ChatMessageUtils;
+import ru.white.utils.KeyCodeConverter;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.platform.InputConstants.Type;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.IOException;
@@ -26,9 +29,7 @@ import java.util.Map.Entry;
 import java.util.stream.Collectors;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.util.InputUtil;
-import net.minecraft.client.util.InputUtil.Type;
+import net.minecraft.client.Minecraft;
 
 @Environment(EnvType.CLIENT)
 public final class MacroCommand extends AbstractCommand {
@@ -79,12 +80,12 @@ public final class MacroCommand extends AbstractCommand {
          if (var2.charAt(0) == '.') {
             MoluchClient.get().commandManager().handleMessage(var2);
          } else {
-            MinecraftClient var3 = MinecraftClient.getInstance();
+            Minecraft var3 = Minecraft.getInstance();
             if (var3.player == null) {
                return;
             }
 
-            var3.player.networkHandler.sendChatMessage(var2);
+            var3.player.connection.sendChat(var2);
          }
       }
    }
@@ -202,7 +203,7 @@ public final class MacroCommand extends AbstractCommand {
 
    private static int parseKey(String var0) {
       try {
-         return InputUtil.fromTranslationKey("key.keyboard." + var0.toLowerCase(Locale.ROOT)).getCode();
+         return KeyCodeConverter.fromSdl(InputConstants.getKey("key.keyboard." + var0.toLowerCase(Locale.ROOT)).getValue());
       } catch (Exception var2) {
          return -1;
       }
@@ -210,7 +211,7 @@ public final class MacroCommand extends AbstractCommand {
 
    private static String keyName(int var0) {
       try {
-         return Type.KEYSYM.createFromCode(var0).getTranslationKey().replace("key.keyboard.", "");
+         return Type.KEYBOARD.getOrCreate(KeyCodeConverter.toSdl(var0)).getName().replace("key.keyboard.", "");
       } catch (Exception var2) {
          return "?";
       }

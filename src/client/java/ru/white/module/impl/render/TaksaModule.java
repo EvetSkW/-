@@ -1,5 +1,6 @@
 package ru.white.module.impl.render;
 
+import ru.white.utils.render.StagedImmediateRenderer;
 import ru.white.manager.CatCompanionController;
 import ru.white.manager.event_impl.CooldownTickEvent;
 import ru.white.manager.event_impl.WorldRenderEvent;
@@ -12,18 +13,14 @@ import ru.white.module.api.settings.FloatSetting;
 import ru.white.module.api.settings.impl.ModeSetting;
 import ru.white.module.impl.combat.AttackAura;
 import ru.white.utils.render.PetModelRenderer;
-
+import com.mojang.blaze3d.vertex.PoseStack;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.VertexConsumerProvider.Immediate;
-import net.minecraft.client.util.BufferAllocator;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
 
 @ModuleInfoAnnotation(
         name = "Taksa",
@@ -38,14 +35,14 @@ public class TaksaModule extends Module {
    public final FloatSetting stuckTeleport = new FloatSetting(this, "Телепорт если далеко, сек", 10.0F, 0.0F, 30.0F, 1.0F);
    public final BoolSetting attackMode = new BoolSetting(this, "Режим атаки", false);
 
-   private final BufferAllocator allocator = new BufferAllocator(65536);
+   private final StagedImmediateRenderer allocator = new StagedImmediateRenderer(65536);
    private final PetModelRenderer model = new PetModelRenderer();
    private CatCompanionController brain;
-   private ClientPlayerEntity lastPlayer;
-   private ClientWorld lastWorld;
+   private LocalPlayer lastPlayer;
+   private ClientLevel lastWorld;
 
    protected Identifier getPetTexture() {
-      return Identifier.of("client", "textures/taksa.png");
+      return Identifier.fromNamespaceAndPath("client", "textures/taksa.png");
    }
 
    @Override
@@ -64,10 +61,10 @@ public class TaksaModule extends Module {
 
    @PriorityAnnotation
    public void onTick(CooldownTickEvent var1) {
-      if (mc.player != null && mc.world != null) {
-         if (this.brain == null || this.lastPlayer != mc.player || this.lastWorld != mc.world) {
+      if (mc.player != null && mc.level != null) {
+         if (this.brain == null || this.lastPlayer != mc.player || this.lastWorld != mc.level) {
             this.lastPlayer = mc.player;
-            this.lastWorld = mc.world;
+            this.lastWorld = mc.level;
             this.brain = new CatCompanionController();
             this.brain.setEntity(mc.player);
          }
@@ -97,22 +94,22 @@ public class TaksaModule extends Module {
 
    @PriorityAnnotation
    public void onRender3D(WorldRenderEvent var1) {
-      if (mc.player != null && mc.world != null && this.brain != null) {
+      if (mc.player != null && mc.level != null && this.brain != null) {
          float var2 = var1.getTickDelta();
-         Vec3d var3 = this.brain.getPos(var2);
-         if (var3 != null && var3.lengthSquared() > 1.0E-6) {
-            Vec3d var4 = mc.gameRenderer.getCamera().getCameraPos();
-            Vec3d var5 = var3.subtract(var4);
-            MatrixStack var6 = var1.getMatrixStack();
-            Immediate var7 = VertexConsumerProvider.immediate(this.allocator);
-            var6.push();
+         Vec3 var3 = this.brain.getPos(var2);
+         if (var3 != null && var3.lengthSqr() > 1.0E-6) {
+            Vec3 var4 = mc.gameRenderer.mainCamera().position();
+            Vec3 var5 = var3.subtract(var4);
+            PoseStack var6 = var1.getMatrixStack();
+            StagedImmediateRenderer var7 = this.allocator;
+            var6.pushPose();
             var6.translate(var5.x, var5.y, var5.z);
             var6.scale(this.scale.getValue(), this.scale.getValue(), this.scale.getValue());
             this.model.setPet(this.getPetType(), this.getPetTexture());
-            this.model.setRotationAngles((float)mc.player.age + var2, this.brain);
+            this.model.setRotationAngles((float)mc.player.tickCount + var2, this.brain);
             this.model.render(var6, var7, 15728880);
-            var7.draw();
-            var6.pop();
+            var7.endBatch();
+            var6.popPose();
          }
       }
    }

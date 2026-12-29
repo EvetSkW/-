@@ -20,6 +20,7 @@ import ru.white.theme.ThemeColors;
 import ru.white.utils.ChatMessageUtils;
 import ru.white.utils.FreeLookController;
 import ru.white.utils.KeyName;
+import ru.white.utils.KeyCodeConverter;
 import ru.white.utils.TargetESP;
 import ru.white.utils.animation.Animator;
 import ru.white.utils.animation.EasingFunctions;
@@ -29,7 +30,7 @@ import ru.white.utils.math.StopwatchTimer;
 import ru.white.utils.render.DrawUtils;
 import ru.white.utils.render.HudPanelDrawer;
 import ru.white.utils.render.font.FontRegistry;
-
+import com.mojang.blaze3d.platform.InputConstants;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -37,19 +38,18 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.util.InputUtil;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.network.packet.c2s.play.CloseHandledScreenC2SPacket;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.EntityHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.hit.HitResult.Type;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.HitResult.Type;
 import org.joml.Vector2f;
 
 @ModuleInfoAnnotation(
@@ -129,7 +129,7 @@ public class ClickHelper extends Module {
 
    @PriorityAnnotation
    public void onKey(KeyPressEvent var1) {
-      if (mc.player != null && mc.world != null) {
+      if (mc.player != null && mc.level != null) {
          this.handleBind_2(var1.getKey());
       }
    }
@@ -138,7 +138,7 @@ public class ClickHelper extends Module {
       this.itemSlot = -1;
 
       for (int var1 = 0; var1 < 36; var1++) {
-         ItemStack var2 = mc.player.getInventory().getStack(var1);
+         ItemStack var2 = mc.player.getInventory().getItem(var1);
          if (var2.getItem() == Items.ENDER_PEARL) {
             this.itemSlot = var1;
             break;
@@ -155,20 +155,20 @@ public class ClickHelper extends Module {
    }
 
    private void setKey(boolean var1) {
-      KeyBinding[] var2 = new KeyBinding[]{
-         mc.options.forwardKey, mc.options.backKey, mc.options.leftKey, mc.options.rightKey, mc.options.jumpKey
+      KeyMapping[] var2 = new KeyMapping[]{
+         mc.options.keyUp, mc.options.keyDown, mc.options.keyLeft, mc.options.keyRight, mc.options.keyJump
       };
-      long var3 = mc.getWindow().getHandle();
+      long var3 = mc.getWindow().handle();
 
-      for (KeyBinding var8 : var2) {
-         boolean var9 = var1 && InputUtil.isKeyPressed(mc.getWindow(), var8.getDefaultKey().getCode());
-         var8.setPressed(var9);
+      for (KeyMapping var8 : var2) {
+         boolean var9 = var1 && InputConstants.isKeyDown(var8.getDefaultKey().getValue());
+         var8.setDown(var9);
       }
    }
 
    private void sendCoords() {
       if (mc.player != null) {
-         mc.player.networkHandler.sendChatMessage("/cc " + mc.player.getBlockX() + " " + mc.player.getBlockY() + " " + mc.player.getBlockZ());
+         mc.player.connection.sendChat("/cc " + mc.player.getBlockX() + " " + mc.player.getBlockY() + " " + mc.player.getBlockZ());
       }
    }
 
@@ -185,9 +185,9 @@ public class ClickHelper extends Module {
 
    private void handleFriendAction() {
       if (AttackAura.target == null) {
-         HitResult var1 = mc.crosshairTarget;
+         HitResult var1 = mc.hitResult;
          if (var1 != null && var1.getType() == Type.ENTITY) {
-            if (((EntityHitResult)var1).getEntity() instanceof PlayerEntity var3) {
+            if (((EntityHitResult)var1).getEntity() instanceof Player var3) {
                String var4 = var3.getName().getString();
                if (!MoluchClient.get().friendManager().isFriend(var4)) {
                   MoluchClient.get().friendManager().add(var4);
@@ -201,16 +201,16 @@ public class ClickHelper extends Module {
 
    @PriorityAnnotation
    public void onCooldownTick(CooldownTickEvent var1) {
-      if (mc.player != null && mc.world != null) {
+      if (mc.player != null && mc.level != null) {
          for (Item var5 : CD_ITEMS) {
-            boolean var6 = mc.player.getItemCooldownManager().isCoolingDown(var5.getDefaultStack());
+            boolean var6 = mc.player.getCooldowns().isOnCooldown(var5.getDefaultInstance());
             long[] var7 = this.cdTracker.get(var5);
             if (var6) {
                if (var7 == null) {
-                  this.cdTracker.put(var5, new long[]{mc.world.getTime(), -1L});
+                  this.cdTracker.put(var5, new long[]{mc.level.getGameTime(), -1L});
                } else if (var7[1] < 0L) {
-                  float var8 = mc.player.getItemCooldownManager().getCooldownProgress(var5.getDefaultStack(), 0.0F);
-                  long var9 = mc.world.getTime() - var7[0];
+                  float var8 = mc.player.getCooldowns().getCooldownPercent(var5.getDefaultInstance(), 0.0F);
+                  long var9 = mc.level.getGameTime() - var7[0];
                   if (var9 > 0L && var8 > 0.0F && var8 < 1.0F) {
                      long var11 = (long)Math.round((float)var9 / (1.0F - var8));
                      if (var11 > 0L) {
@@ -256,7 +256,7 @@ public class ClickHelper extends Module {
             if (var1 == this.keyHilka.get()) {
                TargetESP.update(
                   new RotationState(
-                     mc.player.getYaw() + RenderMathUtils.randomValue(-3.0F, 3.0F), 80.0F + RenderMathUtils.randomValue(2.0F, 8.0F)
+                     mc.player.getYRot() + RenderMathUtils.randomValue(-3.0F, 3.0F), 80.0F + RenderMathUtils.randomValue(2.0F, 8.0F)
                   ),
                   360.0F,
                   360.0F,
@@ -275,7 +275,7 @@ public class ClickHelper extends Module {
             if (var1 == this.palladinKey.get()) {
                TargetESP.update(
                   new RotationState(
-                     mc.player.getYaw() + RenderMathUtils.randomValue(-3.0F, 3.0F), 80.0F + RenderMathUtils.randomValue(2.0F, 8.0F)
+                     mc.player.getYRot() + RenderMathUtils.randomValue(-3.0F, 3.0F), 80.0F + RenderMathUtils.randomValue(2.0F, 8.0F)
                   ),
                   360.0F,
                   360.0F,
@@ -289,7 +289,7 @@ public class ClickHelper extends Module {
             if (var1 == this.assassinKey.get()) {
                TargetESP.update(
                   new RotationState(
-                     mc.player.getYaw() + RenderMathUtils.randomValue(-3.0F, 3.0F), 80.0F + RenderMathUtils.randomValue(2.0F, 8.0F)
+                     mc.player.getYRot() + RenderMathUtils.randomValue(-3.0F, 3.0F), 80.0F + RenderMathUtils.randomValue(2.0F, 8.0F)
                   ),
                   360.0F,
                   360.0F,
@@ -308,7 +308,7 @@ public class ClickHelper extends Module {
             if (var1 == this.angerKey.get()) {
                TargetESP.update(
                   new RotationState(
-                     mc.player.getYaw() + RenderMathUtils.randomValue(-3.0F, 3.0F), 80.0F + RenderMathUtils.randomValue(2.0F, 8.0F)
+                     mc.player.getYRot() + RenderMathUtils.randomValue(-3.0F, 3.0F), 80.0F + RenderMathUtils.randomValue(2.0F, 8.0F)
                   ),
                   360.0F,
                   360.0F,
@@ -343,7 +343,7 @@ public class ClickHelper extends Module {
    }
 
    private void handleExpKey() {
-      if (mc.player != null && mc.interactionManager != null && mc.currentScreen == null) {
+      if (mc.player != null && mc.gameMode != null && mc.gui.screen() == null) {
          int var1 = this.expKey.get();
          if (var1 == -1) {
             if (this.expStep != 0) {
@@ -352,12 +352,13 @@ public class ClickHelper extends Module {
 
             this.expHeld = false;
          } else {
-            boolean var2 = InputUtil.isKeyPressed(mc.getWindow(), var1);
+            int sdlKey = KeyCodeConverter.toSdl(var1);
+            boolean var2 = sdlKey >= 0 && InputConstants.isKeyDown(sdlKey);
             if (!this.expHeld && var2 && this.step == 0 && this.expStep == 0) {
                int var3 = -1;
 
                for (int var4 = 0; var4 < 36; var4++) {
-                  if (mc.player.getInventory().getStack(var4).getItem() == Items.EXPERIENCE_BOTTLE) {
+                  if (mc.player.getInventory().getItem(var4).getItem() == Items.EXPERIENCE_BOTTLE) {
                      var3 = var4;
                      break;
                   }
@@ -388,21 +389,21 @@ public class ClickHelper extends Module {
                   if (this.expTimer.hasTimePassed(50L)) {
                      if (this.expSlot < 9) {
                         mc.player.getInventory().setSelectedSlot(this.expSlot);
-                        mc.interactionManager.syncSelectedSlot();
+                        mc.gameMode.ensureHasSentCarriedItem();
                      } else {
                         this.setKey(true);
-                        mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId, this.expSlot, this.expOldSlot, SlotActionType.SWAP, mc.player);
+                        mc.gameMode.handleContainerInput(mc.player.inventoryMenu.containerId, this.expSlot, this.expOldSlot, ContainerInput.SWAP, mc.player);
                      }
 
                      this.expStep = 2;
                   }
                   break;
                case 2:
-                  mc.options.useKey.setPressed(true);
+                  mc.options.keyUse.setDown(true);
                   TargetESP.update(new RotationState(FreeLookController.freeYaw, 90.0F), 90.0F, 90.0F, 2, 25);
                   break;
                case 3:
-                  mc.options.useKey.setPressed(false);
+                  mc.options.keyUse.setDown(false);
                   if (this.expSlot > 9) {
                      this.setKey(false);
                   }
@@ -410,11 +411,11 @@ public class ClickHelper extends Module {
                   if (this.expTimer.hasTimePassed(50L)) {
                      if (this.expSlot < 9) {
                         mc.player.getInventory().setSelectedSlot(this.expOldSlot);
-                        mc.interactionManager.syncSelectedSlot();
+                        mc.gameMode.ensureHasSentCarriedItem();
                      } else {
-                        mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId, this.expSlot, this.expOldSlot, SlotActionType.SWAP, mc.player);
-                        mc.player.networkHandler.sendPacket(new CloseHandledScreenC2SPacket(mc.player.playerScreenHandler.syncId));
-                        mc.player.closeHandledScreen();
+                        mc.gameMode.handleContainerInput(mc.player.inventoryMenu.containerId, this.expSlot, this.expOldSlot, ContainerInput.SWAP, mc.player);
+                        mc.player.connection.send(new ServerboundContainerClosePacket(mc.player.inventoryMenu.containerId));
+                        mc.player.closeContainer();
                         this.setKey(true);
                      }
 
@@ -430,11 +431,11 @@ public class ClickHelper extends Module {
       if (mc.player != null && this.expSlot != -1) {
          if (this.expSlot < 9) {
             mc.player.getInventory().setSelectedSlot(this.expOldSlot);
-            mc.interactionManager.syncSelectedSlot();
+            mc.gameMode.ensureHasSentCarriedItem();
          } else {
-            mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId, this.expSlot, this.expOldSlot, SlotActionType.SWAP, mc.player);
-            mc.player.networkHandler.sendPacket(new CloseHandledScreenC2SPacket(mc.player.playerScreenHandler.syncId));
-            mc.player.closeHandledScreen();
+            mc.gameMode.handleContainerInput(mc.player.inventoryMenu.containerId, this.expSlot, this.expOldSlot, ContainerInput.SWAP, mc.player);
+            mc.player.connection.send(new ServerboundContainerClosePacket(mc.player.inventoryMenu.containerId));
+            mc.player.closeContainer();
          }
 
          this.setKey(true);
@@ -502,7 +503,7 @@ public class ClickHelper extends Module {
       } else if (this.targetItem == Items.ENDER_PEARL) {
          return "Эндер-жемчуг";
       } else {
-         return this.targetItem == null ? "Неизвестный предмет" : this.targetItem.getName().getString();
+         return this.targetItem == null ? "Неизвестный предмет" : this.targetItem.getName(new ItemStack(this.targetItem)).getString();
       }
    }
 
@@ -510,10 +511,10 @@ public class ClickHelper extends Module {
       this.itemSlot = -1;
 
       for (int var1 = 0; var1 < 36; var1++) {
-         ItemStack var2 = mc.player.getInventory().getStack(var1);
+         ItemStack var2 = mc.player.getInventory().getItem(var1);
          if (!var2.isEmpty()) {
             if (this.targetName != null) {
-               String var3 = var2.getName().getString().toLowerCase();
+               String var3 = var2.getHoverName().getString().toLowerCase();
                if (var3.contains(this.targetName)) {
                   this.itemSlot = var1;
                   break;
@@ -635,8 +636,8 @@ public class ClickHelper extends Module {
       }
    }
 
-   public void renderHud(DrawContext var1, float var2, float var3) {
-      if (mc.player != null && mc.world != null) {
+   public void renderHud(GuiGraphicsExtractor var1, float var2, float var3) {
+      if (mc.player != null && mc.level != null) {
          KeybindSetting[] var4 = this.hudKeys();
          Item[] var5 = this.hudItems();
          List var6 = this.hudActive(var4, var5);
@@ -658,7 +659,7 @@ public class ClickHelper extends Module {
                HudPanelDrawer.draw(var18, var19, var8, var9, 5.0F * var7, HudSettingsModule.getInstance().alphaHUD.getValue());
                Animator var20 = this.cdAnimations.computeIfAbsent(var16, var0 -> new Animator());
                var20.update();
-               var20.run((double)mc.player.getItemCooldownManager().getCooldownProgress(var16.getDefaultStack(), 0.0F), 0.12F, EasingFunctions.LINEAR);
+               var20.run((double)mc.player.getCooldowns().getCooldownPercent(var16.getDefaultInstance(), 0.0F), 0.12F, EasingFunctions.LINEAR);
                float var21 = RenderMathUtils.clamp(var20.get(), 0.0F, 1.0F);
                if (var21 > 0.001F) {
                   float var22 = var9 * var21;
@@ -669,13 +670,13 @@ public class ClickHelper extends Module {
                }
 
                float var39 = 2.0F;
-               float var40 = (float)mc.getWindow().getScaleFactor();
+               float var40 = (float)mc.getWindow().getGuiScale();
                float var24 = var39 / var40;
-               var1.getMatrices().pushMatrix();
-               var1.getMatrices().translate((var18 + var8 / 2.0F) * var24, (var19 + var9 / 2.0F - 1.0F * var7) * var24);
-               var1.getMatrices().scale(var24 * 0.5F * var7, var24 * 0.5F * var7);
-               var1.drawItem(new ItemStack(var16), -8, -9);
-               var1.getMatrices().popMatrix();
+               var1.pose().pushMatrix();
+               var1.pose().translate((var18 + var8 / 2.0F) * var24, (var19 + var9 / 2.0F - 1.0F * var7) * var24);
+               var1.pose().scale(var24 * 0.5F * var7, var24 * 0.5F * var7);
+               var1.item(new ItemStack(var16), -8, -9);
+               var1.pose().popMatrix();
                String var25 = "x" + this.countItem(var16);
                float var26 = 5.0F * var7;
                float var27 = FontRegistry.sf_regular.getWidth(var25, var26);
@@ -683,13 +684,13 @@ public class ClickHelper extends Module {
                   .draw(var25, var18 + var8 - var27 - 3.0F * var7, var19 + var9 - 8.0F * var7, var26, ThemeColors.getTextColor());
                float var28 = var19 + var9 + var11;
                DrawUtils.Shape.rect(var18, var28, var8, var10, -870835936, 2.0F * var7);
-               boolean var29 = mc.player.getItemCooldownManager().isCoolingDown(var16.getDefaultStack());
+               boolean var29 = mc.player.getCooldowns().isOnCooldown(var16.getDefaultInstance());
                float var30 = 0.0F;
                float var31 = 0.0F;
                if (var29) {
                   long[] var32 = this.cdTracker.get(var16);
                   if (var32 != null && var32[1] > 0L) {
-                     float var33 = mc.player.getItemCooldownManager().getCooldownProgress(var16.getDefaultStack(), 0.0F);
+                     float var33 = mc.player.getCooldowns().getCooldownPercent(var16.getDefaultInstance(), 0.0F);
                      var31 = (float)var32[1] / 20.0F;
                      var30 = var33 * var31;
                   }
@@ -715,7 +716,7 @@ public class ClickHelper extends Module {
          return "";
       } else {
          try {
-            String var2 = net.minecraft.client.util.InputUtil.Type.KEYSYM.createFromCode(var1).getLocalizedText().getString();
+            String var2 = com.mojang.blaze3d.platform.InputConstants.Type.KEYBOARD.getOrCreate(var1).getDisplayName().getString();
             return (var2.length() <= 3 ? var2 : String.valueOf(var2.charAt(0))).toUpperCase();
          } catch (Exception var3) {
             return "?";
@@ -730,7 +731,7 @@ public class ClickHelper extends Module {
          int var2 = 0;
 
          for (int var3 = 0; var3 < 36; var3++) {
-            ItemStack var4 = mc.player.getInventory().getStack(var3);
+            ItemStack var4 = mc.player.getInventory().getItem(var3);
             if (var4.getItem() == var1) {
                var2 += var4.getCount();
             }
@@ -741,7 +742,7 @@ public class ClickHelper extends Module {
    }
 
    private void handleChorusKey() {
-      if (mc.player != null && mc.interactionManager != null && mc.currentScreen == null) {
+      if (mc.player != null && mc.gameMode != null && mc.gui.screen() == null) {
          int var1 = this.chorusKey.get();
          if (var1 == -1) {
             if (this.chorusStep != 0) {
@@ -750,12 +751,13 @@ public class ClickHelper extends Module {
 
             this.chorusHeld = false;
          } else {
-            boolean var2 = InputUtil.isKeyPressed(mc.getWindow(), var1);
+            int sdlKey = KeyCodeConverter.toSdl(var1);
+            boolean var2 = sdlKey >= 0 && InputConstants.isKeyDown(sdlKey);
             if (!this.chorusHeld && var2 && this.step == 0 && this.chorusStep == 0) {
                int var3 = -1;
 
                for (int var4 = 0; var4 < 36; var4++) {
-                  if (mc.player.getInventory().getStack(var4).getItem() == Items.CHORUS_FRUIT) {
+                  if (mc.player.getInventory().getItem(var4).getItem() == Items.CHORUS_FRUIT) {
                      var3 = var4;
                      break;
                   }
@@ -786,21 +788,21 @@ public class ClickHelper extends Module {
                   if (this.chorusTimer.hasTimePassed(50L)) {
                      if (this.chorusSlot < 9) {
                         mc.player.getInventory().setSelectedSlot(this.chorusSlot);
-                        mc.interactionManager.syncSelectedSlot();
+                        mc.gameMode.ensureHasSentCarriedItem();
                      } else {
                         this.setKey(true);
-                        mc.interactionManager
-                           .clickSlot(mc.player.playerScreenHandler.syncId, this.chorusSlot, this.chorusOldSlot, SlotActionType.SWAP, mc.player);
+                        mc.gameMode
+                           .handleContainerInput(mc.player.inventoryMenu.containerId, this.chorusSlot, this.chorusOldSlot, ContainerInput.SWAP, mc.player);
                      }
 
                      this.chorusStep = 2;
                   }
                   break;
                case 2:
-                  mc.options.useKey.setPressed(true);
+                  mc.options.keyUse.setDown(true);
                   break;
                case 3:
-                  mc.options.useKey.setPressed(false);
+                  mc.options.keyUse.setDown(false);
                   if (this.chorusSlot > 9) {
                      this.setKey(false);
                   }
@@ -808,12 +810,12 @@ public class ClickHelper extends Module {
                   if (this.chorusTimer.hasTimePassed(50L)) {
                      if (this.chorusSlot < 9) {
                         mc.player.getInventory().setSelectedSlot(this.chorusOldSlot);
-                        mc.interactionManager.syncSelectedSlot();
+                        mc.gameMode.ensureHasSentCarriedItem();
                      } else {
-                        mc.interactionManager
-                           .clickSlot(mc.player.playerScreenHandler.syncId, this.chorusSlot, this.chorusOldSlot, SlotActionType.SWAP, mc.player);
-                        mc.player.networkHandler.sendPacket(new CloseHandledScreenC2SPacket(mc.player.playerScreenHandler.syncId));
-                        mc.player.closeHandledScreen();
+                        mc.gameMode
+                           .handleContainerInput(mc.player.inventoryMenu.containerId, this.chorusSlot, this.chorusOldSlot, ContainerInput.SWAP, mc.player);
+                        mc.player.connection.send(new ServerboundContainerClosePacket(mc.player.inventoryMenu.containerId));
+                        mc.player.closeContainer();
                         this.setKey(true);
                      }
 
@@ -829,11 +831,11 @@ public class ClickHelper extends Module {
       if (mc.player != null && this.chorusSlot != -1) {
          if (this.chorusSlot < 9) {
             mc.player.getInventory().setSelectedSlot(this.chorusOldSlot);
-            mc.interactionManager.syncSelectedSlot();
+            mc.gameMode.ensureHasSentCarriedItem();
          } else {
-            mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId, this.chorusSlot, this.chorusOldSlot, SlotActionType.SWAP, mc.player);
-            mc.player.networkHandler.sendPacket(new CloseHandledScreenC2SPacket(mc.player.playerScreenHandler.syncId));
-            mc.player.closeHandledScreen();
+            mc.gameMode.handleContainerInput(mc.player.inventoryMenu.containerId, this.chorusSlot, this.chorusOldSlot, ContainerInput.SWAP, mc.player);
+            mc.player.connection.send(new ServerboundContainerClosePacket(mc.player.inventoryMenu.containerId));
+            mc.player.closeContainer();
          }
 
          this.setKey(true);
@@ -845,7 +847,7 @@ public class ClickHelper extends Module {
 
    @PriorityAnnotation
    public void onUpdate2(TickEvent var1) {
-      if (mc.player != null && mc.interactionManager != null) {
+      if (mc.player != null && mc.gameMode != null) {
          this.handleChorusKey();
          this.handleExpKey();
          if (this.step != 0) {
@@ -856,7 +858,7 @@ public class ClickHelper extends Module {
                switch (this.step) {
                   case 1:
                      TargetESP.update(
-                        new RotationState(mc.gameRenderer.getCamera().getYaw(), mc.gameRenderer.getCamera().getPitch()),
+                        new RotationState(mc.gameRenderer.mainCamera().yRot(), mc.gameRenderer.mainCamera().xRot()),
                         RenderMathUtils.randomLerp(400.0F, 900.0F),
                         RenderMathUtils.randomLerp(400.0F, 900.0F),
                         (int)RenderMathUtils.randomLerp(4.0F, 7.0F),
@@ -864,31 +866,31 @@ public class ClickHelper extends Module {
                      );
                      if (this.itemSlot < 9) {
                         mc.player.getInventory().setSelectedSlot(this.itemSlot);
-                        mc.interactionManager.syncSelectedSlot();
+                        mc.gameMode.ensureHasSentCarriedItem();
                      } else {
-                        mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId, this.itemSlot, this.oldSlot, SlotActionType.SWAP, mc.player);
+                        mc.gameMode.handleContainerInput(mc.player.inventoryMenu.containerId, this.itemSlot, this.oldSlot, ContainerInput.SWAP, mc.player);
                      }
 
                      this.step = 2;
                      break;
                   case 2:
-                     SwingAnimationModule.interactItem(Hand.MAIN_HAND);
+                     SwingAnimationModule.interactItem(InteractionHand.MAIN_HAND);
                      this.step = 3;
                      break;
                   case 3:
                      if (this.itemSlot < 9) {
                         mc.player.getInventory().setSelectedSlot(this.oldSlot);
-                        mc.interactionManager.syncSelectedSlot();
+                        mc.gameMode.ensureHasSentCarriedItem();
                      } else {
-                        mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId, this.itemSlot, this.oldSlot, SlotActionType.SWAP, mc.player);
+                        mc.gameMode.handleContainerInput(mc.player.inventoryMenu.containerId, this.itemSlot, this.oldSlot, ContainerInput.SWAP, mc.player);
                      }
 
                      this.step = 4;
                      break;
                   case 4:
                      if (this.itemSlot >= 9) {
-                        mc.player.networkHandler.sendPacket(new CloseHandledScreenC2SPacket(mc.player.playerScreenHandler.syncId));
-                        mc.player.closeHandledScreen();
+                        mc.player.connection.send(new ServerboundContainerClosePacket(mc.player.inventoryMenu.containerId));
+                        mc.player.closeContainer();
                      }
 
                      this.setKey(true);

@@ -1,28 +1,29 @@
 package ru.white.utils.render;
 
-import com.mojang.blaze3d.buffers.GpuBuffer;
-import com.mojang.blaze3d.buffers.GpuBufferSlice;
-import com.mojang.blaze3d.pipeline.BlendFunction;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.pipeline.RenderPipeline.Snippet;
-import com.mojang.blaze3d.platform.DepthTestFunction;
-import com.mojang.blaze3d.systems.CommandEncoder;
-import com.mojang.blaze3d.systems.RenderPass;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
+import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline.Snippet;
+import com.mojang.renderpearl.api.pipeline.CompareOp;
+import com.mojang.renderpearl.api.pipeline.UniformType;
+import com.mojang.renderpearl.api.commands.CommandEncoder;
+import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.FilterMode;
-import com.mojang.blaze3d.textures.GpuTexture;
-import com.mojang.blaze3d.textures.GpuTextureView;
-import com.mojang.blaze3d.textures.TextureFormat;
-import com.mojang.blaze3d.vertex.VertexFormat.DrawMode;
+import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.renderpearl.api.textures.GpuSampler;
+import com.mojang.renderpearl.api.textures.GpuTexture;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
+import com.mojang.renderpearl.api.GpuFormat;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import java.util.Optional;
 import java.nio.ByteBuffer;
 import java.util.OptionalInt;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gl.GpuSampler;
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.gl.UniformType;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
@@ -33,36 +34,36 @@ import org.slf4j.LoggerFactory;
 @Environment(EnvType.CLIENT)
 public class KawaseBlurPipeline {
    private static final Logger LOGGER = LoggerFactory.getLogger("client/KawaseBlurPipeline");
-   private static final Identifier DOWN_PIPELINE_ID = Identifier.of("client", "pipeline/kawase_down");
-   private static final Identifier DOWN_VERTEX_SHADER = Identifier.of("client", "core/kawase_down");
-   private static final Identifier DOWN_FRAGMENT_SHADER = Identifier.of("client", "core/kawase_down");
-   private static final Identifier UP_PIPELINE_ID = Identifier.of("client", "pipeline/kawase_up");
-   private static final Identifier UP_VERTEX_SHADER = Identifier.of("client", "core/kawase_up");
-   private static final Identifier UP_FRAGMENT_SHADER = Identifier.of("client", "core/kawase_up");
+   private static final Identifier DOWN_PIPELINE_ID = Identifier.fromNamespaceAndPath("client", "pipeline/kawase_down");
+   private static final Identifier DOWN_VERTEX_SHADER = Identifier.fromNamespaceAndPath("client", "core/kawase_down");
+   private static final Identifier DOWN_FRAGMENT_SHADER = Identifier.fromNamespaceAndPath("client", "core/kawase_down");
+   private static final Identifier UP_PIPELINE_ID = Identifier.fromNamespaceAndPath("client", "pipeline/kawase_up");
+   private static final Identifier UP_VERTEX_SHADER = Identifier.fromNamespaceAndPath("client", "core/kawase_up");
+   private static final Identifier UP_FRAGMENT_SHADER = Identifier.fromNamespaceAndPath("client", "core/kawase_up");
    private static final RenderPipeline DOWN_PIPELINE = RenderPipelines.register(
-      RenderPipeline.builder(new Snippet[]{RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET})
+      ru.white.utils.render.RenderPipelineFactory.builder(new Snippet[]{ru.white.utils.render.RenderPipelineFactory.MATRICES_PROJECTION_SNIPPET})
          .withLocation(DOWN_PIPELINE_ID)
          .withVertexShader(DOWN_VERTEX_SHADER)
          .withFragmentShader(DOWN_FRAGMENT_SHADER)
-         .withVertexFormat(VertexFormats.EMPTY, DrawMode.TRIANGLES)
+         .withVertexFormat(null, PrimitiveTopology.TRIANGLES)
          .withUniform("KawaseData", UniformType.UNIFORM_BUFFER)
          .withSampler("Sampler0")
          .withBlend(BlendFunction.TRANSLUCENT)
-         .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+         .withDepthTestFunction(CompareOp.ALWAYS_PASS)
          .withDepthWrite(false)
          .withCull(false)
          .build()
    );
    private static final RenderPipeline UP_PIPELINE = RenderPipelines.register(
-      RenderPipeline.builder(new Snippet[]{RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET})
+      ru.white.utils.render.RenderPipelineFactory.builder(new Snippet[]{ru.white.utils.render.RenderPipelineFactory.MATRICES_PROJECTION_SNIPPET})
          .withLocation(UP_PIPELINE_ID)
          .withVertexShader(UP_VERTEX_SHADER)
          .withFragmentShader(UP_FRAGMENT_SHADER)
-         .withVertexFormat(VertexFormats.EMPTY, DrawMode.TRIANGLES)
+         .withVertexFormat(null, PrimitiveTopology.TRIANGLES)
          .withUniform("KawaseData", UniformType.UNIFORM_BUFFER)
          .withSampler("Sampler0")
          .withBlend(BlendFunction.TRANSLUCENT)
-         .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+         .withDepthTestFunction(CompareOp.ALWAYS_PASS)
          .withDepthWrite(false)
          .withCull(false)
          .build()
@@ -120,7 +121,7 @@ public class KawaseBlurPipeline {
    private void ensureFramebuffers(int var1, int var2) {
       if (var1 != this.lastWidth || var2 != this.lastHeight) {
          this.cleanupFramebuffers();
-         this.finalTexture = RenderSystem.getDevice().createTexture(() -> "minecraft:kawase_final", 13, TextureFormat.RGBA8, var1, var2, 1, 1);
+         this.finalTexture = RenderSystem.getDevice().createTexture(() -> "minecraft:kawase_final", 13, GpuFormat.RGBA8_UNORM, var1, var2, 1, 1);
          this.finalTextureView = RenderSystem.getDevice().createTextureView(this.finalTexture);
          int var3 = var1;
          int var4 = var2;
@@ -133,9 +134,9 @@ public class KawaseBlurPipeline {
             this.downHeights[var5] = var4;
             this.upWidths[var5] = var3;
             this.upHeights[var5] = var4;
-            this.downTextures[var5] = RenderSystem.getDevice().createTexture(() -> "minecraft:kawase_down_" + var6, 13, TextureFormat.RGBA8, var3, var4, 1, 1);
+            this.downTextures[var5] = RenderSystem.getDevice().createTexture(() -> "minecraft:kawase_down_" + var6, 13, GpuFormat.RGBA8_UNORM, var3, var4, 1, 1);
             this.downTextureViews[var5] = RenderSystem.getDevice().createTextureView(this.downTextures[var5]);
-            this.upTextures[var5] = RenderSystem.getDevice().createTexture(() -> "minecraft:kawase_up_" + var6, 13, TextureFormat.RGBA8, var3, var4, 1, 1);
+            this.upTextures[var5] = RenderSystem.getDevice().createTexture(() -> "minecraft:kawase_up_" + var6, 13, GpuFormat.RGBA8_UNORM, var3, var4, 1, 1);
             this.upTextureViews[var5] = RenderSystem.getDevice().createTextureView(this.upTextures[var5]);
          }
 
@@ -189,8 +190,8 @@ public class KawaseBlurPipeline {
          this.ensureFramebuffers(var3, var4);
          var5 = Math.min(Math.max(var5, 1), 8);
          CommandEncoder var7 = RenderSystem.getDevice().createCommandEncoder();
-         GpuSampler var8 = RenderSystem.getSamplerCache().get(FilterMode.LINEAR);
-         GpuBufferSlice var9 = RenderSystem.getDynamicUniforms().write(RenderSystem.getModelViewMatrix(), COLOR_MODULATOR, MODEL_OFFSET, TEXTURE_MATRIX);
+         GpuSampler var8 = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
+         GpuBufferSlice var9 = RenderSystem.getDynamicUniforms().writeTransform(RenderSystem.getModelViewMatrixCopy(), COLOR_MODULATOR, MODEL_OFFSET, TEXTURE_MATRIX);
          GpuTextureView var10 = var2;
          int var11 = var3;
          int var12 = var4;
@@ -200,16 +201,16 @@ public class KawaseBlurPipeline {
             GpuBuffer var15 = this.passUniformBuffers[var13++];
             this.writeUniform(var7, var15, var11, var12, var6);
             final int fi = var14;
-            RenderPass var17 = var7.createRenderPass(() -> "minecraft:kawase_down_" + fi, this.downTextureViews[fi], OptionalInt.empty());
+            RenderPass var17 = var7.createRenderPass(() -> "minecraft:kawase_down_" + fi, this.downTextureViews[fi], Optional.empty());
 
             try {
-               var17.setPipeline(DOWN_PIPELINE);
-               var17.setVertexBuffer(0, this.dummyVertexBuffer);
-               var17.bindTexture("Sampler0", var10, var8);
+               var17.setPipeline(com.mojang.blaze3d.systems.RenderSystem.getCompiledPipeline(DOWN_PIPELINE));
+               var17.setVertexBuffer(0, this.dummyVertexBuffer.slice());
+               var17.setUniform("Sampler0", var10, var8);
                RenderSystem.bindDefaultUniforms(var17);
                var17.setUniform("DynamicTransforms", var9);
                var17.setUniform("KawaseData", var15);
-               var17.draw(0, 6);
+               var17.draw(6, 1, 0, 0);
             } catch (Throwable var25) {
                if (var17 != null) {
                   try {
@@ -235,16 +236,16 @@ public class KawaseBlurPipeline {
             GpuBuffer var29 = this.passUniformBuffers[var13++];
             this.writeUniform(var7, var29, var11, var12, var6);
             int var16 = var27;
-            RenderPass var31 = var7.createRenderPass(() -> "minecraft:kawase_up_" + var16, this.upTextureViews[var16], OptionalInt.empty());
+            RenderPass var31 = var7.createRenderPass(() -> "minecraft:kawase_up_" + var16, this.upTextureViews[var16], Optional.empty());
 
             try {
-               var31.setPipeline(UP_PIPELINE);
-               var31.setVertexBuffer(0, this.dummyVertexBuffer);
-               var31.bindTexture("Sampler0", var10, var8);
+               var31.setPipeline(com.mojang.blaze3d.systems.RenderSystem.getCompiledPipeline(UP_PIPELINE));
+               var31.setVertexBuffer(0, this.dummyVertexBuffer.slice());
+               var31.setUniform("Sampler0", var10, var8);
                RenderSystem.bindDefaultUniforms(var31);
                var31.setUniform("DynamicTransforms", var9);
                var31.setUniform("KawaseData", var29);
-               var31.draw(0, 6);
+               var31.draw(6, 1, 0, 0);
             } catch (Throwable var24) {
                if (var31 != null) {
                   try {
@@ -268,16 +269,16 @@ public class KawaseBlurPipeline {
 
          GpuBuffer var28 = this.passUniformBuffers[var13];
          this.writeUniform(var7, var28, var11, var12, var6);
-         RenderPass var30 = var7.createRenderPass(() -> "minecraft:kawase_final", this.finalTextureView, OptionalInt.empty());
+         RenderPass var30 = var7.createRenderPass(() -> "minecraft:kawase_final", this.finalTextureView, Optional.empty());
 
          try {
-            var30.setPipeline(UP_PIPELINE);
-            var30.setVertexBuffer(0, this.dummyVertexBuffer);
-            var30.bindTexture("Sampler0", var10, var8);
+            var30.setPipeline(com.mojang.blaze3d.systems.RenderSystem.getCompiledPipeline(UP_PIPELINE));
+            var30.setVertexBuffer(0, this.dummyVertexBuffer.slice());
+            var30.setUniform("Sampler0", var10, var8);
             RenderSystem.bindDefaultUniforms(var30);
             var30.setUniform("DynamicTransforms", var9);
             var30.setUniform("KawaseData", var28);
-            var30.draw(0, 6);
+            var30.draw(6, 1, 0, 0);
          } catch (Throwable var23) {
             if (var30 != null) {
                try {

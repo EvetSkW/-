@@ -9,16 +9,16 @@ import java.util.List;
 import java.util.stream.IntStream;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.entity.EntityPose;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.hit.HitResult.Type;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.RaycastContext;
-import net.minecraft.world.RaycastContext.FluidHandling;
-import net.minecraft.world.RaycastContext.ShapeType;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Pose;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.ClipContext.Block;
+import net.minecraft.world.level.ClipContext.Fluid;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.HitResult.Type;
+import net.minecraft.world.phys.Vec3;
 
 @Environment(EnvType.CLIENT)
 public final class RaycastUtils implements MinecraftAccessor {
@@ -34,27 +34,27 @@ public final class RaycastUtils implements MinecraftAccessor {
       return var0 + var4 * (var2 - var0);
    }
 
-   public static HitResult traceBlock(Vec3d var0, Vec3d var1, ShapeType var2, FluidHandling var3) {
-      return mc.world.raycast(new RaycastContext(var0, var1, var2, var3, mc.player));
+   public static HitResult traceBlock(Vec3 var0, Vec3 var1, Block var2, Fluid var3) {
+      return mc.level.clip(new ClipContext(var0, var1, var2, var3, mc.player));
    }
 
-   private static double getDistanceXZ(ClientPlayerEntity var0, double var1, double var3) {
+   private static double getDistanceXZ(LocalPlayer var0, double var1, double var3) {
       double var5 = var0.getX() - var1;
       double var7 = var0.getZ() - var3;
-      return (double)MathHelper.sqrt((float)(var5 * var5 + var7 * var7));
+      return (double)Mth.sqrt((float)(var5 * var5 + var7 * var7));
    }
 
-   private static boolean seenOnce3(ClientPlayerEntity var0, double var1, double var3, double var5) {
-      Vec3d var7 = new Vec3d(var1, var3, var5);
-      return mc.world != null && traceBlock(var0.getEyePos(), var7, ShapeType.COLLIDER, FluidHandling.NONE).getType() != Type.BLOCK;
+   private static boolean seenOnce3(LocalPlayer var0, double var1, double var3, double var5) {
+      Vec3 var7 = new Vec3(var1, var3, var5);
+      return mc.level != null && traceBlock(var0.getEyePosition(), var7, Block.COLLIDER, Fluid.NONE).getType() != Type.BLOCK;
    }
 
-   private static boolean seenOnceVector3d(ClientPlayerEntity var0, Vec3d var1) {
-      Vec3d var2 = new Vec3d(var0.getX(), var0.getEyeY(), var0.getZ());
-      return mc.world != null && traceBlock(var2, var1, ShapeType.COLLIDER, FluidHandling.NONE).getType() != Type.BLOCK;
+   private static boolean seenOnceVector3d(LocalPlayer var0, Vec3 var1) {
+      Vec3 var2 = new Vec3(var0.getX(), var0.getEyeY(), var0.getZ());
+      return mc.level != null && traceBlock(var2, var1, Block.COLLIDER, Fluid.NONE).getType() != Type.BLOCK;
    }
 
-   private static boolean localSeen(ClientPlayerEntity var0, Vec3d var1, float var2) {
+   private static boolean localSeen(LocalPlayer var0, Vec3 var1, float var2) {
       return var2 == 0.0F
          ? seenOnce3(var0, var1.x, var1.y, var1.z)
          : seenOnce3(var0, var1.x, var1.y, var1.z)
@@ -66,26 +66,26 @@ public final class RaycastUtils implements MinecraftAccessor {
             && seenOnce3(var0, var1.x, var1.y, var1.z - (double)var2);
    }
 
-   public static List<Vec3d> entityBoxVec3dsAlternate(Box var0) {
+   public static List<Vec3> entityBoxVec3dsAlternate(AABB var0) {
       ArrayList var1 = new ArrayList();
       double var2 = 0.01F;
       byte var4 = 17;
       byte var5 = 5;
       byte var6 = 24;
       byte var7 = 6;
-      var0 = var0.offset(-var2, -var2, -var2);
+      var0 = var0.move(-var2, -var2, -var2);
       double[] var8 = new double[]{var0.maxX - var0.minX, var0.maxY - var0.minY, (var0.maxY - var0.minY) / 1.05};
       double[] var9 = new double[]{var0.minX + var8[0] / 2.0, var0.minY, var0.minZ + var8[0] / 2.0};
       double[] var10 = new double[]{var0.minX, var0.minY, var0.minZ};
       double[] var11 = new double[]{var0.maxX, var0.maxY, var0.maxZ};
       float var12 = (float)Math.sqrt(var8[0] * var8[0] + var8[0] * var8[0] + var8[0] * var8[0]) / 2.0F;
-      ClientPlayerEntity var13 = mc.player;
+      LocalPlayer var13 = mc.player;
       if (var13 == null) {
          return null;
       } else {
          float var14 = (float)(
-            (1.0 - Math.min(var13.getEntityPos().distanceTo(new Vec3d(var9[0], var9[1], var9[2])) / 5.0, 1.0))
-               * Math.min(var13.getEntityPos().distanceTo(new Vec3d(var9[0], var13.getY(), var9[2])) / 0.6F, 1.0)
+            (1.0 - Math.min(var13.position().distanceTo(new Vec3(var9[0], var9[1], var9[2])) / 5.0, 1.0))
+               * Math.min(var13.position().distanceTo(new Vec3(var9[0], var13.getY(), var9[2])) / 0.6F, 1.0)
          );
          int var15 = lerp(var5, var4, var14);
          int var16 = lerp(var7, var6, var14);
@@ -111,9 +111,9 @@ public final class RaycastUtils implements MinecraftAccessor {
                   Integer var35 = var32[var34];
                   boolean var36 = var35 == 0 || var35 == var16 - 1;
                   double var37 = lerp(var10[1], var11[1], (double)((float)var35.intValue() / (float)(var16 - 1)));
-                  Vec3d var39 = new Vec3d(var23, var37, var30);
+                  Vec3 var39 = new Vec3(var23, var37, var30);
                   if ((var22 || var29 || var36)
-                     && !(var13.getEntityPos().distanceTo(var39.add(0.0, (double)(-var13.getEyeHeight(EntityPose.STANDING)), 0.0)) < (double)var12)
+                     && !(var13.position().distanceTo(var39.add(0.0, (double)(-var13.getEyeHeight(Pose.STANDING)), 0.0)) < (double)var12)
                      && localSeen(var13, var39, var17)
                      && !var1.add(var39)) {
                      break;
@@ -126,7 +126,7 @@ public final class RaycastUtils implements MinecraftAccessor {
       }
    }
 
-   private static double getDistanceAtVec3dToVec3d(Vec3d var0, Vec3d var1) {
+   private static double getDistanceAtVec3dToVec3d(Vec3 var0, Vec3 var1) {
       double var2;
       double var4;
       double var6;
@@ -137,13 +137,13 @@ public final class RaycastUtils implements MinecraftAccessor {
       );
    }
 
-   public static Vec3d getBestVector3dOnEntityBox(Box var0) {
+   public static Vec3 getBestVector3dOnEntityBox(AABB var0) {
       return getBestVector3dOnEntityBox(var0, false);
    }
 
-   public static Vec3d getBestVector3dOnEntityBox(Box var0, boolean var1) {
+   public static Vec3 getBestVector3dOnEntityBox(AABB var0, boolean var1) {
       if (var0 == null) {
-         return mc.player.getEyePos();
+         return mc.player.getEyePosition();
       } else {
          double[] var2 = new double[]{var0.maxX - var0.minX, var0.maxY - var0.minY, (var0.maxY - var0.minY) / 1.1F};
          double[] var3 = new double[]{var0.minX + var2[0] / 2.0, var0.minY, var0.minZ + var2[0] / 2.0};
@@ -151,41 +151,41 @@ public final class RaycastUtils implements MinecraftAccessor {
          double var5 = clamp(EasingFunctions.BACK_OUT.ease((var4[1] - var2[0] / 2.0) / (5.0 + var2[0] / 2.0)), 0.1, 0.95);
          double var7 = clamp(var5 * var5, 0.0, 1.0);
          double var9 = clamp(var2[2] / 2.0 * var7 + var2[2] / 2.0 * clamp(var4[0] + var7, 0.0, 1.0), 0.0, var2[2]);
-         Vec3d var11 = new Vec3d(var3[0], var3[1] + var9, var3[2]);
+         Vec3 var11 = new Vec3(var3[0], var3[1] + var9, var3[2]);
          if (!var1 && !seenOnceVector3d(mc.player, var11)) {
             var11 = var11.add(0.0, -var9 / 2.0, 0.0);
          }
 
          if (!(var2[1] <= 1.0) && (var1 || !seenOnceVector3d(mc.player, var11))) {
-             List<Vec3d> var12 = entityBoxVec3dsAlternate(var0);
+             List<Vec3> var12 = entityBoxVec3dsAlternate(var0);
             float var13 = 1.0F - (float)Math.max(Math.min((var4[1] - 2.0) / 3.0, 1.0), 0.0);
-            Vec3d var14 = new Vec3d(
+            Vec3 var14 = new Vec3(
                mc.player.getX(), mc.player.getY() + 0.6F + lerp(var9, var9 / 2.5, (double)var13), mc.player.getZ()
             );
             if (var12 != null && var12.size() > 1) {
                var12.sort(Comparator.comparing(var1x -> getDistanceAtVec3dToVec3d(var14, var1x)));
             }
 
-            return var12 != null && !var12.isEmpty() ? (Vec3d)var12.getFirst() : var11;
+            return var12 != null && !var12.isEmpty() ? (Vec3)var12.getFirst() : var11;
          } else {
             return var11;
          }
       }
    }
 
-   public static Vec3d getVecNewStatic(Box var0) {
+   public static Vec3 getVecNewStatic(AABB var0) {
       if (var0 == null) {
-         return mc.player.getEyePos();
+         return mc.player.getEyePosition();
       } else {
          double var1 = var0.minX + (var0.maxX - var0.minX) / 2.0;
          double var3 = var0.minY + (var0.maxY - var0.minY) / 2.0;
          double var5 = var0.minZ + (var0.maxZ - var0.minZ) / 2.0;
-         Vec3d var7 = new Vec3d(var1, var3 + 0.25, var5);
+         Vec3 var7 = new Vec3(var1, var3 + 0.25, var5);
          if (!seenOnceVector3d(mc.player, var7)) {
             List var8 = entityBoxVec3dsAlternate(var0);
             if (var8 != null && !var8.isEmpty()) {
-               var8.sort(Comparator.comparing(var0x -> ((net.minecraft.entity.Entity)var0x).squaredDistanceTo(mc.player.getEyePos())));
-               return (Vec3d)var8.get(0);
+               var8.sort(Comparator.comparing(var0x -> ((net.minecraft.world.entity.Entity)var0x).distanceToSqr(mc.player.getEyePosition())));
+               return (Vec3)var8.get(0);
             }
          }
 

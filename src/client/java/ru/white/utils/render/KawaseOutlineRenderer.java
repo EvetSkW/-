@@ -1,28 +1,29 @@
 package ru.white.utils.render;
 
-import com.mojang.blaze3d.buffers.GpuBuffer;
-import com.mojang.blaze3d.buffers.GpuBufferSlice;
-import com.mojang.blaze3d.pipeline.BlendFunction;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.pipeline.RenderPipeline.Snippet;
-import com.mojang.blaze3d.platform.DepthTestFunction;
-import com.mojang.blaze3d.systems.CommandEncoder;
-import com.mojang.blaze3d.systems.RenderPass;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
+import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline.Snippet;
+import com.mojang.renderpearl.api.pipeline.CompareOp;
+import com.mojang.renderpearl.api.pipeline.UniformType;
+import com.mojang.renderpearl.api.commands.CommandEncoder;
+import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.FilterMode;
-import com.mojang.blaze3d.textures.GpuTexture;
-import com.mojang.blaze3d.textures.GpuTextureView;
-import com.mojang.blaze3d.textures.TextureFormat;
-import com.mojang.blaze3d.vertex.VertexFormat.DrawMode;
+import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.renderpearl.api.textures.GpuSampler;
+import com.mojang.renderpearl.api.textures.GpuTexture;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
+import com.mojang.renderpearl.api.GpuFormat;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import java.util.Optional;
 import java.nio.ByteBuffer;
 import java.util.OptionalInt;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gl.GpuSampler;
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.gl.UniformType;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
@@ -31,55 +32,55 @@ import org.lwjgl.system.MemoryUtil;
 @Environment(EnvType.CLIENT)
 public class KawaseOutlineRenderer {
    private static final int MIP_LEVELS = 3;
-   private static final Identifier DOWN_PIPELINE_ID = Identifier.of("client", "pipeline/glass_outline_down");
-   private static final Identifier DOWN_VSH = Identifier.of("client", "core/glass_outline");
-   private static final Identifier DOWN_FSH = Identifier.of("client", "core/glass_outline_down");
-   private static final Identifier UP_PIPELINE_ID = Identifier.of("client", "pipeline/glass_outline_up");
-   private static final Identifier UP_VSH = Identifier.of("client", "core/glass_outline");
-   private static final Identifier UP_FSH = Identifier.of("client", "core/glass_outline_up");
-   private static final Identifier COMBINE_PIPELINE_ID = Identifier.of("client", "pipeline/glass_outline_combine");
-   private static final Identifier COMBINE_VSH = Identifier.of("client", "core/glass_outline");
-   private static final Identifier COMBINE_FSH = Identifier.of("client", "core/glass_outline_combine");
+   private static final Identifier DOWN_PIPELINE_ID = Identifier.fromNamespaceAndPath("client", "pipeline/glass_outline_down");
+   private static final Identifier DOWN_VSH = Identifier.fromNamespaceAndPath("client", "core/glass_outline");
+   private static final Identifier DOWN_FSH = Identifier.fromNamespaceAndPath("client", "core/glass_outline_down");
+   private static final Identifier UP_PIPELINE_ID = Identifier.fromNamespaceAndPath("client", "pipeline/glass_outline_up");
+   private static final Identifier UP_VSH = Identifier.fromNamespaceAndPath("client", "core/glass_outline");
+   private static final Identifier UP_FSH = Identifier.fromNamespaceAndPath("client", "core/glass_outline_up");
+   private static final Identifier COMBINE_PIPELINE_ID = Identifier.fromNamespaceAndPath("client", "pipeline/glass_outline_combine");
+   private static final Identifier COMBINE_VSH = Identifier.fromNamespaceAndPath("client", "core/glass_outline");
+   private static final Identifier COMBINE_FSH = Identifier.fromNamespaceAndPath("client", "core/glass_outline_combine");
    private static final RenderPipeline DOWN_PIPELINE = RenderPipelines.register(
-      RenderPipeline.builder(new Snippet[]{RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET})
+      ru.white.utils.render.RenderPipelineFactory.builder(new Snippet[]{ru.white.utils.render.RenderPipelineFactory.MATRICES_PROJECTION_SNIPPET})
          .withLocation(DOWN_PIPELINE_ID)
          .withVertexShader(DOWN_VSH)
          .withFragmentShader(DOWN_FSH)
-         .withVertexFormat(VertexFormats.EMPTY, DrawMode.TRIANGLES)
+         .withVertexFormat(null, PrimitiveTopology.TRIANGLES)
          .withUniform("KawaseOutlineData", UniformType.UNIFORM_BUFFER)
          .withSampler("Sampler0")
          .withBlend(BlendFunction.LIGHTNING)
-         .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+         .withDepthTestFunction(CompareOp.ALWAYS_PASS)
          .withDepthWrite(false)
          .withCull(false)
          .build()
    );
    private static final RenderPipeline UP_PIPELINE = RenderPipelines.register(
-      RenderPipeline.builder(new Snippet[]{RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET})
+      ru.white.utils.render.RenderPipelineFactory.builder(new Snippet[]{ru.white.utils.render.RenderPipelineFactory.MATRICES_PROJECTION_SNIPPET})
          .withLocation(UP_PIPELINE_ID)
          .withVertexShader(UP_VSH)
          .withFragmentShader(UP_FSH)
-         .withVertexFormat(VertexFormats.EMPTY, DrawMode.TRIANGLES)
+         .withVertexFormat(null, PrimitiveTopology.TRIANGLES)
          .withUniform("KawaseOutlineData", UniformType.UNIFORM_BUFFER)
          .withSampler("Sampler0")
          .withBlend(BlendFunction.LIGHTNING)
-         .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+         .withDepthTestFunction(CompareOp.ALWAYS_PASS)
          .withDepthWrite(false)
          .withCull(false)
          .build()
    );
    private static final RenderPipeline COMBINE_PIPELINE = RenderPipelines.register(
-      RenderPipeline.builder(new Snippet[]{RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET})
+      ru.white.utils.render.RenderPipelineFactory.builder(new Snippet[]{ru.white.utils.render.RenderPipelineFactory.MATRICES_PROJECTION_SNIPPET})
          .withLocation(COMBINE_PIPELINE_ID)
          .withVertexShader(COMBINE_VSH)
          .withFragmentShader(COMBINE_FSH)
-         .withVertexFormat(VertexFormats.EMPTY, DrawMode.TRIANGLES)
+         .withVertexFormat(null, PrimitiveTopology.TRIANGLES)
          .withUniform("OutlineData", UniformType.UNIFORM_BUFFER)
          .withSampler("maskTexture")
          .withSampler("glowTexture")
          .withSampler("sceneTexture")
          .withBlend(BlendFunction.LIGHTNING)
-         .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+         .withDepthTestFunction(CompareOp.ALWAYS_PASS)
          .withDepthWrite(false)
          .withCull(false)
          .build()
@@ -151,7 +152,7 @@ public class KawaseOutlineRenderer {
             this.mipHeights[var5] = var4;
             int var8 = var5;
             this.mipTextures[var5] = RenderSystem.getDevice()
-               .createTexture(() -> "minecraft:glass_outline_mip_" + var8, 12, TextureFormat.RGBA8, var3, var4, 1, 1);
+               .createTexture(() -> "minecraft:glass_outline_mip_" + var8, 12, GpuFormat.RGBA8_UNORM, var3, var4, 1, 1);
             this.mipViews[var5] = RenderSystem.getDevice().createTextureView(this.mipTextures[var5]);
          }
 
@@ -237,7 +238,7 @@ public class KawaseOutlineRenderer {
       this.ensureInitialized();
       this.ensureMips(var3, var4);
       CommandEncoder var12 = RenderSystem.getDevice().createCommandEncoder();
-      GpuSampler var13 = RenderSystem.getSamplerCache().get(FilterMode.LINEAR);
+      GpuSampler var13 = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
       GpuTextureView var14 = var1;
       int var15 = var3;
       int var16 = var4;
@@ -245,19 +246,19 @@ public class KawaseOutlineRenderer {
       for (int var17 = 0; var17 < 3; var17++) {
          this.writeKawaseUbo(var12, 0.5F / (float)var15, 0.5F / (float)var16, 1.0F);
          GpuBufferSlice var18 = RenderSystem.getDynamicUniforms()
-            .write(RenderSystem.getModelViewMatrix(), COLOR_MODULATOR, MODEL_OFFSET, TEXTURE_MATRIX);
+            .writeTransform(RenderSystem.getModelViewMatrixCopy(), COLOR_MODULATOR, MODEL_OFFSET, TEXTURE_MATRIX);
          GpuTextureView var19 = var14;
          final int fi2 = var17;
-         RenderPass var21 = var12.createRenderPass(() -> "minecraft:glass_outline_down_" + fi2, this.mipViews[fi2], OptionalInt.of(0));
+         RenderPass var21 = var12.createRenderPass(() -> "minecraft:glass_outline_down_" + fi2, this.mipViews[fi2], Optional.of(new org.joml.Vector4f(0.0F, 0.0F, 0.0F, 0.0F)));
 
          try {
-            var21.setPipeline(DOWN_PIPELINE);
-            var21.setVertexBuffer(0, this.dummyVertexBuffer);
-            var21.bindTexture("Sampler0", var19, var13);
+            var21.setPipeline(com.mojang.blaze3d.systems.RenderSystem.getCompiledPipeline(DOWN_PIPELINE));
+            var21.setVertexBuffer(0, this.dummyVertexBuffer.slice());
+            var21.setUniform("Sampler0", var19, var13);
             RenderSystem.bindDefaultUniforms(var21);
             var21.setUniform("DynamicTransforms", var18);
             var21.setUniform("KawaseOutlineData", this.kawaseBuffer);
-            var21.draw(0, 6);
+            var21.draw(6, 1, 0, 0);
          } catch (Throwable var30) {
             if (var21 != null) {
                try {
@@ -284,18 +285,18 @@ public class KawaseOutlineRenderer {
          float var34 = Math.min(var33, 4.0F);
          this.writeKawaseUbo(var12, 0.5F / (float)this.mipWidths[var31], 0.5F / (float)this.mipHeights[var31], var34);
          GpuBufferSlice var20 = RenderSystem.getDynamicUniforms()
-            .write(RenderSystem.getModelViewMatrix(), COLOR_MODULATOR, MODEL_OFFSET, TEXTURE_MATRIX);
+            .writeTransform(RenderSystem.getModelViewMatrixCopy(), COLOR_MODULATOR, MODEL_OFFSET, TEXTURE_MATRIX);
          int var37 = var31;
-         RenderPass var22 = var12.createRenderPass(() -> "minecraft:glass_outline_up_" + (var37 - 1), this.mipViews[var37 - 1], OptionalInt.of(0));
+         RenderPass var22 = var12.createRenderPass(() -> "minecraft:glass_outline_up_" + (var37 - 1), this.mipViews[var37 - 1], Optional.of(new org.joml.Vector4f(0.0F, 0.0F, 0.0F, 0.0F)));
 
          try {
-            var22.setPipeline(UP_PIPELINE);
-            var22.setVertexBuffer(0, this.dummyVertexBuffer);
-            var22.bindTexture("Sampler0", this.mipViews[var37], var13);
+            var22.setPipeline(com.mojang.blaze3d.systems.RenderSystem.getCompiledPipeline(UP_PIPELINE));
+            var22.setVertexBuffer(0, this.dummyVertexBuffer.slice());
+            var22.setUniform("Sampler0", this.mipViews[var37], var13);
             RenderSystem.bindDefaultUniforms(var22);
             var22.setUniform("DynamicTransforms", var20);
             var22.setUniform("KawaseOutlineData", this.kawaseBuffer);
-            var22.draw(0, 6);
+            var22.draw(6, 1, 0, 0);
          } catch (Throwable var29) {
             if (var22 != null) {
                try {
@@ -317,19 +318,19 @@ public class KawaseOutlineRenderer {
       float var35 = (float)(System.currentTimeMillis() % var32) / (float)var32;
       float var36 = Math.max(8.0F, var5 + (float)var6 + 6.0F);
       this.writeCombineUbo(var12, var3, var4, var8, var9, var6, var7, var35, var11, var36);
-      GpuBufferSlice var38 = RenderSystem.getDynamicUniforms().write(RenderSystem.getModelViewMatrix(), COLOR_MODULATOR, MODEL_OFFSET, TEXTURE_MATRIX);
-      RenderPass var39 = var12.createRenderPass(() -> "minecraft:glass_outline_combine", var2, OptionalInt.empty());
+      GpuBufferSlice var38 = RenderSystem.getDynamicUniforms().writeTransform(RenderSystem.getModelViewMatrixCopy(), COLOR_MODULATOR, MODEL_OFFSET, TEXTURE_MATRIX);
+      RenderPass var39 = var12.createRenderPass(() -> "minecraft:glass_outline_combine", var2, Optional.empty());
 
       try {
-         var39.setPipeline(COMBINE_PIPELINE);
-         var39.setVertexBuffer(0, this.dummyVertexBuffer);
-         var39.bindTexture("maskTexture", var1, var13);
-         var39.bindTexture("glowTexture", this.mipViews[0], var13);
-         var39.bindTexture("sceneTexture", var10, var13);
+         var39.setPipeline(com.mojang.blaze3d.systems.RenderSystem.getCompiledPipeline(COMBINE_PIPELINE));
+         var39.setVertexBuffer(0, this.dummyVertexBuffer.slice());
+         var39.setUniform("maskTexture", var1, var13);
+         var39.setUniform("glowTexture", this.mipViews[0], var13);
+         var39.setUniform("sceneTexture", var10, var13);
          RenderSystem.bindDefaultUniforms(var39);
          var39.setUniform("DynamicTransforms", var38);
          var39.setUniform("OutlineData", this.combineBuffer);
-         var39.draw(0, 6);
+         var39.draw(6, 1, 0, 0);
       } catch (Throwable var28) {
          if (var39 != null) {
             try {

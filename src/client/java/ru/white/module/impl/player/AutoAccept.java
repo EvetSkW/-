@@ -15,11 +15,11 @@ import java.util.Arrays;
 import java.util.List;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.network.packet.s2c.play.GameMessageS2CPacket;
-import net.minecraft.text.ClickEvent;
-import net.minecraft.text.Text;
-import net.minecraft.text.ClickEvent.RunCommand;
-import net.minecraft.text.ClickEvent.SuggestCommand;
+import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.network.chat.ClickEvent.RunCommand;
+import net.minecraft.network.chat.ClickEvent.SuggestCommand;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 
 @ModuleInfoAnnotation(
    name = "Auto Accept",
@@ -45,8 +45,8 @@ public class AutoAccept extends Module {
 
    @PriorityAnnotation
    public void onPacket(PacketEvent var1) {
-      if (mc.player != null && mc.world != null && var1.getPacket() instanceof GameMessageS2CPacket var2) {
-         Text var8 = var2.content();
+      if (mc.player != null && mc.level != null && var1.getPacket() instanceof ClientboundSystemChatPacket var2) {
+         Component var8 = var2.content();
          String var4 = var8.getString();
          if (this.waitingForClan) {
             if (System.currentTimeMillis() - this.clanInviteTime > 5000L) {
@@ -96,12 +96,12 @@ public class AutoAccept extends Module {
    @PriorityAnnotation
    public void onTick(TickEvent var1) {
       if (this.canAccept && mc.player != null) {
-         mc.player.networkHandler.sendChatCommand("tpaccept");
+         mc.player.connection.sendCommand("tpaccept");
          this.canAccept = false;
       }
    }
 
-   private String findClickCommand(Text var1, String var2) {
+   private String findClickCommand(Component var1, String var2) {
       if (var1 == null) {
          return null;
       } else {
@@ -118,9 +118,9 @@ public class AutoAccept extends Module {
             }
          }
 
-         List<Text> var7 = var1.getSiblings();
+         List<Component> var7 = var1.getSiblings();
          if (var7 != null) {
-            for (Text var5 : var7) {
+            for (Component var5 : var7) {
                String var6 = this.findClickCommand(var5, var2);
                if (var6 != null) {
                   return var6;
@@ -133,11 +133,11 @@ public class AutoAccept extends Module {
    }
 
    private void runCommand(String var1) {
-      if (mc.player != null && mc.player.networkHandler != null) {
+      if (mc.player != null && mc.player.connection != null) {
          if (var1.startsWith("/")) {
-            mc.player.networkHandler.sendChatCommand(var1.substring(1));
+            mc.player.connection.sendCommand(var1.substring(1));
          } else {
-            mc.player.networkHandler.sendChatCommand(var1);
+            mc.player.connection.sendCommand(var1);
          }
       }
    }

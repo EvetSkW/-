@@ -19,13 +19,14 @@ import java.lang.reflect.Field;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.util.Hand;
-import net.minecraft.util.PlayerInput;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.component.SwingAnimation;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 @ModuleInfoAnnotation(
         name = "Mace Helper",
@@ -78,7 +79,7 @@ public class MaceHelper extends Module {
    private float savedAttackProgress;
    private boolean carriedCharge;
    private int savedSlot = -1;
-   private Hand useHand = Hand.MAIN_HAND;
+   private InteractionHand useHand = InteractionHand.MAIN_HAND;
 
    private static Field attackTicksField;
    private static boolean attackFieldResolved;
@@ -107,7 +108,7 @@ public class MaceHelper extends Module {
 
    @PriorityAnnotation
    public void onKey(KeyPressEvent var1) {
-      if (mc.player == null || mc.world == null || mc.currentScreen != null) {
+      if (mc.player == null || mc.level == null || mc.gui.screen() != null) {
          return;
       }
 
@@ -151,7 +152,7 @@ public class MaceHelper extends Module {
 
    @PriorityAnnotation
    public void onTick(CooldownTickEvent var1) {
-      if (mc.player == null || mc.world == null) {
+      if (mc.player == null || mc.level == null) {
          return;
       }
 
@@ -160,7 +161,7 @@ public class MaceHelper extends Module {
          return;
       }
 
-      if (mc.player.isOnGround() || mc.player.isTouchingWater() || mc.player.age < 5) {
+      if (mc.player.onGround() || mc.player.isInWater() || mc.player.tickCount < 5) {
          this.restoreMace();
       }
 
@@ -182,7 +183,7 @@ public class MaceHelper extends Module {
          return;
       }
 
-      if (mc.player == null || mc.world == null || mc.interactionManager == null || mc.currentScreen != null) {
+      if (mc.player == null || mc.level == null || mc.gameMode == null || mc.gui.screen() != null) {
          this.abort();
          return;
       }
@@ -251,7 +252,7 @@ public class MaceHelper extends Module {
       if (this.lockMovement.getValue()) {
          var1.setForward(0.0F);
          var1.setStrafe(0.0F);
-         var1.setInput(new PlayerInput(false, false, false, false, this.jumpInput, false, false));
+         var1.setInput(new Input(false, false, false, false, this.jumpInput, false, false));
       }
 
       if (this.usePending) {
@@ -265,7 +266,7 @@ public class MaceHelper extends Module {
 
    private void begin(boolean mace) {
       this.savedSlot = mc.player.getInventory().getSelectedSlot();
-      this.savedAttackProgress = mc.player.getAttackCooldownProgress(1.5F);
+      this.savedAttackProgress = mc.player.getAttackStrengthScale(1.5F);
       this.withMace = mace;
       this.groundWaitMs = 0L;
       this.sequenceTicks = 0;
@@ -289,7 +290,7 @@ public class MaceHelper extends Module {
    }
 
    private boolean rotateDown() {
-      float pitch = mc.player.getPitch();
+      float pitch = mc.player.getXRot();
       float delta = LOOK_DOWN_PITCH - pitch;
       if (delta <= 0.75F) {
          return true;
@@ -301,7 +302,7 @@ public class MaceHelper extends Module {
          snapped = step;
       }
 
-      mc.player.setPitch(Math.min(LOOK_DOWN_PITCH, pitch + snapped));
+      mc.player.setXRot(Math.min(LOOK_DOWN_PITCH, pitch + snapped));
       return false;
    }
 
@@ -316,7 +317,7 @@ public class MaceHelper extends Module {
          return;
       }
 
-      if (!mc.player.isOnGround()) {
+      if (!mc.player.onGround()) {
          if (this.groundWaitMs == 0L) {
             this.groundWaitMs = System.currentTimeMillis();
          }
@@ -344,15 +345,15 @@ public class MaceHelper extends Module {
          return;
       }
 
-      if (!mc.player.getStackInHand(this.useHand).isOf(Items.WIND_CHARGE) && !this.selectWindCharge()) {
+      if (!mc.player.getItemInHand(this.useHand).is(Items.WIND_CHARGE) && !this.selectWindCharge()) {
          this.phase = PHASE_FINISH;
          this.waitTicks = 1;
          return;
       }
 
-      if (mc.player.getStackInHand(this.useHand).isOf(Items.WIND_CHARGE)) {
-         mc.interactionManager.interactItem(mc.player, this.useHand);
-         mc.player.swingHand(this.useHand);
+      if (mc.player.getItemInHand(this.useHand).is(Items.WIND_CHARGE)) {
+         mc.gameMode.useItem(mc.player, this.useHand);
+         mc.player.swingAndResetAttackStrength(this.useHand, SwingAnimation.DEFAULT, true);
       }
 
       this.phase = PHASE_FINISH;
@@ -413,15 +414,15 @@ public class MaceHelper extends Module {
       this.savedAttackProgress = 0.0F;
       this.carriedCharge = false;
       this.savedSlot = -1;
-      this.useHand = Hand.MAIN_HAND;
+      this.useHand = InteractionHand.MAIN_HAND;
    }
 
    // ==================== ПРЫЖОК ====================
 
    private void pressJumpKey() {
       if (!this.jumpKeyHeld && mc.options != null) {
-         this.jumpKeyWasPressed = mc.options.jumpKey.isPressed();
-         mc.options.jumpKey.setPressed(true);
+         this.jumpKeyWasPressed = mc.options.keyJump.isDown();
+         mc.options.keyJump.setDown(true);
          this.jumpKeyHeld = true;
       }
    }
@@ -430,7 +431,7 @@ public class MaceHelper extends Module {
       if (this.jumpKeyHeld) {
          this.jumpKeyHeld = false;
          if (mc.options != null) {
-            mc.options.jumpKey.setPressed(this.jumpKeyWasPressed);
+            mc.options.keyJump.setDown(this.jumpKeyWasPressed);
          }
          this.jumpKeyWasPressed = false;
       }
@@ -439,8 +440,8 @@ public class MaceHelper extends Module {
    // ==================== ПРЕДМЕТЫ ====================
 
    private boolean selectWindCharge() {
-      if (mc.player.getOffHandStack().isOf(Items.WIND_CHARGE)) {
-         this.useHand = Hand.OFF_HAND;
+      if (mc.player.getOffhandItem().is(Items.WIND_CHARGE)) {
+         this.useHand = InteractionHand.OFF_HAND;
          return true;
       }
 
@@ -449,7 +450,7 @@ public class MaceHelper extends Module {
          return false;
       }
 
-      this.useHand = Hand.MAIN_HAND;
+      this.useHand = InteractionHand.MAIN_HAND;
       mc.player.getInventory().setSelectedSlot(slot);
       return true;
    }
@@ -466,7 +467,7 @@ public class MaceHelper extends Module {
 
    private int findInHotbar(Item item) {
       for (int i = 0; i < 9; i++) {
-         if (mc.player.getInventory().getStack(i).isOf(item)) {
+         if (mc.player.getInventory().getItem(i).is(item)) {
             return i;
          }
       }
@@ -478,13 +479,13 @@ public class MaceHelper extends Module {
          return ItemStack.EMPTY;
       }
 
-      if (mc.player.getOffHandStack().isOf(Items.WIND_CHARGE)) {
-         return mc.player.getOffHandStack();
+      if (mc.player.getOffhandItem().is(Items.WIND_CHARGE)) {
+         return mc.player.getOffhandItem();
       }
 
       for (int i = 0; i < 9; i++) {
-         ItemStack stack = mc.player.getInventory().getStack(i);
-         if (stack.isOf(Items.WIND_CHARGE)) {
+         ItemStack stack = mc.player.getInventory().getItem(i);
+         if (stack.is(Items.WIND_CHARGE)) {
             return stack;
          }
       }
@@ -498,7 +499,7 @@ public class MaceHelper extends Module {
 
    private boolean windChargeReady() {
       ItemStack stack = this.findWindCharge();
-      return !stack.isEmpty() && !mc.player.getItemCooldownManager().isCoolingDown(stack);
+      return !stack.isEmpty() && !mc.player.getCooldowns().isOnCooldown(stack);
    }
 
    // ==================== ЗАРЯД АТАКИ ====================
@@ -508,7 +509,7 @@ public class MaceHelper extends Module {
          return;
       }
 
-      if (mc.player.getMainHandStack().isEmpty()) {
+      if (mc.player.getMainHandItem().isEmpty()) {
          return;
       }
 
@@ -519,7 +520,7 @@ public class MaceHelper extends Module {
          }
 
          int ticks = field.getInt(mc.player);
-         float current = mc.player.getAttackCooldownProgress(1.5F);
+         float current = mc.player.getAttackStrengthScale(1.5F);
          if (current <= 0.01F || current >= 0.999F) {
             return;
          }
@@ -565,14 +566,14 @@ public class MaceHelper extends Module {
    // ==================== СТАРАЯ ЛОГИКА (без изменений) ====================
 
    private boolean shouldUseMace() {
-      if (!mc.player.isOnGround()
+      if (!mc.player.onGround()
               && !(mc.player.fallDistance <= 0.0)
-              && !MaceUtils.findLanding(mc.player, mc.world).isEmpty()) {
+              && !MaceUtils.findLanding(mc.player, mc.level).isEmpty()) {
          LivingEntity target = AttackAura.target != null ? AttackAura.target : TriggerBot.targets;
          return target != null && target.isAlive() && !target.isBlocking()
                  ? mc.player.distanceTo(target) <= 6.0F
                  && target.getY() < mc.player.getY() - 3.5
-                 && !mc.player.getItemCooldownManager().isCoolingDown(Items.MACE.getDefaultStack())
+                 && !mc.player.getCooldowns().isOnCooldown(Items.MACE.getDefaultInstance())
                  : false;
       } else {
          return false;
@@ -594,20 +595,20 @@ public class MaceHelper extends Module {
          return true;
       }
 
-      if (mc.interactionManager == null) {
+      if (mc.gameMode == null) {
          return false;
       }
 
-      mc.interactionManager.clickSlot(mc.player.currentScreenHandler.syncId, index, this.restoreSlot, SlotActionType.SWAP, mc.player);
+      mc.gameMode.handleContainerInput(mc.player.containerMenu.containerId, index, this.restoreSlot, ContainerInput.SWAP, mc.player);
       this.swappedFromInventory = true;
-      return mc.player.getMainHandStack().isOf(Items.MACE);
+      return mc.player.getMainHandItem().is(Items.MACE);
    }
 
    private void restoreMace() {
-      if (this.restoreSlot >= 0 && mc.interactionManager != null) {
+      if (this.restoreSlot >= 0 && mc.gameMode != null) {
          if (this.swappedFromInventory) {
-            mc.interactionManager.clickSlot(
-                    mc.player.currentScreenHandler.syncId, this.maceInventorySlot, this.restoreSlot, SlotActionType.SWAP, mc.player
+            mc.gameMode.handleContainerInput(
+                    mc.player.containerMenu.containerId, this.maceInventorySlot, this.restoreSlot, ContainerInput.SWAP, mc.player
             );
          }
 

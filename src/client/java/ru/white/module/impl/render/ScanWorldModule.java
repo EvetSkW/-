@@ -19,10 +19,10 @@ import ru.white.utils.render.shader.ScanWorldRenderer;
 import java.awt.Color;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.network.packet.s2c.play.EntityStatusS2CPacket;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
 
 @ModuleInfoAnnotation(
    name = "Scan World",
@@ -57,7 +57,7 @@ public class ScanWorldModule extends Module {
       this.lastTargetId = -1;
       if (mc.player != null) {
          this.lastTriggerTime = System.currentTimeMillis();
-         ScanWorldRenderer.getInstance().startScan(mc.player.getEntityPos());
+         ScanWorldRenderer.getInstance().startScan(mc.player.position());
       }
    }
 
@@ -74,12 +74,12 @@ public class ScanWorldModule extends Module {
 
    @PriorityAnnotation
    public void onTick(CooldownTickEvent var1) {
-      if (mc.player != null && mc.world != null) {
+      if (mc.player != null && mc.level != null) {
          if (this.periodic.getValue()) {
             long var2 = System.currentTimeMillis();
             long var4 = (long)(this.interval.getValue() * 1000.0F);
             if (var2 - this.lastTriggerTime >= var4) {
-               Vec3d var6 = mc.player.getEntityPos();
+               Vec3 var6 = mc.player.position();
                ScanWorldRenderer.getInstance().startScan(var6);
                this.lastTriggerTime = var2;
             }
@@ -98,17 +98,17 @@ public class ScanWorldModule extends Module {
 
    @PriorityAnnotation
    public void onPacket(PacketEvent var1) {
-      if (var1.getPacket() instanceof EntityStatusS2CPacket var2) {
-         if (mc.world != null) {
-            if (var2.getStatus() == 35 && this.onTotem.getValue()) {
-               Entity var6 = var2.getEntity(mc.world);
+      if (var1.getPacket() instanceof ClientboundEntityEventPacket var2) {
+         if (mc.level != null) {
+            if (var2.getEventId() == 35 && this.onTotem.getValue()) {
+               Entity var6 = var2.getEntity(mc.level);
                if (var6 == null) {
                   return;
                }
 
-               ScanWorldRenderer.getInstance().startScan(var6.getEntityPos());
-            } else if (var2.getStatus() == 3 && this.onKill.getValue()) {
-               if (!(var2.getEntity(mc.world) instanceof LivingEntity var4)) {
+               ScanWorldRenderer.getInstance().startScan(var6.position());
+            } else if (var2.getEventId() == 3 && this.onKill.getValue()) {
+               if (!(var2.getEntity(mc.level) instanceof LivingEntity var4)) {
                   return;
                }
 
@@ -121,7 +121,7 @@ public class ScanWorldModule extends Module {
                }
 
                this.lastTargetId = -1;
-               ScanWorldRenderer.getInstance().startScan(var4.getEntityPos());
+               ScanWorldRenderer.getInstance().startScan(var4.position());
             }
          }
       }
@@ -129,7 +129,7 @@ public class ScanWorldModule extends Module {
 
    @PriorityAnnotation
    public void onRender3D(WorldRenderEvent var1) {
-      if (mc.player != null && mc.world != null) {
+      if (mc.player != null && mc.level != null) {
          int var2 = this.getColor();
          int var3 = var2 >> 16 & 0xFF;
          int var4 = var2 >> 8 & 0xFF;
@@ -143,8 +143,8 @@ public class ScanWorldModule extends Module {
          var6.setInnerColor(new Color(var3, var4, var5, 180));
          var6.setScanlineColor(new Color(var3, var4, var5, 90));
          var6.render(
-            var1.getMatrixStack().peek().getPositionMatrix(),
-            mc.gameRenderer.getBasicProjectionMatrix(((Integer)mc.options.getFov().getValue()).floatValue())
+            var1.getMatrixStack().last().pose(),
+            var1.getProjectionMatrix()
          );
       }
    }

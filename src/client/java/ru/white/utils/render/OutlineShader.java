@@ -2,34 +2,34 @@ package ru.white.utils.render;
 
 import ru.white.utils.animation.AnimationState;
 
-import com.mojang.blaze3d.pipeline.BlendFunction;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.pipeline.RenderPipeline.Snippet;
-import com.mojang.blaze3d.platform.DepthTestFunction;
-import com.mojang.blaze3d.vertex.VertexFormat.DrawMode;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline.Snippet;
+import com.mojang.renderpearl.api.pipeline.CompareOp;
+import com.mojang.renderpearl.api.pipeline.UniformType;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import java.nio.ByteBuffer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.gl.UniformType;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
 
 @Environment(EnvType.CLIENT)
 public class OutlineShader extends BatchedShaderBase {
-   private static final Identifier PIPELINE_ID = Identifier.of("client", "pipeline/outline");
-   private static final Identifier VERTEX_SHADER = Identifier.of("client", "core/outline");
-   private static final Identifier FRAGMENT_SHADER = Identifier.of("client", "core/outline");
+   private static final Identifier PIPELINE_ID = Identifier.fromNamespaceAndPath("client", "pipeline/outline");
+   private static final Identifier VERTEX_SHADER = Identifier.fromNamespaceAndPath("client", "core/outline");
+   private static final Identifier FRAGMENT_SHADER = Identifier.fromNamespaceAndPath("client", "core/outline");
    private static final RenderPipeline PIPELINE = RenderPipelines.register(
-      RenderPipeline.builder(new Snippet[]{RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET})
+      ru.white.utils.render.RenderPipelineFactory.builder(new Snippet[]{ru.white.utils.render.RenderPipelineFactory.MATRICES_PROJECTION_SNIPPET})
          .withLocation(PIPELINE_ID)
          .withVertexShader(VERTEX_SHADER)
          .withFragmentShader(FRAGMENT_SHADER)
-         .withVertexFormat(VertexFormats.EMPTY, DrawMode.TRIANGLES)
+         .withVertexFormat(null, PrimitiveTopology.TRIANGLES)
          .withUniform("OutlineData", UniformType.UNIFORM_BUFFER)
          .withBlend(BlendFunction.TRANSLUCENT)
-         .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+         .withDepthTestFunction(CompareOp.ALWAYS_PASS)
          .withDepthWrite(false)
          .withCull(false)
          .build()
@@ -48,8 +48,8 @@ public class OutlineShader extends BatchedShaderBase {
    }
 
    public void drawOutline(float var1, float var2, float var3, float var4, int[] var5, float[] var6, float[] var7, float var8) {
-      MinecraftClient var9 = MinecraftClient.getInstance();
-      if (var9.getFramebuffer() != null) {
+      Minecraft var9 = Minecraft.getInstance();
+      if (var9.gameRenderer.mainRenderTarget() != null) {
          ByteBuffer var10 = this.beginItem();
          var10.putFloat(var1);
          var10.putFloat(var2);

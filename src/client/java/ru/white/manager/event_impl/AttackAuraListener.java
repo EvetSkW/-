@@ -5,7 +5,7 @@ import ru.white.utils.MinecraftAccessor;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.entity.LivingEntity;
+import net.minecraft.world.entity.LivingEntity;
 
 @Environment(EnvType.CLIENT)
 public interface AttackAuraListener extends MinecraftAccessor {

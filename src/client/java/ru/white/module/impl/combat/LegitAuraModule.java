@@ -22,24 +22,25 @@ import java.util.Random;
 import java.util.concurrent.ThreadLocalRandom;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.mob.MobEntity;
-import net.minecraft.entity.passive.AnimalEntity;
-import net.minecraft.entity.passive.TameableEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.HitResult.Type;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.util.math.Direction.Axis;
-import net.minecraft.world.RaycastContext;
-import net.minecraft.world.RaycastContext.FluidHandling;
-import net.minecraft.world.RaycastContext.ShapeType;
+import net.minecraft.core.Direction.Axis;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.component.SwingAnimation;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.TamableAnimal;
+import net.minecraft.world.entity.animal.Animal;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.ClipContext.Block;
+import net.minecraft.world.level.ClipContext.Fluid;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult.Type;
+import net.minecraft.world.phys.Vec3;
 
 @ModuleInfoAnnotation(
    name = "Legit Aura",
@@ -101,7 +102,7 @@ public class LegitAuraModule extends Module {
    public final BoolSetting checkHitbox = new BoolSetting(this, "Атаковать только в хитбокс", true);
    public final ButtonSetting iiliilliliiliilSettings = new ButtonSetting(
       this, "Настроить Target ESP", () -> {
-         if (mc.currentScreen instanceof ClickGuiScreen var0) {
+         if (mc.gui.screen() instanceof ClickGuiScreen var0) {
             var0.openModuleSettings(AttackAura.class);
          }
       }
@@ -118,7 +119,7 @@ public class LegitAuraModule extends Module {
    private int smoothTargetId = -1;
    private float targetYaw;
    private float targetPitch;
-   private Vec3d targetPos;
+   private Vec3 targetPos;
    private long lastShakeTime;
    private float targetVectorOffsetX;
    private float targetVectorOffsetZ;
@@ -150,7 +151,7 @@ public class LegitAuraModule extends Module {
 
    @PriorityAnnotation
    public void onUpdate(TickEvent var1) {
-      if (mc.player != null && mc.world != null) {
+      if (mc.player != null && mc.level != null) {
          if (!mc.player.isAlive()) {
             this.setEnabled(false);
          } else {
@@ -164,7 +165,7 @@ public class LegitAuraModule extends Module {
 
    @PriorityAnnotation
    public void onDisplay(RenderContextEvent var1) {
-      if (mc.player != null && mc.world != null) {
+      if (mc.player != null && mc.level != null) {
          this.applyAssist();
       }
    }
@@ -182,7 +183,7 @@ public class LegitAuraModule extends Module {
             if (this.sortTargets.getValue()) {
                var1.sort(Comparator.comparingDouble(this::getTargetScore));
             } else {
-               var1.sort(Comparator.comparingDouble(var0 -> (double)((net.minecraft.entity.Entity)var0).distanceTo(mc.player)));
+               var1.sort(Comparator.comparingDouble(var0 -> (double)((net.minecraft.world.entity.Entity)var0).distanceTo(mc.player)));
             }
 
             this.setTarget((LivingEntity)var1.getFirst());
@@ -198,9 +199,9 @@ public class LegitAuraModule extends Module {
    private List<LivingEntity> collectTargets() {
       ArrayList var1 = new ArrayList();
       double var2 = (double)(this.rotationRange.getValue() + 0.1F);
-      Box var4 = mc.player.getBoundingBox().expand(var2);
+      AABB var4 = mc.player.getBoundingBox().inflate(var2);
 
-      for (LivingEntity var6 : mc.world.getEntitiesByClass(LivingEntity.class, var4, var0 -> true)) {
+      for (LivingEntity var6 : mc.level.getEntitiesOfClass(LivingEntity.class, var4, var0 -> true)) {
          if (this.isValidTarget(var6)) {
             var1.add(var6);
          }
@@ -210,20 +211,20 @@ public class LegitAuraModule extends Module {
    }
 
    private boolean isValidTarget(LivingEntity var1) {
-      if (var1 != null && var1 != mc.player && var1.isAlive() && var1.age >= 3 && !var1.isInvulnerable()) {
+      if (var1 != null && var1 != mc.player && var1.isAlive() && var1.tickCount >= 3 && !var1.isInvulnerable()) {
          if (var1.distanceTo(mc.player) > this.rotationRange.getValue()) {
             return false;
          } else if (!this.attackSettings.getValue("Через стены") && !this.canSee(var1)) {
             return false;
          } else {
-            if (var1 instanceof TameableEntity var2
-               && var2.isTamed()
+            if (var1 instanceof TamableAnimal var2
+               && var2.isTame()
                && var2.getOwner() != null
-               && var2.getOwner().getUuid().equals(mc.player.getUuid())) {
+               && var2.getOwner().getUUID().equals(mc.player.getUUID())) {
                return false;
             }
 
-            if (var1 instanceof PlayerEntity var3) {
+            if (var1 instanceof Player var3) {
                if (MoluchClient.get().friendManager().isFriend(var3.getName().getString())) {
                   return false;
                } else if (!this.targetType.getValue("Игроки")) {
@@ -233,10 +234,10 @@ public class LegitAuraModule extends Module {
                      ? false
                      : !var3.isInvisible() || this.targetType.getValue("Невидимки");
                }
-            } else if (var1 instanceof AnimalEntity) {
+            } else if (var1 instanceof Animal) {
                return this.targetType.getValue("Животные");
             } else {
-               return var1 instanceof MobEntity ? this.targetType.getValue("Мобы") : false;
+               return var1 instanceof Mob ? this.targetType.getValue("Мобы") : false;
             }
          }
       } else {
@@ -250,8 +251,8 @@ public class LegitAuraModule extends Module {
          var2 += (double)(var1.getHealth() + var1.getAbsorptionAmount());
       }
 
-      if (this.sort.getValue("Броне") && var1 instanceof PlayerEntity var4) {
-         var2 += (double)var4.getArmor();
+      if (this.sort.getValue("Броне") && var1 instanceof Player var4) {
+         var2 += (double)var4.getArmorValue();
       }
 
       if (this.sort.getValue("Дистанции")) {
@@ -259,17 +260,17 @@ public class LegitAuraModule extends Module {
       }
 
       if (this.sort.getValue("Эффектам")) {
-         var2 += (double)var1.getStatusEffects().size() * 0.1;
+         var2 += (double)var1.getActiveEffects().size() * 0.1;
       }
 
       return var2;
    }
 
-   private boolean isNakedPlayer(PlayerEntity var1) {
-      return this.isEmptyOrElytra(var1.getEquippedStack(EquipmentSlot.HEAD))
-         && this.isEmptyOrElytra(var1.getEquippedStack(EquipmentSlot.CHEST))
-         && this.isEmptyOrElytra(var1.getEquippedStack(EquipmentSlot.LEGS))
-         && this.isEmptyOrElytra(var1.getEquippedStack(EquipmentSlot.FEET));
+   private boolean isNakedPlayer(Player var1) {
+      return this.isEmptyOrElytra(var1.getItemBySlot(EquipmentSlot.HEAD))
+         && this.isEmptyOrElytra(var1.getItemBySlot(EquipmentSlot.CHEST))
+         && this.isEmptyOrElytra(var1.getItemBySlot(EquipmentSlot.LEGS))
+         && this.isEmptyOrElytra(var1.getItemBySlot(EquipmentSlot.FEET));
    }
 
    private boolean isEmptyOrElytra(ItemStack var1) {
@@ -277,20 +278,20 @@ public class LegitAuraModule extends Module {
    }
 
    private boolean canSee(LivingEntity var1) {
-      return mc.world
-            .raycast(new RaycastContext(mc.player.getEyePos(), var1.getEyePos(), ShapeType.COLLIDER, FluidHandling.NONE, mc.player))
+      return mc.level
+            .clip(new ClipContext(mc.player.getEyePosition(), var1.getEyePosition(), Block.COLLIDER, Fluid.NONE, mc.player))
             .getType()
          == Type.MISS;
    }
 
    private void applyAssist() {
-      float var1 = mc.player.getYaw();
-      float var2 = mc.player.getPitch();
+      float var1 = mc.player.getYRot();
+      float var2 = mc.player.getXRot();
       if (this.currentTarget == null) {
          this.targetPos = null;
       } else {
          this.updateShakeOffsets();
-         Vec3d var3 = this.currentTarget.getEntityPos().add(0.0, (double)(this.currentTarget.getHeight() * this.pitchOffset.getValue()), 0.0);
+         Vec3 var3 = this.currentTarget.position().add(0.0, (double)(this.currentTarget.getBbHeight() * this.pitchOffset.getValue()), 0.0);
          if (this.smoothTargetId != this.currentTarget.getId()) {
             this.smoothTargetId = this.currentTarget.getId();
             this.targetPos = var3;
@@ -298,19 +299,19 @@ public class LegitAuraModule extends Module {
             this.targetPos = this.targetPos == null ? var3 : this.targetPos.lerp(var3, 0.2000000448441151);
          }
 
-         Vec3d var4 = mc.player.getEyePos();
-         Vec3d var5 = this.targetPos.subtract(var4).add((double)this.currentVectorOffsetX, 0.0, (double)this.currentVectorOffsetZ);
-         float var6 = (float)MathHelper.wrapDegrees(Math.toDegrees(Math.atan2(var5.z, var5.x)) - 90.0);
+         Vec3 var4 = mc.player.getEyePosition();
+         Vec3 var5 = this.targetPos.subtract(var4).add((double)this.currentVectorOffsetX, 0.0, (double)this.currentVectorOffsetZ);
+         float var6 = (float)Mth.wrapDegrees(Math.toDegrees(Math.atan2(var5.z, var5.x)) - 90.0);
          float var7 = (float)(-Math.toDegrees(Math.atan2(var5.y, Math.sqrt(var5.x * var5.x + var5.z * var5.z))));
-         Box var8 = this.currentTarget.getBoundingBox();
+         AABB var8 = this.currentTarget.getBoundingBox();
          double var9 = Math.sqrt(var5.x * var5.x + var5.z * var5.z);
-         float var11 = (float)(-Math.toDegrees(Math.atan2(var8.getMax(Axis.Y) - var4.y - 0.2, var9)));
-         float var12 = (float)(-Math.toDegrees(Math.atan2(var8.getMin(Axis.Y) - var4.y - 0.2, var9)));
-         var7 = MathHelper.clamp(var7, var11, var12);
-         float var13 = MathHelper.wrapDegrees(var6 - var1);
-         float var14 = MathHelper.wrapDegrees(var7 - var2);
+         float var11 = (float)(-Math.toDegrees(Math.atan2(var8.max(Axis.Y) - var4.y - 0.2, var9)));
+         float var12 = (float)(-Math.toDegrees(Math.atan2(var8.min(Axis.Y) - var4.y - 0.2, var9)));
+         var7 = Mth.clamp(var7, var11, var12);
+         float var13 = Mth.wrapDegrees(var6 - var1);
+         float var14 = Mth.wrapDegrees(var7 - var2);
          float var15 = this.getDeltaTime() * 20.0F;
-         float var16 = MathHelper.clamp((float)Math.hypot((double)var13, (double)var14) / 4.0F, 0.0F, 1.0F);
+         float var16 = Mth.clamp((float)Math.hypot((double)var13, (double)var14) / 4.0F, 0.0F, 1.0F);
          float var17 = this.aimStrength.getValue();
          float var18 = this.springStiffness.getValue() * var15 * var16 * var17;
          if (!(var18 <= 0.0F)) {
@@ -319,27 +320,27 @@ public class LegitAuraModule extends Module {
             var20 = Math.min(var20, Math.min(this.yawAssist.getValue(), this.pitchAssist.getValue()) * var15 / 20.0F);
             float var21 = var1 + var13 * var20;
             float var22 = var2 + var14 * var20;
-            float var23 = (float)mc.player.age;
+            float var23 = (float)mc.player.tickCount;
             var21 += (float)Math.sin((double)(var23 * 0.5F)) * this.shakeMultiplier.getValue() * 0.15F * var17;
             var22 += (float)Math.sin((double)(var23 * 0.4F)) * this.shakeMultiplier.getValue() * 0.08F * var17;
-            var22 = MathHelper.clamp(var22, -90.0F, 90.0F);
+            var22 = Mth.clamp(var22, -90.0F, 90.0F);
             this.applyGcd(var1, var2, var21, var22);
-            this.targetYaw = mc.player.getYaw();
-            this.targetPitch = mc.player.getPitch();
+            this.targetYaw = mc.player.getYRot();
+            this.targetPitch = mc.player.getXRot();
          }
       }
    }
 
    private void applyGcd(float var1, float var2, float var3, float var4) {
-      float var5 = ((Double)mc.options.getMouseSensitivity().getValue()).floatValue();
+      float var5 = ((Double)mc.options.sensitivity().get()).floatValue();
       float var6 = var5 * 0.6F + 0.2F;
       var6 = var6 * var6 * var6 * 8.0F * 0.15F;
       var6 = Math.max(var6, 0.001F);
       var3 -= (var3 - var1) % var6;
       var4 -= (var4 - var2) % var6;
-      var4 = MathHelper.clamp(var4, -90.0F, 90.0F);
-      mc.player.setYaw(var3);
-      mc.player.setPitch(var4);
+      var4 = Mth.clamp(var4, -90.0F, 90.0F);
+      mc.player.setYRot(var3);
+      mc.player.setXRot(var4);
    }
 
    private float getDeltaTime() {
@@ -371,8 +372,8 @@ public class LegitAuraModule extends Module {
          this.lastShakeTime = var5;
       }
 
-      this.currentVectorOffsetX = MathHelper.lerp(0.33F, this.currentVectorOffsetX, this.targetVectorOffsetX);
-      this.currentVectorOffsetZ = MathHelper.lerp(0.33F, this.currentVectorOffsetZ, this.targetVectorOffsetZ);
+      this.currentVectorOffsetX = Mth.lerp(0.33F, this.currentVectorOffsetX, this.targetVectorOffsetX);
+      this.currentVectorOffsetZ = Mth.lerp(0.33F, this.currentVectorOffsetZ, this.targetVectorOffsetZ);
    }
 
    private static float generateRandomOffset(float var0) {
@@ -388,10 +389,10 @@ public class LegitAuraModule extends Module {
          return false;
       } else if (this.attackSettings.getValue("Только оружие") && !this.isHoldingWeapon()) {
          return false;
-      } else if (!this.attackSettings.getValue("Во время еды") && mc.player.isUsingItem() && mc.player.getActiveItem().getItem() != Items.SHIELD) {
+      } else if (!this.attackSettings.getValue("Во время еды") && mc.player.isUsingItem() && mc.player.getUseItem().getItem() != Items.SHIELD) {
          return false;
       } else {
-         return mc.player.getAttackCooldownProgress(0.5F) < 1.0F ? false : !this.checkHitbox.getValue() || this.isAimingAtTarget();
+         return mc.player.getAttackStrengthScale(0.5F) < 1.0F ? false : !this.checkHitbox.getValue() || this.isAimingAtTarget();
       }
    }
 
@@ -400,14 +401,14 @@ public class LegitAuraModule extends Module {
          return false;
       } else {
          boolean var1 = RayTraceUtil.rayTraceEntity(
-            mc.player.getYaw(), mc.player.getPitch(), (double)this.attackRange.getValue().floatValue(), this.currentTarget
+            mc.player.getYRot(), mc.player.getXRot(), (double)this.attackRange.getValue().floatValue(), this.currentTarget
          );
          if (var1) {
             return true;
          } else {
-            Vec3d var2 = mc.player.getEyePos();
-            Vec3d var3 = mc.player.getRotationVec(1.0F);
-            Box var4 = this.currentTarget.getBoundingBox().expand(0.2);
+            Vec3 var2 = mc.player.getEyePosition();
+            Vec3 var3 = mc.player.getViewVector(1.0F);
+            AABB var4 = this.currentTarget.getBoundingBox().inflate(0.2);
             double var5 = 0.0;
             double var7 = (double)this.attackRange.getValue().floatValue();
             double[] var9 = new double[]{var2.x, var2.y, var2.z};
@@ -443,18 +444,18 @@ public class LegitAuraModule extends Module {
    }
 
    private void performAttack() {
-      if (!this.attackSettings.getValue("Только криты") || !this.smartCrits.getValue() || !mc.player.isOnGround() && !(mc.player.fallDistance <= 0.0)) {
-         mc.interactionManager.attackEntity(mc.player, this.currentTarget);
-         mc.player.swingHand(Hand.MAIN_HAND);
+      if (!this.attackSettings.getValue("Только криты") || !this.smartCrits.getValue() || !mc.player.onGround() && !(mc.player.fallDistance <= 0.0)) {
+         mc.gameMode.attack(mc.player, this.currentTarget);
+         mc.player.swingAndResetAttackStrength(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
       }
    }
 
    private boolean isHoldingWeapon() {
-      return mc.player.getMainHandStack().get(DataComponentTypes.WEAPON) != null;
+      return mc.player.getMainHandItem().get(DataComponents.WEAPON) != null;
    }
 
    private boolean isBlockedScreen() {
-      return mc.currentScreen != null && !(mc.currentScreen instanceof ClickGuiScreen);
+      return mc.gui.screen() != null && !(mc.gui.screen() instanceof ClickGuiScreen);
    }
 
    private void resetState() {
@@ -471,8 +472,8 @@ public class LegitAuraModule extends Module {
       this.assistYawVel = 0.0F;
       this.assistPitchVel = 0.0F;
       if (mc.player != null) {
-         this.targetYaw = mc.player.getYaw();
-         this.targetPitch = mc.player.getPitch();
+         this.targetYaw = mc.player.getYRot();
+         this.targetPitch = mc.player.getXRot();
       }
    }
 

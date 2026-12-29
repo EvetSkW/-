@@ -27,7 +27,7 @@ public class NameProtectModule extends Module {
          var1.replaceRegex("(?ui)Анархия-(?:(?:1\\d{3})|(?:[1-9]\\d{0,2})|2000)", "SkuikDLC");
       }
 
-      var1.replaceText(mc.getSession().getUsername(), "SkuikDLC >_<");
+      var1.replaceText(mc.getUser().getName(), "SkuikDLC >_<");
       var1.replaceRegex("funtime", "Skuik");
       var1.replaceRegex("FunTime.su", "Skuik.su");
       var1.replaceRegex("Анархия", "HVH");

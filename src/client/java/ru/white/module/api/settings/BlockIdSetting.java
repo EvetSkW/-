@@ -12,9 +12,9 @@ import java.util.Set;
 import java.util.function.Supplier;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.block.Block;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.Identifier;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.level.block.Block;
 
 @Environment(EnvType.CLIENT)
 public class BlockIdSetting extends Setting<List<String>> {
@@ -61,7 +61,7 @@ public class BlockIdSetting extends Setting<List<String>> {
       for (String var3 : this.getValue()) {
          Identifier var4 = Identifier.tryParse(var3);
          if (var4 != null) {
-            Registries.BLOCK.getOptionalValue(var4).ifPresent(var1::add);
+            BuiltInRegistries.BLOCK.getOptional(var4).ifPresent(var1::add);
          }
       }
 
@@ -81,7 +81,7 @@ public class BlockIdSetting extends Setting<List<String>> {
             }
 
             Identifier var2 = Identifier.tryParse(var1);
-            return var2 != null && Registries.BLOCK.containsId(var2) ? var1 : null;
+            return var2 != null && BuiltInRegistries.BLOCK.containsKey(var2) ? var1 : null;
          }
       }
    }
@@ -95,7 +95,7 @@ public class BlockIdSetting extends Setting<List<String>> {
        ArrayList<String> var0 = new ArrayList<String>();
 
       try {
-         for (Identifier var2 : Registries.BLOCK.getIds()) {
+         for (Identifier var2 : BuiltInRegistries.BLOCK.keySet()) {
             var0.add(var2.toString());
          }
       } catch (Exception var9) {
@@ -170,7 +170,7 @@ public class BlockIdSetting extends Setting<List<String>> {
    private static String computeDisplayName(String var0) {
       Identifier var1 = Identifier.tryParse(var0);
       if (var1 != null) {
-         Optional var2 = Registries.BLOCK.getOptionalValue(var1);
+         Optional var2 = BuiltInRegistries.BLOCK.getOptional(var1);
          if (var2.isPresent()) {
             return ((Block)var2.get()).getName().getString();
          }
@@ -182,9 +182,9 @@ public class BlockIdSetting extends Setting<List<String>> {
    private static int computeSwatch(String var0) {
       Identifier var1 = Identifier.tryParse(var0);
       if (var1 != null) {
-         Optional var2 = Registries.BLOCK.getOptionalValue(var1);
+         Optional var2 = BuiltInRegistries.BLOCK.getOptional(var1);
          if (var2.isPresent()) {
-            int var3 = ((Block)var2.get()).getDefaultMapColor().color;
+            int var3 = ((Block)var2.get()).defaultMapColor().col;
             if (var3 != 0) {
                return 0xFF000000 | var3 & 16777215;
             }

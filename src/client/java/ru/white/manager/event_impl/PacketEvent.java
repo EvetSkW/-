@@ -5,7 +5,7 @@ import ru.white.manager.events.CancellableEvent;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.network.packet.Packet;
+import net.minecraft.network.protocol.Packet;
 
 @Environment(EnvType.CLIENT)
 public class PacketEvent extends CancellableEvent {

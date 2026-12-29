@@ -29,7 +29,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Stream;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.phys.Vec3;
 import ru.white.utils.render.font.FontHelper;
 import ru.white.utils.ChatMessageUtils;
 import ru.white.utils.render.font.FontRegistry;
@@ -50,7 +50,7 @@ public class WaypointCommand
         implements MinecraftAccessor {
     private static final Path FILE = ClientPaths.WAYPOINTS_FILE;
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-    private final Map<String, MoluchClient> waypoints = new ConcurrentHashMap<String, MoluchClient>();
+    private final Map<String, ru.white.command.impl.WaypointCommand.MoluchClient> waypoints = new ConcurrentHashMap<String, ru.white.command.impl.WaypointCommand.MoluchClient>();
 
     public WaypointCommand() {
         super("way", ".way <add|delete|clear|list>", "\u0412\u0435\u0439\u043f\u043e\u0438\u043d\u0442\u044b \u2014 \u043c\u0435\u0442\u043a\u0438 \u043d\u0430 \u043a\u043e\u043e\u0440\u0434\u0438\u043d\u0430\u0442\u0430\u0445");
@@ -66,7 +66,7 @@ public class WaypointCommand
         }
         switch (stringArray[0].toLowerCase()) {
             case "add": {
-                Vec3d vec3d;
+                Vec3 vec3d;
                 if (stringArray.length < 2) {
                     ChatMessageUtils.addChatMessage("\u00a77\u0418\u0441\u043f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u043d\u0438\u0435: \u00a7f.way add <\u0438\u043c\u044f> [x y z]");
                     return;
@@ -74,7 +74,7 @@ public class WaypointCommand
                 String string = stringArray[1];
                 if (stringArray.length >= 5) {
                     try {
-                        vec3d = new Vec3d(Double.parseDouble(stringArray[2]), Double.parseDouble(stringArray[3]), Double.parseDouble(stringArray[4]));
+                        vec3d = new Vec3(Double.parseDouble(stringArray[2]), Double.parseDouble(stringArray[3]), Double.parseDouble(stringArray[4]));
                     }
                     catch (NumberFormatException numberFormatException) {
                         ChatMessageUtils.addChatMessage("\u00a7c\u041e\u0448\u0438\u0431\u043a\u0430: \u043d\u0435\u0432\u0435\u0440\u043d\u044b\u0435 \u043a\u043e\u043e\u0440\u0434\u0438\u043d\u0430\u0442\u044b");
@@ -85,9 +85,9 @@ public class WaypointCommand
                         ChatMessageUtils.addChatMessage("\u00a7c\u0412\u044b \u043d\u0435 \u0432 \u043c\u0438\u0440\u0435, \u0443\u043a\u0430\u0436\u0438\u0442\u0435 \u043a\u043e\u043e\u0440\u0434\u0438\u043d\u0430\u0442\u044b: \u00a7f.way add <\u0438\u043c\u044f> <x> <y> <z>");
                         return;
                     }
-                    vec3d = WaypointCommand.mc.player.getEntityPos();
+                    vec3d = WaypointCommand.mc.player.position();
                 }
-                boolean bl = this.waypoints.put(string.toLowerCase(), new MoluchClient(string, vec3d)) != null;
+                boolean bl = this.waypoints.put(string.toLowerCase(), new ru.white.command.impl.WaypointCommand.MoluchClient(string, vec3d)) != null;
                 this.save();
                 ChatMessageUtils.addChatMessage((bl ? "\u00a7a\u0412\u0435\u0439\u043f\u043e\u0438\u043d\u0442 \u043e\u0431\u043d\u043e\u0432\u043b\u0451\u043d: \u00a7f" : "\u00a7a\u0412\u0435\u0439\u043f\u043e\u0438\u043d\u0442 \u0434\u043e\u0431\u0430\u0432\u043b\u0435\u043d: \u00a7f") + string + " \u00a77(" + (int)vec3d.x + ", " + (int)vec3d.y + ", " + (int)vec3d.z + ")");
                 break;
@@ -120,7 +120,7 @@ public class WaypointCommand
                     return;
                 }
                 ChatMessageUtils.addChatMessage("\u00a77\u0412\u0435\u0439\u043f\u043e\u0438\u043d\u0442\u044b (\u00a7f" + this.waypoints.size() + "\u00a77):");
-                for (MoluchClient MoluchClient2 : this.waypoints.values()) {
+                for (ru.white.command.impl.WaypointCommand.MoluchClient MoluchClient2 : this.waypoints.values()) {
                     ChatMessageUtils.addChatMessage("\u00a78\u2022 \u00a7f" + MoluchClient2.name() + " \u00a77\u2014 \u00a7f" + (int)MoluchClient2.pos().x + ", " + (int)MoluchClient2.pos().y + ", " + (int)MoluchClient2.pos().z);
                 }
                 break;
@@ -146,25 +146,25 @@ public class WaypointCommand
     public void onDisplay(RenderContextEvent liiliilliillililiiliilillililil2) {
         if (UnHookModule.unhooked) return;
 
-        if (WaypointCommand.mc.player == null || WaypointCommand.mc.world == null || this.waypoints.isEmpty()) {
+        if (WaypointCommand.mc.player == null || WaypointCommand.mc.level == null || this.waypoints.isEmpty()) {
             return;
         }
-        if (WaypointCommand.mc.options.hudHidden) {
+        if (WaypointCommand.mc.gui.hud.isHidden()) {
             return;
         }
         FontHelper FontHelper2 = FontRegistry.sf_medium;
         float f = 8.0f;
-        Vec3d vec3d = WaypointCommand.mc.gameRenderer.getCamera().getCameraPos();
-        float f2 = Math.max(64, (Integer)WaypointCommand.mc.options.getViewDistance().getValue() * 16 - 16);
-        for (MoluchClient MoluchClient2 : this.waypoints.values()) {
+        Vec3 vec3d = WaypointCommand.mc.gameRenderer.mainCamera().position();
+        float f2 = Math.max(64, (Integer)WaypointCommand.mc.options.renderDistance().get() * 16 - 16);
+        for (ru.white.command.impl.WaypointCommand.MoluchClient MoluchClient2 : this.waypoints.values()) {
             boolean bl;
             float f3 = (float)vec3d.distanceTo(MoluchClient2.pos());
-            Vec3d vec3d2 = MoluchClient2.pos();
+            Vec3 vec3d2 = MoluchClient2.pos();
             boolean bl2 = bl = f3 > f2;
             if (bl) {
-                vec3d2 = vec3d.add(MoluchClient2.pos().subtract(vec3d).normalize().multiply((double)f2));
+                vec3d2 = vec3d.add(MoluchClient2.pos().subtract(vec3d).normalize().scale((double)f2));
             }
-            Vec3d vec3d3 = ProjectionUtils.worldSpaceToScreenSpace(vec3d2);
+            Vec3 vec3d3 = ProjectionUtils.worldSpaceToScreenSpace(vec3d2);
             if (vec3d3.z <= 0.0 || vec3d3.z >= 1.0) continue;
             String string = MoluchClient2.name() + " " + TextFormatUtils.getColor(ThemeColors.getDarkTextColor(1.0f)) + (int)f3 + "\u043c";
             float f4 = FontHelper2.getWidth(string, f) + 10.0f;
@@ -181,7 +181,7 @@ public class WaypointCommand
 
     private void save() {
         JsonArray jsonArray = new JsonArray();
-        for (MoluchClient MoluchClient2 : this.waypoints.values()) {
+        for (ru.white.command.impl.WaypointCommand.MoluchClient MoluchClient2 : this.waypoints.values()) {
             JsonObject jsonObject = new JsonObject();
             jsonObject.addProperty("name", MoluchClient2.name());
             jsonObject.addProperty("x", (Number)MoluchClient2.pos().x);
@@ -210,8 +210,8 @@ public class WaypointCommand
             for (JsonElement jsonElement : jsonArray) {
                 JsonObject jsonObject = jsonElement.getAsJsonObject();
                 String string = jsonObject.get("name").getAsString();
-                Vec3d vec3d = new Vec3d(jsonObject.get("x").getAsDouble(), jsonObject.get("y").getAsDouble(), jsonObject.get("z").getAsDouble());
-                this.waypoints.put(string.toLowerCase(), new MoluchClient(string, vec3d));
+                Vec3 vec3d = new Vec3(jsonObject.get("x").getAsDouble(), jsonObject.get("y").getAsDouble(), jsonObject.get("z").getAsDouble());
+                this.waypoints.put(string.toLowerCase(), new ru.white.command.impl.WaypointCommand.MoluchClient(string, vec3d));
             }
         }
         catch (Exception exception) {
@@ -224,5 +224,5 @@ public class WaypointCommand
     }
 
     @Environment(value=EnvType.CLIENT)
-    record MoluchClient(String name, Vec3d pos) {}
+    record MoluchClient(String name, Vec3 pos) {}
 }

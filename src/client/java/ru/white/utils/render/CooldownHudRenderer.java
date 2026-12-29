@@ -18,11 +18,11 @@ import java.util.List;
 import java.util.Locale;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gui.screen.ChatScreen;
-import net.minecraft.entity.player.ItemCooldownManager;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemCooldowns;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 @Environment(EnvType.CLIENT)
 public final class CooldownHudRenderer implements HudRenderer {
@@ -37,7 +37,7 @@ public final class CooldownHudRenderer implements HudRenderer {
          float var4 = var2.scaleFor(var1);
          this.rows.clear();
          this.collectRows(var3.getPartialTicks());
-         boolean var5 = mc.currentScreen instanceof ChatScreen;
+         boolean var5 = mc.gui.screen() instanceof ChatScreen;
          boolean var6 = this.rows.isEmpty();
          boolean var7 = !var6 || !var1.hideWhenEmpty || var5;
          this.visibility.update();
@@ -50,7 +50,7 @@ public final class CooldownHudRenderer implements HudRenderer {
                this.rows
                   .add(
                      new CooldownHudRenderer.MoluchClient(
-                        Items.CROSSBOW.getDefaultStack(), "Example Cooldown", "9s", 0.7F
+                        Items.CROSSBOW.getDefaultInstance(), "Example Cooldown", "9s", 0.7F
                      )
                   );
             }
@@ -100,17 +100,17 @@ public final class CooldownHudRenderer implements HudRenderer {
    }
 
    private void collectRows(float var1) {
-      ItemCooldownManager var2 = mc.player.getItemCooldownManager();
+      ItemCooldowns var2 = mc.player.getCooldowns();
 
       for (int var3 = 0; var3 < 36 && this.rows.size() < 6; var3++) {
-         ItemStack var4 = mc.player.getInventory().getStack(var3);
-         if (!var4.isEmpty() && var2.isCoolingDown(var4)) {
-            float var5 = var2.getCooldownProgress(var4, var1);
+         ItemStack var4 = mc.player.getInventory().getItem(var3);
+         if (!var4.isEmpty() && var2.isOnCooldown(var4)) {
+            float var5 = var2.getCooldownPercent(var4, var1);
             float var6 = Math.max(0.0F, var5 * 15.0F);
             this.rows
                .add(
                   new CooldownHudRenderer.MoluchClient(
-                     var4, cleanName(var4.getName().getString()), formatTime(var6), var5
+                     var4, cleanName(var4.getHoverName().getString()), formatTime(var6), var5
                   )
                );
          }
@@ -122,13 +122,13 @@ public final class CooldownHudRenderer implements HudRenderer {
                break;
             }
 
-            ItemStack var7 = var12.getDefaultStack();
-            if (var2.isCoolingDown(var7)) {
-               float var8 = var2.getCooldownProgress(var7, var1);
+            ItemStack var7 = var12.getDefaultInstance();
+            if (var2.isOnCooldown(var7)) {
+               float var8 = var2.getCooldownPercent(var7, var1);
                this.rows
                   .add(
                      new CooldownHudRenderer.MoluchClient(
-                        var7, cleanName(var7.getName().getString()), formatTime(var8 * 15.0F), var8
+                        var7, cleanName(var7.getHoverName().getString()), formatTime(var8 * 15.0F), var8
                      )
                   );
             }

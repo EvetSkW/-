@@ -10,43 +10,43 @@ import java.util.HashSet;
 import java.util.List;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.LadderBlock;
-import net.minecraft.block.PowderSnowBlock;
-import net.minecraft.block.TrapdoorBlock;
-import net.minecraft.client.input.Input;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.attribute.EntityAttribute;
-import net.minecraft.entity.attribute.EntityAttributes;
-import net.minecraft.entity.effect.StatusEffect;
-import net.minecraft.entity.effect.StatusEffectInstance;
-import net.minecraft.entity.effect.StatusEffects;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.entity.vehicle.BoatEntity;
-import net.minecraft.fluid.Fluid;
-import net.minecraft.fluid.FluidState;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.registry.tag.BlockTags;
-import net.minecraft.registry.tag.FluidTags;
-import net.minecraft.registry.tag.TagKey;
-import net.minecraft.util.PlayerInput;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.util.math.BlockPos.Mutable;
+import net.minecraft.client.player.ClientInput;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.BlockPos.MutableBlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.tags.TagKey;
+import net.minecraft.util.Mth;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.vehicle.boat.Boat;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LadderBlock;
+import net.minecraft.world.level.block.PowderSnowBlock;
+import net.minecraft.world.level.block.TrapDoorBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.Fluid;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 @Environment(EnvType.CLIENT)
 public class PlayerSimulation implements MinecraftAccessor {
-   public final PlayerEntity player;
+   public final Player player;
    public final PlayerSimulation.MoluchClient input;
-   public Vec3d pos;
-   public Vec3d velocity;
-   public Box boundingBox;
+   public Vec3 pos;
+   public Vec3 velocity;
+   public AABB boundingBox;
    public float yaw;
    public float pitch;
    public boolean sprinting;
@@ -67,11 +67,11 @@ public class PlayerSimulation implements MinecraftAccessor {
    private static final double STEP_HEIGHT = 0.5;
 
    public PlayerSimulation(
-      PlayerEntity var1,
+      Player var1,
       PlayerSimulation.MoluchClient var2,
-      Vec3d var3,
-      Vec3d var4,
-      Box var5,
+      Vec3 var3,
+      Vec3 var4,
+      AABB var5,
       float var6,
       float var7,
       boolean var8,
@@ -112,7 +112,7 @@ public class PlayerSimulation implements MinecraftAccessor {
 
    public static PlayerSimulation simulateLocalPlayer(int var0) {
       PlayerSimulation var1 = fromClientPlayer(
-         PlayerSimulation.MoluchClient.fromClientPlayer(mc.player.input.playerInput)
+         PlayerSimulation.MoluchClient.fromClientPlayer(mc.player.input.keyPresses)
       );
 
       for (int var2 = 0; var2 < var0; var2++) {
@@ -122,7 +122,7 @@ public class PlayerSimulation implements MinecraftAccessor {
       return var1;
    }
 
-   public static PlayerSimulation simulateOtherPlayer(PlayerEntity var0, int var1) {
+   public static PlayerSimulation simulateOtherPlayer(Player var0, int var1) {
       PlayerSimulation var2 = fromOtherPlayer(var0, PlayerSimulation.MoluchClient.guessInput(var0));
 
       for (int var3 = 0; var3 < var1; var3++) {
@@ -132,59 +132,77 @@ public class PlayerSimulation implements MinecraftAccessor {
       return var2;
    }
 
+   private static Object2DoubleMap<TagKey<Fluid>> fluidHeightMap(Player player) {
+      Object2DoubleArrayMap<TagKey<Fluid>> heights = new Object2DoubleArrayMap<>();
+      heights.put(FluidTags.WATER, player.getFluidHeight(FluidTags.WATER));
+      heights.put(FluidTags.LAVA, player.getFluidHeight(FluidTags.LAVA));
+      return heights;
+   }
+
+   private static HashSet<TagKey<Fluid>> fluidOnEyes(Player player) {
+      HashSet<TagKey<Fluid>> tags = new HashSet<>();
+      if (player.isEyeInFluid(FluidTags.WATER)) {
+         tags.add(FluidTags.WATER);
+      }
+      if (player.isEyeInFluid(FluidTags.LAVA)) {
+         tags.add(FluidTags.LAVA);
+      }
+      return tags;
+   }
+
    public static PlayerSimulation fromClientPlayer(PlayerSimulation.MoluchClient var0) {
-      ClientPlayerEntity var1 = mc.player;
+      LocalPlayer var1 = mc.player;
       return new PlayerSimulation(
          var1,
          var0,
-         var1.getEntityPos(),
-         var1.getVelocity(),
+         var1.position(),
+         var1.getDeltaMovement(),
          var1.getBoundingBox(),
-         var1.getYaw(),
-         var1.getPitch(),
+         var1.getYRot(),
+         var1.getXRot(),
          var1.isSprinting(),
          (float)var1.fallDistance,
-         var1.jumpingCooldown,
+         var1.noJumpDelay,
          var1.jumping,
-         var1.isGliding(),
-         var1.isOnGround(),
+         var1.isFallFlying(),
+         var1.onGround(),
          var1.horizontalCollision,
          var1.verticalCollision,
-         var1.isTouchingWater(),
+         var1.isInWater(),
          var1.isSwimming(),
-         var1.isSubmergedInWater(),
-         new Object2DoubleArrayMap(var1.fluidHeight),
-         new HashSet<>(var1.submergedFluidTag)
+         var1.isUnderWater(),
+         fluidHeightMap(var1),
+         fluidOnEyes(var1)
       );
    }
 
-   public static PlayerSimulation fromOtherPlayer(PlayerEntity var0, PlayerSimulation.MoluchClient var1) {
+   public static PlayerSimulation fromOtherPlayer(Player var0, PlayerSimulation.MoluchClient var1) {
       return new PlayerSimulation(
          var0,
          var1,
-         var0.getEntityPos(),
-         var0.getEntityPos().subtract(new Vec3d(var0.lastX, var0.lastY, var0.lastZ)),
+         var0.position(),
+         var0.position().subtract(new Vec3(var0.xo, var0.yo, var0.zo)),
          var0.getBoundingBox(),
-         var0.getYaw(),
-         var0.getPitch(),
+         var0.getYRot(),
+         var0.getXRot(),
          var0.isSprinting(),
          (float)var0.fallDistance,
-         var0.jumpingCooldown,
+         var0.noJumpDelay,
          var0.jumping,
-         var0.isGliding(),
-         var0.isOnGround(),
+         var0.isFallFlying(),
+         var0.onGround(),
          var0.horizontalCollision,
          var0.verticalCollision,
-         var0.isTouchingWater(),
+         var0.isInWater(),
          var0.isSwimming(),
-         var0.isSubmergedInWater(),
-         new Object2DoubleArrayMap(var0.fluidHeight),
-         new HashSet<>(var0.submergedFluidTag)
+         var0.isUnderWater(),
+         fluidHeightMap(var0),
+         fluidOnEyes(var0)
       );
    }
 
-   public Vec3d pos() {
-      return this.player.getEntityPos();
+   public Vec3 pos() {
+      return this.player.position();
    }
 
    public void tick() {
@@ -199,7 +217,7 @@ public class PlayerSimulation implements MinecraftAccessor {
             this.jumpingCooldown--;
          }
 
-         this.isJumping = this.input.playerInput.jump();
+         this.isJumping = this.input.keyPresses.jump();
          double var1 = this.velocity.x;
          double var3 = this.velocity.y;
          double var5 = this.velocity.z;
@@ -219,7 +237,7 @@ public class PlayerSimulation implements MinecraftAccessor {
             this.isFallFlying = false;
          }
 
-         this.velocity = new Vec3d(var1, var3, var5);
+         this.velocity = new Vec3(var1, var3, var5);
          if (this.isJumping) {
             double var7 = this.isInLava() ? this.getFluidHeight(FluidTags.LAVA) : this.getFluidHeight(FluidTags.WATER);
             boolean var9 = this.isTouchingWater() && var7 > 0.0;
@@ -241,24 +259,24 @@ public class PlayerSimulation implements MinecraftAccessor {
          float var12 = this.input.movementSideways * 0.98F;
          float var8 = this.input.movementForward * 0.98F;
          float var13 = 0.0F;
-         if (this.hasStatusEffect(StatusEffects.SLOW_FALLING) || this.hasStatusEffect(StatusEffects.LEVITATION)) {
+         if (this.hasStatusEffect(MobEffects.SLOW_FALLING) || this.hasStatusEffect(MobEffects.LEVITATION)) {
             this.onLanding();
          }
 
-         this.travel(new Vec3d((double)var12, (double)var13, (double)var8));
+         this.travel(new Vec3((double)var12, (double)var13, (double)var8));
       }
    }
 
-   private void travel(Vec3d var1) {
-      if (this.isSwimming && !this.player.hasVehicle()) {
+   private void travel(Vec3 var1) {
+      if (this.isSwimming && !this.player.isPassenger()) {
          double var2 = this.getRotationVector().y;
          double var4 = var2 < -0.2 ? 0.085 : 0.06;
          BlockPos var6 = new BlockPos(
-            MathHelper.floor(this.pos.x),
-            MathHelper.floor(this.pos.y + 1.0 - 0.1),
-            MathHelper.floor(this.pos.z)
+            Mth.floor(this.pos.x),
+            Mth.floor(this.pos.y + 1.0 - 0.1),
+            Mth.floor(this.pos.z)
          );
-         if (var2 <= 0.0 || this.input.playerInput.jump() || !this.player.getEntityWorld().getBlockState(var6).getFluidState().isEmpty()) {
+         if (var2 <= 0.0 || this.input.keyPresses.jump() || !this.player.level().getBlockState(var6).getFluidState().isEmpty()) {
             this.velocity = this.velocity.add(0.0, (var2 - this.velocity.y) * var4, 0.0);
          }
       }
@@ -266,16 +284,16 @@ public class PlayerSimulation implements MinecraftAccessor {
       double var19 = this.velocity.y;
       double var20 = 0.08;
       boolean var21 = this.velocity.y <= 0.0;
-      if (this.velocity.y <= 0.0 && this.hasStatusEffect(StatusEffects.SLOW_FALLING)) {
+      if (this.velocity.y <= 0.0 && this.hasStatusEffect(MobEffects.SLOW_FALLING)) {
          var20 = 0.01;
          this.onLanding();
       }
 
-      if (this.isTouchingWater() && this.player.shouldSwimInFluids()) {
+      if (this.isTouchingWater() && this.player.isAffectedByFluids()) {
          double var25 = this.pos.y;
          float var28 = this.isSprinting() ? 0.9F : 0.8F;
          float var30 = 0.02F;
-         float var32 = (float)this.getAttributeValue(EntityAttributes.WATER_MOVEMENT_EFFICIENCY);
+         float var32 = (float)this.getAttributeValue(Attributes.WATER_MOVEMENT_EFFICIENCY);
          if (!this.onGround) {
             var32 *= 0.5F;
          }
@@ -285,54 +303,54 @@ public class PlayerSimulation implements MinecraftAccessor {
             var30 += (this.getMovementSpeed() - var30) * var32 / 3.0F;
          }
 
-         if (this.hasStatusEffect(StatusEffects.DOLPHINS_GRACE)) {
+         if (this.hasStatusEffect(MobEffects.DOLPHINS_GRACE)) {
             var28 = 0.96F;
          }
 
          this.updateVelocity(var30, var1);
          this.move(this.velocity);
-         Vec3d var33 = this.velocity;
+         Vec3 var33 = this.velocity;
          if (this.horizontalCollision && this.isClimbing()) {
-            var33 = new Vec3d(var33.x, 0.2, var33.z);
+            var33 = new Vec3(var33.x, 0.2, var33.z);
          }
 
          this.velocity = var33.multiply((double)var28, 0.8, (double)var28);
-         Vec3d var34 = this.player.applyFluidMovingSpeed(var20, var21, this.velocity);
+         Vec3 var34 = this.player.getFluidFallingAdjustedMovement(var20, var21, this.velocity);
          this.velocity = var34;
          if (this.horizontalCollision && this.doesNotCollide(var34.x, var34.y + 0.6 - this.pos.y + var25, var34.z)) {
-            this.velocity = new Vec3d(var34.x, 0.3, var34.z);
+            this.velocity = new Vec3(var34.x, 0.3, var34.z);
          }
-      } else if (this.isInLava() && this.player.shouldSwimInFluids()) {
+      } else if (this.isInLava() && this.player.isAffectedByFluids()) {
          double var24 = this.pos.y;
          this.updateVelocity(0.02F, var1);
          this.move(this.velocity);
          if (this.getFluidHeight(FluidTags.LAVA) <= this.getSwimHeight()) {
             this.velocity = this.velocity.multiply(0.5, 0.8, 0.5);
-            this.velocity = this.player.applyFluidMovingSpeed(var20, var21, this.velocity);
+            this.velocity = this.player.getFluidFallingAdjustedMovement(var20, var21, this.velocity);
          } else {
-            this.velocity = this.velocity.multiply(0.5);
+            this.velocity = this.velocity.scale(0.5);
          }
 
-         if (!this.player.hasNoGravity()) {
+         if (!this.player.isNoGravity()) {
             this.velocity = this.velocity.add(0.0, -var20 / 4.0, 0.0);
          }
 
          if (this.horizontalCollision
             && this.doesNotCollide(this.velocity.x, this.velocity.y + 0.6 - this.pos.y + var24, this.velocity.z)) {
-            this.velocity = new Vec3d(this.velocity.x, 0.3, this.velocity.z);
+            this.velocity = new Vec3(this.velocity.x, 0.3, this.velocity.z);
          }
       } else if (this.isFallFlying) {
-         Vec3d var9 = this.velocity;
+         Vec3 var9 = this.velocity;
          if (var9.y > -0.5) {
             this.fallDistance = 1.0F;
          }
 
-         Vec3d var10 = this.getRotationVector();
+         Vec3 var10 = this.getRotationVector();
          float var11 = this.pitch * (float) (Math.PI / 180.0);
          double var12 = Math.sqrt(var10.x * var10.x + var10.z * var10.z);
-         double var14 = this.velocity.horizontalLength();
+         double var14 = this.velocity.horizontalDistance();
          double var16 = var10.length();
-         float var18 = MathHelper.cos((double)var11);
+         float var18 = Mth.cos((double)var11);
          var18 = (float)((double)var18 * (double)var18 * Math.min(1.0, var16 / 0.4));
          var9 = this.velocity.add(0.0, var20 * (-1.0 + (double)var18 * 0.75), 0.0);
          if (var9.y < 0.0 && var12 > 0.0) {
@@ -341,7 +359,7 @@ public class PlayerSimulation implements MinecraftAccessor {
          }
 
          if (var11 < 0.0F && var12 > 0.0) {
-            double var22 = var14 * (double)(-MathHelper.sin((double)var11)) * 0.04;
+            double var22 = var14 * (double)(-Mth.sin((double)var11)) * 0.04;
             var9 = var9.add(-var10.x * var22 / var12, var22 * 3.2, -var10.z * var22 / var12);
          }
 
@@ -353,51 +371,51 @@ public class PlayerSimulation implements MinecraftAccessor {
          this.move(this.velocity);
       } else {
          BlockPos var23 = this.getVelocityAffectingPos();
-         float var8 = this.player.getEntityWorld().getBlockState(var23).getBlock().getSlipperiness();
+         float var8 = this.player.level().getBlockState(var23).getBlock().getFriction();
          float var27 = this.onGround ? var8 * 0.91F : 0.91F;
-         Vec3d var29 = this.applyMovementInput(var1, var8);
+         Vec3 var29 = this.applyMovementInput(var1, var8);
          double var31 = var29.y;
-         if (this.hasStatusEffect(StatusEffects.LEVITATION)) {
-            StatusEffectInstance var13 = this.getStatusEffect(StatusEffects.LEVITATION);
+         if (this.hasStatusEffect(MobEffects.LEVITATION)) {
+            MobEffectInstance var13 = this.getStatusEffect(MobEffects.LEVITATION);
             if (var13 != null) {
                var31 += (0.05 * (double)(var13.getAmplifier() + 1) - var29.y) * 0.2;
             }
-         } else if (this.player.getEntityWorld().isClient() && !this.player.getEntityWorld().isChunkLoaded(var23)) {
-            var31 = this.pos.y > (double)this.player.getEntityWorld().getBottomY() ? -0.1 : 0.0;
-         } else if (!this.player.hasNoGravity()) {
+         } else if (this.player.level().isClientSide() && !this.player.level().hasChunkAt(var23)) {
+            var31 = this.pos.y > (double)this.player.level().getMinY() ? -0.1 : 0.0;
+         } else if (!this.player.isNoGravity()) {
             var31 -= var20;
          }
 
-         if (this.player.hasNoDrag()) {
-            this.velocity = new Vec3d(var29.x, var31, var29.z);
+         if (this.player.shouldDiscardFriction()) {
+            this.velocity = new Vec3(var29.x, var31, var29.z);
          } else {
-            this.velocity = new Vec3d(var29.x * (double)var27, var31 * 0.98F, var29.z * (double)var27);
+            this.velocity = new Vec3(var29.x * (double)var27, var31 * 0.98F, var29.z * (double)var27);
          }
       }
 
-      if (this.player.getAbilities().flying && !this.player.hasVehicle()) {
-         this.velocity = new Vec3d(this.velocity.x, var19 * 0.6, this.velocity.z);
+      if (this.player.getAbilities().flying && !this.player.isPassenger()) {
+         this.velocity = new Vec3(this.velocity.x, var19 * 0.6, this.velocity.z);
          this.onLanding();
       }
    }
 
-   private Vec3d applyMovementInput(Vec3d var1, float var2) {
+   private Vec3 applyMovementInput(Vec3 var1, float var2) {
       this.updateVelocity(this.getMovementSpeed(var2), var1);
       this.velocity = this.applyClimbingSpeed(this.velocity);
       this.move(this.velocity);
-      Vec3d var3 = this.velocity;
+      Vec3 var3 = this.velocity;
       BlockPos var4 = this.posToBlockPos(this.pos);
       BlockState var5 = this.getState(var4);
       if ((this.horizontalCollision || this.isJumping)
-         && (this.isClimbing() || var5 != null && var5.isOf(Blocks.POWDER_SNOW) && PowderSnowBlock.canWalkOnPowderSnow(this.player))) {
-         var3 = new Vec3d(var3.x, 0.2, var3.z);
+         && (this.isClimbing() || var5 != null && var5.is(Blocks.POWDER_SNOW) && PowderSnowBlock.canEntityWalkOnPowderSnow(this.player))) {
+         var3 = new Vec3(var3.x, 0.2, var3.z);
       }
 
       return var3;
    }
 
-   private void updateVelocity(float var1, Vec3d var2) {
-      Vec3d var3 = Entity.movementInputToVelocity(var2, var1, this.yaw);
+   private void updateVelocity(float var1, Vec3 var2) {
+      Vec3 var3 = Entity.getInputVector(var2, var1, this.yaw);
       this.velocity = this.velocity.add(var3);
    }
 
@@ -407,23 +425,23 @@ public class PlayerSimulation implements MinecraftAccessor {
 
    private float getAirStrafingSpeed() {
       float var1 = 0.02F;
-      return this.input.playerInput.sprint() ? var1 + 0.006F : var1;
+      return this.input.keyPresses.sprint() ? var1 + 0.006F : var1;
    }
 
    private float getMovementSpeed() {
       return 0.1F;
    }
 
-   private void move(Vec3d var1) {
-      Vec3d var2 = this.adjustMovementForSneaking(var1);
-      Vec3d var3 = this.adjustMovementForCollisions(var2);
-      if (var3.lengthSquared() > 1.0E-7) {
+   private void move(Vec3 var1) {
+      Vec3 var2 = this.adjustMovementForSneaking(var1);
+      Vec3 var3 = this.adjustMovementForCollisions(var2);
+      if (var3.lengthSqr() > 1.0E-7) {
          this.pos = this.pos.add(var3);
-         this.boundingBox = this.player.dimensions.getBoxAt(this.pos);
+         this.boundingBox = this.player.dimensions.makeBoundingBox(this.pos);
       }
 
-      boolean var4 = !MathHelper.approximatelyEquals(var1.x, var3.x);
-      boolean var5 = !MathHelper.approximatelyEquals(var1.z, var3.z);
+      boolean var4 = !Mth.equal(var1.x, var3.x);
+      boolean var5 = !Mth.equal(var1.z, var3.z);
       this.horizontalCollision = var4 || var5;
       this.verticalCollision = var1.y != var3.y;
       this.onGround = this.verticalCollision && var1.y < 0.0;
@@ -437,49 +455,49 @@ public class PlayerSimulation implements MinecraftAccessor {
          this.fallDistance = this.fallDistance - (float)var1.y;
       }
 
-      Vec3d var6 = this.velocity;
+      Vec3 var6 = this.velocity;
       if (this.horizontalCollision || this.verticalCollision) {
-         this.velocity = new Vec3d(var4 ? 0.0 : var6.x, this.onGround ? 0.0 : var6.y, var5 ? 0.0 : var6.z);
+         this.velocity = new Vec3(var4 ? 0.0 : var6.x, this.onGround ? 0.0 : var6.y, var5 ? 0.0 : var6.z);
       }
    }
 
-   private Vec3d adjustMovementForCollisions(Vec3d var1) {
-      Box var2 = new Box(-0.3, 0.0, -0.3, 0.3, 1.8, 0.3).offset(this.pos);
+   private Vec3 adjustMovementForCollisions(Vec3 var1) {
+      AABB var2 = new AABB(-0.3, 0.0, -0.3, 0.3, 1.8, 0.3).move(this.pos);
       List var3 = Collections.emptyList();
-      Vec3d var4;
-      if (var1.lengthSquared() == 0.0) {
+      Vec3 var4;
+      if (var1.lengthSqr() == 0.0) {
          var4 = var1;
       } else {
-         var4 = Entity.adjustMovementForCollisions(this.player, var1, var2, this.player.getEntityWorld(), var3);
+         var4 = Entity.collideBoundingBox(this.player, var1, var2, this.player.level(), var3);
       }
 
       boolean var5 = var1.x != var4.x;
       boolean var6 = var1.y != var4.y;
       boolean var7 = var1.z != var4.z;
       boolean var8 = this.onGround || var6 && var1.y < 0.0;
-      if (this.player.getStepHeight() > 0.0F && var8 && (var5 || var7)) {
-         Vec3d var9 = Entity.adjustMovementForCollisions(
-            this.player, new Vec3d(var1.x, (double)this.player.getStepHeight(), var1.z), var2, this.player.getEntityWorld(), var3
+      if (this.player.maxUpStep() > 0.0F && var8 && (var5 || var7)) {
+         Vec3 var9 = Entity.collideBoundingBox(
+            this.player, new Vec3(var1.x, (double)this.player.maxUpStep(), var1.z), var2, this.player.level(), var3
          );
-         Vec3d var10 = Entity.adjustMovementForCollisions(
+         Vec3 var10 = Entity.collideBoundingBox(
             this.player,
-            new Vec3d(0.0, (double)this.player.getStepHeight(), 0.0),
-            var2.stretch(var1.x, 0.0, var1.z),
-            this.player.getEntityWorld(),
+            new Vec3(0.0, (double)this.player.maxUpStep(), 0.0),
+            var2.expandTowards(var1.x, 0.0, var1.z),
+            this.player.level(),
             var3
          );
-         Vec3d var11 = Entity.adjustMovementForCollisions(
-               this.player, new Vec3d(var1.x, 0.0, var1.z), var2.offset(var10), this.player.getEntityWorld(), var3
+         Vec3 var11 = Entity.collideBoundingBox(
+               this.player, new Vec3(var1.x, 0.0, var1.z), var2.move(var10), this.player.level(), var3
             )
             .add(var10);
-         if (var10.y < (double)this.player.getStepHeight() && var11.horizontalLengthSquared() > var9.horizontalLengthSquared()) {
+         if (var10.y < (double)this.player.maxUpStep() && var11.horizontalDistanceSqr() > var9.horizontalDistanceSqr()) {
             var9 = var11;
          }
 
-         if (var9.horizontalLengthSquared() > var4.horizontalLengthSquared()) {
+         if (var9.horizontalDistanceSqr() > var4.horizontalDistanceSqr()) {
             return var9.add(
-               Entity.adjustMovementForCollisions(
-                  this.player, new Vec3d(0.0, -var9.y + var1.y, 0.0), var2.offset(var9), this.player.getEntityWorld(), var3
+               Entity.collideBoundingBox(
+                  this.player, new Vec3(0.0, -var9.y + var1.y, 0.0), var2.move(var9), this.player.level(), var3
                )
             );
          }
@@ -497,50 +515,50 @@ public class PlayerSimulation implements MinecraftAccessor {
       if (this.isSprinting()) {
          float var1 = (float)Math.toRadians((double)this.yaw);
          this.velocity = this.velocity
-            .add((double)(-MathHelper.sin((double)var1)) * 0.2, 0.0, (double)MathHelper.cos((double)var1) * 0.2);
+            .add((double)(-Mth.sin((double)var1)) * 0.2, 0.0, (double)Mth.cos((double)var1) * 0.2);
       }
    }
 
-   private Vec3d applyClimbingSpeed(Vec3d var1) {
+   private Vec3 applyClimbingSpeed(Vec3 var1) {
       if (!this.isClimbing()) {
          return var1;
       } else {
          this.onLanding();
-         double var2 = MathHelper.clamp(var1.x, -0.15F, 0.15F);
-         double var4 = MathHelper.clamp(var1.z, -0.15F, 0.15F);
+         double var2 = Mth.clamp(var1.x, -0.15F, 0.15F);
+         double var4 = Mth.clamp(var1.z, -0.15F, 0.15F);
          double var6 = Math.max(var1.y, -0.15F);
-         if (var6 < 0.0 && !this.getState(this.posToBlockPos(this.pos)).isOf(Blocks.SCAFFOLDING) && this.player.isHoldingOntoLadder()) {
+         if (var6 < 0.0 && !this.getState(this.posToBlockPos(this.pos)).is(Blocks.SCAFFOLDING) && this.player.isSuppressingSlidingDownLadder()) {
             var6 = 0.0;
          }
 
-         return new Vec3d(var2, var6, var4);
+         return new Vec3(var2, var6, var4);
       }
    }
 
    public boolean isClimbing() {
       BlockPos var1 = this.posToBlockPos(this.pos);
       BlockState var2 = this.getState(var1);
-      return var2.isIn(BlockTags.CLIMBABLE) ? true : var2.getBlock() instanceof TrapdoorBlock && this.canEnterTrapdoor(var1, var2);
+      return var2.is(BlockTags.CLIMBABLE) ? true : var2.getBlock() instanceof TrapDoorBlock && this.canEnterTrapdoor(var1, var2);
    }
 
    private boolean canEnterTrapdoor(BlockPos var1, BlockState var2) {
-      if (!(Boolean)var2.get(TrapdoorBlock.OPEN)) {
+      if (!(Boolean)var2.getValue(TrapDoorBlock.OPEN)) {
          return false;
       } else {
-         BlockState var3 = this.player.getEntityWorld().getBlockState(var1.down());
-         return var3.isOf(Blocks.LADDER)
-            && ((Direction)var3.get(LadderBlock.FACING)).equals(var2.get(TrapdoorBlock.FACING));
+         BlockState var3 = this.player.level().getBlockState(var1.below());
+         return var3.is(Blocks.LADDER)
+            && ((Direction)var3.getValue(LadderBlock.FACING)).equals(var2.getValue(TrapDoorBlock.FACING));
       }
    }
 
-   private Vec3d adjustMovementForSneaking(Vec3d var1) {
+   private Vec3 adjustMovementForSneaking(Vec3 var1) {
       if (var1.y <= 0.0 && this.isStandingOnSurface()) {
          double var2 = var1.x;
          double var4 = var1.z;
 
          double var6;
          for (var6 = 0.05;
-            var2 != 0.0 && this.player.getEntityWorld().isSpaceEmpty(this.player, this.boundingBox.offset(var2, -0.5, 0.0));
+            var2 != 0.0 && this.player.level().noCollision(this.player, this.boundingBox.move(var2, -0.5, 0.0));
             var2 += var2 > 0.0 ? -var6 : var6
          ) {
             if (var2 < var6 && var2 >= -var6) {
@@ -549,7 +567,7 @@ public class PlayerSimulation implements MinecraftAccessor {
             }
          }
 
-         while (var4 != 0.0 && this.player.getEntityWorld().isSpaceEmpty(this.player, this.boundingBox.offset(0.0, -0.5, var4))) {
+         while (var4 != 0.0 && this.player.level().noCollision(this.player, this.boundingBox.move(0.0, -0.5, var4))) {
             if (var4 < var6 && var4 >= -var6) {
                var4 = 0.0;
                break;
@@ -558,7 +576,7 @@ public class PlayerSimulation implements MinecraftAccessor {
             var4 += var4 > 0.0 ? -var6 : var6;
          }
 
-         while (var2 != 0.0 && var4 != 0.0 && this.player.getEntityWorld().isSpaceEmpty(this.player, this.boundingBox.offset(var2, -0.5, var4))) {
+         while (var2 != 0.0 && var4 != 0.0 && this.player.level().noCollision(this.player, this.boundingBox.move(var2, -0.5, var4))) {
             var2 = var2 < var6 && var2 >= -var6 ? 0.0 : (var2 > 0.0 ? var2 - var6 : var2 + var6);
             if (var4 < var6 && var4 >= -var6) {
                var4 = 0.0;
@@ -573,7 +591,7 @@ public class PlayerSimulation implements MinecraftAccessor {
          }
 
          if (this.shouldClipAtLedge()) {
-            var1 = new Vec3d(var2, var1.y, var4);
+            var1 = new Vec3(var2, var1.y, var4);
          }
       }
 
@@ -581,13 +599,13 @@ public class PlayerSimulation implements MinecraftAccessor {
    }
 
    protected boolean shouldClipAtLedge() {
-      return this.input.playerInput.sneak() || this.input.forceSafeWalk;
+      return this.input.keyPresses.shift() || this.input.forceSafeWalk;
    }
 
    private boolean isStandingOnSurface() {
       return this.onGround
          || (double)this.fallDistance < 0.5
-            && !this.player.getEntityWorld().isSpaceEmpty(this.player, this.boundingBox.offset(0.0, (double)this.fallDistance - 0.5, 0.0));
+            && !this.player.level().noCollision(this.player, this.boundingBox.move(0.0, (double)this.fallDistance - 0.5, 0.0));
    }
 
    private boolean isSprinting() {
@@ -599,8 +617,8 @@ public class PlayerSimulation implements MinecraftAccessor {
    }
 
    private float getJumpBoostVelocityModifier() {
-      if (this.hasStatusEffect(StatusEffects.JUMP_BOOST)) {
-         StatusEffectInstance var1 = this.getStatusEffect(StatusEffects.JUMP_BOOST);
+      if (this.hasStatusEffect(MobEffects.JUMP_BOOST)) {
+         MobEffectInstance var1 = this.getStatusEffect(MobEffects.JUMP_BOOST);
          return 0.1F * (float)(var1.getAmplifier() + 1);
       } else {
          return 0.0F;
@@ -611,24 +629,24 @@ public class PlayerSimulation implements MinecraftAccessor {
       float var1 = 0.0F;
       Block var2 = this.getState(this.posToBlockPos(this.pos)).getBlock();
       if (var2 != null) {
-         var1 = var2.getJumpVelocityMultiplier();
+         var1 = var2.getJumpFactor();
       }
 
       float var3 = 0.0F;
       Block var4 = this.getState(this.getVelocityAffectingPos()).getBlock();
       if (var4 != null) {
-         var3 = var4.getJumpVelocityMultiplier();
+         var3 = var4.getJumpFactor();
       }
 
       return var1 == 1.0F ? var3 : var1;
    }
 
    private boolean doesNotCollide(double var1, double var3, double var5) {
-      return this.doesNotCollide(this.boundingBox.offset(var1, var3, var5));
+      return this.doesNotCollide(this.boundingBox.move(var1, var3, var5));
    }
 
-   private boolean doesNotCollide(Box var1) {
-      return this.player.getEntityWorld().isSpaceEmpty(this.player, var1) && !this.player.getEntityWorld().containsFluid(var1);
+   private boolean doesNotCollide(AABB var1) {
+      return this.player.level().noCollision(this.player, var1) && !this.player.level().containsAnyLiquid(var1);
    }
 
    private void swimUpward(TagKey<Fluid> var1) {
@@ -636,11 +654,11 @@ public class PlayerSimulation implements MinecraftAccessor {
    }
 
    private BlockPos getVelocityAffectingPos() {
-      return BlockPos.ofFloored(this.pos.x, this.boundingBox.minY - 0.5000001, this.pos.z);
+      return BlockPos.containing(this.pos.x, this.boundingBox.minY - 0.5000001, this.pos.z);
    }
 
    private double getSwimHeight() {
-      return (double)this.player.getStandingEyeHeight() < 0.4 ? 0.0 : 0.4;
+      return (double)this.player.getEyeHeight() < 0.4 ? 0.0 : 0.4;
    }
 
    private boolean isTouchingWater() {
@@ -652,9 +670,9 @@ public class PlayerSimulation implements MinecraftAccessor {
    }
 
    private void checkWaterState() {
-      if (this.player.getVehicle() instanceof BoatEntity) {
-         BoatEntity var1 = (BoatEntity)this.player.getVehicle();
-         if (!var1.isSubmergedInWater()) {
+      if (this.player.getVehicle() instanceof Boat) {
+         Boat var1 = (Boat)this.player.getVehicle();
+         if (!var1.isUnderWater()) {
             this.touchingWater = false;
             return;
          }
@@ -670,12 +688,12 @@ public class PlayerSimulation implements MinecraftAccessor {
 
    private void updateSwimming() {
       if (this.isSwimming) {
-         this.isSwimming = this.isSprinting() && this.isTouchingWater() && !this.player.hasVehicle();
+         this.isSwimming = this.isSprinting() && this.isTouchingWater() && !this.player.isPassenger();
       } else {
          this.isSwimming = this.isSprinting()
             && this.isSubmergedInWater()
-            && !this.player.hasVehicle()
-            && this.player.getEntityWorld().getFluidState(this.posToBlockPos(this.pos)).isIn(FluidTags.WATER);
+            && !this.player.isPassenger()
+            && this.player.level().getFluidState(this.posToBlockPos(this.pos)).is(FluidTags.WATER);
       }
    }
 
@@ -683,23 +701,23 @@ public class PlayerSimulation implements MinecraftAccessor {
       this.submergedInWater = this.submergedFluidTag.contains(FluidTags.WATER);
       this.submergedFluidTag.clear();
       double var1 = this.getEyeY() - 0.11111111F;
-      if (this.player.getVehicle() instanceof BoatEntity var4
-         && !var4.isSubmergedInWater()
+      if (this.player.getVehicle() instanceof Boat var4
+         && !var4.isUnderWater()
          && var4.getBoundingBox().maxY >= var1
          && var4.getBoundingBox().minY <= var1) {
          return;
       }
 
-      BlockPos var8 = BlockPos.ofFloored(this.pos.x, var1, this.pos.z);
-      FluidState var5 = this.player.getEntityWorld().getFluidState(var8);
-      double var6 = (double)((float)var8.getY() + var5.getHeight(this.player.getEntityWorld(), var8));
+      BlockPos var8 = BlockPos.containing(this.pos.x, var1, this.pos.z);
+      FluidState var5 = this.player.level().getFluidState(var8);
+      double var6 = (double)((float)var8.getY() + var5.getHeight(this.player.level(), var8));
       if (var6 > var1) {
-         this.submergedFluidTag.addAll(var5.streamTags().toList());
+         this.submergedFluidTag.addAll(var5.typeHolder().tags().toList());
       }
    }
 
    private double getEyeY() {
-      return this.pos.y + (double)this.player.getStandingEyeHeight();
+      return this.pos.y + (double)this.player.getEyeHeight();
    }
 
    public boolean isSubmergedInWater() {
@@ -714,34 +732,34 @@ public class PlayerSimulation implements MinecraftAccessor {
       if (this.isRegionUnloaded()) {
          return false;
       } else {
-         Box var4 = this.boundingBox.contract(0.001);
-         int var5 = MathHelper.floor(var4.minX);
-         int var6 = MathHelper.ceil(var4.maxX);
-         int var7 = MathHelper.floor(var4.minY);
-         int var8 = MathHelper.ceil(var4.maxY);
-         int var9 = MathHelper.floor(var4.minZ);
-         int var10 = MathHelper.ceil(var4.maxZ);
+         AABB var4 = this.boundingBox.deflate(0.001);
+         int var5 = Mth.floor(var4.minX);
+         int var6 = Mth.ceil(var4.maxX);
+         int var7 = Mth.floor(var4.minY);
+         int var8 = Mth.ceil(var4.maxY);
+         int var9 = Mth.floor(var4.minZ);
+         int var10 = Mth.ceil(var4.maxZ);
          double var11 = 0.0;
          boolean var13 = true;
          boolean var14 = false;
-         Vec3d var15 = Vec3d.ZERO;
+         Vec3 var15 = Vec3.ZERO;
          int var16 = 0;
-         Mutable var17 = new Mutable();
+         MutableBlockPos var17 = new MutableBlockPos();
 
          for (int var18 = var5; var18 < var6; var18++) {
             for (int var19 = var7; var19 < var8; var19++) {
                for (int var20 = var9; var20 < var10; var20++) {
                   var17.set(var18, var19, var20);
-                  FluidState var21 = this.player.getEntityWorld().getFluidState(var17);
-                  if (var21.isIn(var1)) {
-                     double var22 = (double)((float)var19 + var21.getHeight(this.player.getEntityWorld(), var17));
+                  FluidState var21 = this.player.level().getFluidState(var17);
+                  if (var21.is(var1)) {
+                     double var22 = (double)((float)var19 + var21.getHeight(this.player.level(), var17));
                      if (var22 >= var4.minY) {
                         var14 = true;
                         var11 = Math.max(var22 - var4.minY, var11);
                         if (var13) {
-                           Vec3d var24 = var21.getVelocity(this.player.getEntityWorld(), var17);
+                           Vec3 var24 = var21.getFlow(this.player.level(), var17);
                            if (var11 < 0.4) {
-                              var24 = var24.multiply(var11);
+                              var24 = var24.scale(var11);
                            }
 
                            var15 = var15.add(var24);
@@ -755,12 +773,12 @@ public class PlayerSimulation implements MinecraftAccessor {
 
          if (var15.length() > 0.0) {
             if (var16 > 0) {
-               var15 = var15.multiply(1.0 / (double)var16);
+               var15 = var15.scale(1.0 / (double)var16);
             }
 
-            var15 = var15.multiply(var2);
+            var15 = var15.scale(var2);
             if (Math.abs(this.velocity.x) < 0.003 && Math.abs(this.velocity.z) < 0.003 && var15.length() < 0.0045) {
-               var15 = var15.normalize().multiply(0.0045);
+               var15 = var15.normalize().scale(0.0045);
             }
 
             this.velocity = this.velocity.add(var15);
@@ -772,39 +790,39 @@ public class PlayerSimulation implements MinecraftAccessor {
    }
 
    private boolean isRegionUnloaded() {
-      Box var1 = this.boundingBox.expand(1.0);
-      int var2 = MathHelper.floor(var1.minX);
-      int var3 = MathHelper.ceil(var1.maxX);
-      int var4 = MathHelper.floor(var1.minZ);
-      int var5 = MathHelper.ceil(var1.maxZ);
-      return !this.player.getEntityWorld().isRegionLoaded(var2, var4, var3, var5);
+      AABB var1 = this.boundingBox.inflate(1.0);
+      int var2 = Mth.floor(var1.minX);
+      int var3 = Mth.ceil(var1.maxX);
+      int var4 = Mth.floor(var1.minZ);
+      int var5 = Mth.ceil(var1.maxZ);
+      return !this.player.level().hasChunksAt(var2, var4, var3, var5);
    }
 
-   private Vec3d getRotationVector() {
+   private Vec3 getRotationVector() {
       return this.getRotationVector(this.pitch, this.yaw);
    }
 
-   private Vec3d getRotationVector(float var1, float var2) {
+   private Vec3 getRotationVector(float var1, float var2) {
       float var3 = (float)((double)var1 * Math.PI / 180.0);
       float var4 = (float)((double)(-var2) * Math.PI / 180.0);
-      float var5 = MathHelper.cos((double)var4);
-      float var6 = MathHelper.sin((double)var4);
-      float var7 = MathHelper.cos((double)var3);
-      float var8 = MathHelper.sin((double)var3);
-      return new Vec3d((double)(var6 * var7), (double)(-var8), (double)(var5 * var7));
+      float var5 = Mth.cos((double)var4);
+      float var6 = Mth.sin((double)var4);
+      float var7 = Mth.cos((double)var3);
+      float var8 = Mth.sin((double)var3);
+      return new Vec3((double)(var6 * var7), (double)(-var8), (double)(var5 * var7));
    }
 
-   public boolean hasStatusEffect(RegistryEntry<StatusEffect> var1) {
-      StatusEffectInstance var2 = this.player.getStatusEffect(var1);
+   public boolean hasStatusEffect(Holder<MobEffect> var1) {
+      MobEffectInstance var2 = this.player.getEffect(var1);
       return var2 != null && var2.getDuration() >= this.simulatedTicks;
    }
 
-   private StatusEffectInstance getStatusEffect(RegistryEntry<StatusEffect> var1) {
-      StatusEffectInstance var2 = this.player.getStatusEffect(var1);
+   private MobEffectInstance getStatusEffect(Holder<MobEffect> var1) {
+      MobEffectInstance var2 = this.player.getEffect(var1);
       return var2 != null && var2.getDuration() >= this.simulatedTicks ? var2 : null;
    }
 
-   public double getAttributeValue(RegistryEntry<EntityAttribute> var1) {
+   public double getAttributeValue(Holder<Attribute> var1) {
       return this.player.getAttributes().getValue(var1);
    }
 
@@ -833,40 +851,40 @@ public class PlayerSimulation implements MinecraftAccessor {
       );
    }
 
-   public BlockPos posToBlockPos(Vec3d var1) {
-      return new BlockPos(MathHelper.floor(var1.x), MathHelper.floor(var1.y), MathHelper.floor(var1.z));
+   public BlockPos posToBlockPos(Vec3 var1) {
+      return new BlockPos(Mth.floor(var1.x), Mth.floor(var1.y), Mth.floor(var1.z));
    }
 
    public BlockState getState(BlockPos var1) {
-      return this.player.getEntityWorld().getBlockState(var1);
+      return this.player.level().getBlockState(var1);
    }
 
    @Environment(EnvType.CLIENT)
-   public static class MoluchClient extends Input {
+   public static class MoluchClient extends ClientInput {
       public boolean forceSafeWalk = false;
       public float movementForward;
       public float movementSideways;
-      public PlayerInput playerInput;
+      public Input keyPresses;
       public static final double MAX_WALKING_SPEED = 0.121;
 
-      public MoluchClient(PlayerInput var1) {
-         this.playerInput = var1;
+      public MoluchClient(Input var1) {
+         this.keyPresses = var1;
       }
 
       public void update() {
-         if (this.playerInput.forward() != this.playerInput.backward()) {
-            this.movementForward = this.playerInput.forward() ? 1.0F : -1.0F;
+         if (this.keyPresses.forward() != this.keyPresses.backward()) {
+            this.movementForward = this.keyPresses.forward() ? 1.0F : -1.0F;
          } else {
             this.movementForward = 0.0F;
          }
 
-         if (this.playerInput.left() == this.playerInput.right()) {
+         if (this.keyPresses.left() == this.keyPresses.right()) {
             this.movementSideways = 0.0F;
          } else {
-            this.movementSideways = this.playerInput.left() ? 1.0F : -1.0F;
+            this.movementSideways = this.keyPresses.left() ? 1.0F : -1.0F;
          }
 
-         if (this.playerInput.sneak()) {
+         if (this.keyPresses.shift()) {
             this.movementSideways *= 0.3F;
             this.movementForward *= 0.3F;
          }
@@ -874,33 +892,33 @@ public class PlayerSimulation implements MinecraftAccessor {
 
       public String toString() {
          return "SimulatedPlayerInput(forwards={"
-            + this.playerInput.forward()
+            + this.keyPresses.forward()
             + "}, backwards={"
-            + this.playerInput.backward()
+            + this.keyPresses.backward()
             + "}, left={"
-            + this.playerInput.left()
+            + this.keyPresses.left()
             + "}, right={"
-            + this.playerInput.right()
+            + this.keyPresses.right()
             + "}, jumping={"
-            + this.playerInput.jump()
+            + this.keyPresses.jump()
             + "}, sprinting="
-            + this.playerInput.sprint()
+            + this.keyPresses.sprint()
             + ", slowDown="
-            + this.playerInput.sneak()
+            + this.keyPresses.shift()
             + ")";
       }
 
-      public static PlayerSimulation.MoluchClient fromClientPlayer(PlayerInput var0) {
+      public static PlayerSimulation.MoluchClient fromClientPlayer(Input var0) {
          return new PlayerSimulation.MoluchClient(var0);
       }
 
-      public static PlayerSimulation.MoluchClient guessInput(PlayerEntity var0) {
-         Vec3d var1 = var0.getEntityPos().subtract(new Vec3d(var0.lastX, var0.lastY, var0.lastZ));
-         double var2 = var1.horizontalLengthSquared();
-         PlayerInput var4 = new PlayerInput(false, false, false, false, !var0.isOnGround(), var0.isSneaking(), var2 >= 0.014641);
+      public static PlayerSimulation.MoluchClient guessInput(Player var0) {
+         Vec3 var1 = var0.position().subtract(new Vec3(var0.xo, var0.yo, var0.zo));
+         double var2 = var1.horizontalDistanceSqr();
+         Input var4 = new Input(false, false, false, false, !var0.onGround(), var0.isShiftKeyDown(), var2 >= 0.014641);
          if (var2 > 0.0025000000000000005) {
-            double var5 = MovementUtils.getDegreesRelativeToView(var1, var0.getYaw());
-            double var7 = MathHelper.wrapDegrees(var5);
+            double var5 = MovementUtils.getDegreesRelativeToView(var1, var0.getYRot());
+            double var7 = Mth.wrapDegrees(var5);
             var4 = MovementUtils.getDirectionalInputForDegrees(var4, var7);
          }
 

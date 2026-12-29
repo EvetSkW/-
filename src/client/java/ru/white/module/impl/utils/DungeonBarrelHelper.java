@@ -1,5 +1,6 @@
 package ru.white.module.impl.utils;
 
+import ru.white.utils.render.StagedImmediateRenderer;
 import ru.white.MoluchClient;
 import ru.white.command.impl.GpsCommand;
 import ru.white.manager.ToastManager;
@@ -13,11 +14,13 @@ import ru.white.module.api.ModuleInfoAnnotation;
 import ru.white.utils.ChatMessageUtils;
 import ru.white.utils.math.ColorUtils;
 
-import com.mojang.blaze3d.pipeline.BlendFunction;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.pipeline.RenderPipeline.Snippet;
-import com.mojang.blaze3d.platform.DepthTestFunction;
-import com.mojang.blaze3d.vertex.VertexFormat.DrawMode;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline.Snippet;
+import com.mojang.renderpearl.api.pipeline.CompareOp;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import java.util.Collections;
 import java.util.Map;
 import java.util.Set;
@@ -27,24 +30,19 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.block.entity.BarrelBlockEntity;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.RenderSetup;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.render.VertexConsumerProvider.Immediate;
-import net.minecraft.client.util.BufferAllocator;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.decoration.ArmorStandEntity;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.ChunkPos;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.chunk.WorldChunk;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.rendertype.RenderSetup;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.entity.BarrelBlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
 @ModuleInfoAnnotation(
@@ -63,24 +61,24 @@ public class DungeonBarrelHelper extends Module {
    private static final int COLOR_YELLOW = ColorUtils.getColor(255, 220, 50, 180);
    private static final int COLOR_GREEN = ColorUtils.getColor(60, 255, 60, 180);
    private static final int COLOR_UNKNOWN = ColorUtils.getColor(180, 180, 180, 120);
-   private final BufferAllocator allocator = new BufferAllocator(262144);
+   private final StagedImmediateRenderer allocator = new StagedImmediateRenderer(262144);
    private static final RenderPipeline BOX_PIPELINE = RenderPipelines.register(
-      RenderPipeline.builder(new Snippet[]{RenderPipelines.POSITION_COLOR_SNIPPET})
-         .withLocation(Identifier.of("client", "danj_helper_esp"))
-         .withVertexFormat(VertexFormats.POSITION_COLOR, DrawMode.QUADS)
+      ru.white.utils.render.RenderPipelineFactory.builder(new Snippet[]{ru.white.utils.render.RenderPipelineFactory.DEBUG_FILLED_SNIPPET})
+         .withLocation(Identifier.fromNamespaceAndPath("client", "danj_helper_esp"))
+         .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, PrimitiveTopology.QUADS)
          .withCull(false)
-         .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+         .withDepthTestFunction(CompareOp.ALWAYS_PASS)
          .withDepthWrite(false)
          .withBlend(BlendFunction.LIGHTNING)
          .build()
    );
-   private static final RenderLayer BOX_LAYER = RenderLayer.of(
-      "danj_helper_esp", RenderSetup.builder(BOX_PIPELINE).expectedBufferSize(4096).build()
+   private static final RenderType BOX_LAYER = RenderType.create(
+      "danj_helper_esp", RenderSetup.builder(BOX_PIPELINE).createRenderSetup()
    );
 
    @PriorityAnnotation
    public void onTick(CooldownTickEvent var1) {
-      if (mc.player != null && mc.world != null) {
+      if (mc.player != null && mc.level != null) {
          if (this.isInDanjZone()) {
             this.scanBarrelsAndHolograms();
             this.checkNotifications();
@@ -112,18 +110,18 @@ public class DungeonBarrelHelper extends Module {
    }
 
    private void scanBarrelsAndHolograms() {
-      Box var1 = mc.player.getBoundingBox().expand(32.0);
+      AABB var1 = mc.player.getBoundingBox().inflate(32.0);
 
-      for (Entity var4 : mc.world.getOtherEntities(mc.player, var1)) {
-         if (var4 instanceof ArmorStandEntity) {
-            ArmorStandEntity var5 = (ArmorStandEntity)var4;
+      for (Entity var4 : mc.level.getEntities(mc.player, var1)) {
+         if (var4 instanceof ArmorStand) {
+            ArmorStand var5 = (ArmorStand)var4;
             if (var5.hasCustomName() && var5.getCustomName() != null) {
                String var6 = var5.getCustomName().getString();
                String var7 = ColorUtils.removeFormatting(var6);
                if (var7 != null) {
                   long var8 = this.parseTimeToSeconds(var7);
                   if (var8 >= 0L) {
-                     BlockPos var10 = var5.getBlockPos().down();
+                     BlockPos var10 = var5.blockPosition().below();
                      this.trackedBlocks.computeIfAbsent(var10, DungeonBarrelHelper.MoluchClient::new).updateFromHologram(var8);
                   }
                }
@@ -201,22 +199,22 @@ public class DungeonBarrelHelper extends Module {
       priority = -500
    )
    public void onRender3D(WorldRenderEvent var1) {
-      if (mc.player != null && mc.world != null) {
+      if (mc.player != null && mc.level != null) {
          if (this.isInDanjZone()) {
-            Matrix4f var2 = var1.getMatrixStack().peek().getPositionMatrix();
-            Vec3d var3 = mc.gameRenderer.getCamera().getCameraPos();
-            Immediate var4 = VertexConsumerProvider.immediate(this.allocator);
+            Matrix4f var2 = var1.getMatrixStack().last().pose();
+            Vec3 var3 = mc.gameRenderer.mainCamera().position();
+            StagedImmediateRenderer var4 = this.allocator;
             VertexConsumer var5 = var4.getBuffer(BOX_LAYER);
-            ChunkPos var6 = mc.player.getChunkPos();
-            int var7 = (Integer)mc.options.getViewDistance().getValue();
+            ChunkPos var6 = mc.player.chunkPosition();
+            int var7 = (Integer)mc.options.renderDistance().get();
 
-            for (int var8 = var6.x - var7; var8 <= var6.x + var7; var8++) {
-               for (int var9 = var6.z - var7; var9 <= var6.z + var7; var9++) {
-                  WorldChunk var10 = mc.world.getChunk(var8, var9);
+            for (int var8 = var6.x() - var7; var8 <= var6.x() + var7; var8++) {
+               for (int var9 = var6.z() - var7; var9 <= var6.z() + var7; var9++) {
+                  LevelChunk var10 = mc.level.getChunk(var8, var9);
                   if (var10 != null) {
                      for (BlockEntity var12 : var10.getBlockEntities().values()) {
                         if (var12 instanceof BarrelBlockEntity) {
-                           BlockPos var13 = var12.getPos();
+                           BlockPos var13 = var12.getBlockPos();
                            if (this.isBlockInZone(var13)) {
                               if (!this.trackedBlocks.containsKey(var13)) {
                                  this.trackedBlocks.put(var13, new DungeonBarrelHelper.MoluchClient(var13));
@@ -237,7 +235,7 @@ public class DungeonBarrelHelper extends Module {
                }
             }
 
-            var4.draw();
+            var4.endBatch();
          }
       }
    }
@@ -264,30 +262,30 @@ public class DungeonBarrelHelper extends Module {
    }
 
    private void drawGradientBox(VertexConsumer var1, Matrix4f var2, float var3, float var4, float var5, float var6, float var7, float var8, int var9, int var10) {
-      var1.vertex(var2, var3, var4, var5).color(var9);
-      var1.vertex(var2, var6, var4, var5).color(var9);
-      var1.vertex(var2, var6, var4, var8).color(var9);
-      var1.vertex(var2, var3, var4, var8).color(var9);
-      var1.vertex(var2, var3, var7, var5).color(var10);
-      var1.vertex(var2, var3, var7, var8).color(var10);
-      var1.vertex(var2, var6, var7, var8).color(var10);
-      var1.vertex(var2, var6, var7, var5).color(var10);
-      var1.vertex(var2, var3, var4, var5).color(var9);
-      var1.vertex(var2, var3, var7, var5).color(var10);
-      var1.vertex(var2, var6, var7, var5).color(var10);
-      var1.vertex(var2, var6, var4, var5).color(var9);
-      var1.vertex(var2, var3, var4, var8).color(var9);
-      var1.vertex(var2, var6, var4, var8).color(var9);
-      var1.vertex(var2, var6, var7, var8).color(var10);
-      var1.vertex(var2, var3, var7, var8).color(var10);
-      var1.vertex(var2, var3, var4, var5).color(var9);
-      var1.vertex(var2, var3, var4, var8).color(var9);
-      var1.vertex(var2, var3, var7, var8).color(var10);
-      var1.vertex(var2, var3, var7, var5).color(var10);
-      var1.vertex(var2, var6, var4, var5).color(var9);
-      var1.vertex(var2, var6, var7, var5).color(var10);
-      var1.vertex(var2, var6, var7, var8).color(var10);
-      var1.vertex(var2, var6, var4, var8).color(var9);
+      var1.addVertex(var2, var3, var4, var5).setColor(var9);
+      var1.addVertex(var2, var6, var4, var5).setColor(var9);
+      var1.addVertex(var2, var6, var4, var8).setColor(var9);
+      var1.addVertex(var2, var3, var4, var8).setColor(var9);
+      var1.addVertex(var2, var3, var7, var5).setColor(var10);
+      var1.addVertex(var2, var3, var7, var8).setColor(var10);
+      var1.addVertex(var2, var6, var7, var8).setColor(var10);
+      var1.addVertex(var2, var6, var7, var5).setColor(var10);
+      var1.addVertex(var2, var3, var4, var5).setColor(var9);
+      var1.addVertex(var2, var3, var7, var5).setColor(var10);
+      var1.addVertex(var2, var6, var7, var5).setColor(var10);
+      var1.addVertex(var2, var6, var4, var5).setColor(var9);
+      var1.addVertex(var2, var3, var4, var8).setColor(var9);
+      var1.addVertex(var2, var6, var4, var8).setColor(var9);
+      var1.addVertex(var2, var6, var7, var8).setColor(var10);
+      var1.addVertex(var2, var3, var7, var8).setColor(var10);
+      var1.addVertex(var2, var3, var4, var5).setColor(var9);
+      var1.addVertex(var2, var3, var4, var8).setColor(var9);
+      var1.addVertex(var2, var3, var7, var8).setColor(var10);
+      var1.addVertex(var2, var3, var7, var5).setColor(var10);
+      var1.addVertex(var2, var6, var4, var5).setColor(var9);
+      var1.addVertex(var2, var6, var7, var5).setColor(var10);
+      var1.addVertex(var2, var6, var7, var8).setColor(var10);
+      var1.addVertex(var2, var6, var4, var8).setColor(var9);
    }
 
    public float getTimerSeconds(BlockPos var1) {

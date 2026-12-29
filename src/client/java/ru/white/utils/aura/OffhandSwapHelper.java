@@ -7,18 +7,17 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.AttributeModifiersComponent;
-import net.minecraft.component.type.LoreComponent;
-import net.minecraft.component.type.AttributeModifiersComponent.Entry;
-import net.minecraft.entity.attribute.EntityAttributes;
-import net.minecraft.entity.damage.DamageSource;
-import net.minecraft.item.AxeItem;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.network.packet.c2s.play.CloseHandledScreenC2SPacket;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.text.Text;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.ItemAttributeModifiers;
+import net.minecraft.world.item.component.ItemAttributeModifiers.Entry;
+import net.minecraft.world.item.component.ItemLore;
 
 @Environment(EnvType.CLIENT)
 public final class OffhandSwapHelper implements MinecraftAccessor {
@@ -51,7 +50,7 @@ public final class OffhandSwapHelper implements MinecraftAccessor {
    public void afterAttack(boolean var1, boolean var2) {
       if (var1 && this.swappedSlot != -1) {
          if (var2) {
-            this.restoreTick = mc.player.age + 1;
+            this.restoreTick = mc.player.tickCount + 1;
          } else {
             this.restore();
          }
@@ -59,22 +58,22 @@ public final class OffhandSwapHelper implements MinecraftAccessor {
    }
 
    public void tick() {
-      if (this.restoreTick != -1 && mc.player != null && mc.player.age >= this.restoreTick) {
+      if (this.restoreTick != -1 && mc.player != null && mc.player.tickCount >= this.restoreTick) {
          this.restore();
       }
    }
 
    public void tickLegit(boolean var1, boolean var2, String var3, String var4, long var5) {
-      if (var1 && mc.player != null && mc.world != null && mc.interactionManager != null) {
+      if (var1 && mc.player != null && mc.level != null && mc.gameMode != null) {
          this.updateHitState();
          long var7 = Math.max(var5 >= 0L ? var5 : 1000L, 1500L);
          long var9 = System.currentTimeMillis() - this.legitLastHitTime;
-         if (this.legitDefensive && mc.player.hurtTime <= 0 && mc.player.timeUntilRegen <= 0 && var9 >= var7) {
+         if (this.legitDefensive && mc.player.hurtTime <= 0 && mc.player.getInvulnerableTime() <= 0 && var9 >= var7) {
             this.legitDefensive = false;
          }
 
          boolean var11 = this.legitDefensive || !var2;
-         ItemStack var12 = mc.player.getOffHandStack();
+         ItemStack var12 = mc.player.getOffhandItem();
          if (var11) {
             if (!this.isAuto(var3)) {
                if (!this.offhandContains(var12, var3)) {
@@ -99,8 +98,8 @@ public final class OffhandSwapHelper implements MinecraftAccessor {
 
    private void updateHitState() {
       if (mc.player.hurtTime > 0) {
-         DamageSource var1 = mc.player.getRecentDamageSource();
-         if (var1 != null && var1.getAttacker() != null) {
+         DamageSource var1 = mc.player.getLastDamageSource();
+         if (var1 != null && var1.getEntity() != null) {
             this.legitLastHitTime = System.currentTimeMillis();
             this.legitDefensive = true;
          }
@@ -121,7 +120,7 @@ public final class OffhandSwapHelper implements MinecraftAccessor {
          return false;
       } else {
          String var3 = sanitizeItemName(var2).toLowerCase(Locale.ROOT);
-         return var3.isBlank() ? true : sanitizeItemName(var1.getName().getString()).toLowerCase(Locale.ROOT).contains(var3);
+         return var3.isBlank() ? true : sanitizeItemName(var1.getHoverName().getString()).toLowerCase(Locale.ROOT).contains(var3);
       }
    }
 
@@ -131,14 +130,14 @@ public final class OffhandSwapHelper implements MinecraftAccessor {
       } else {
          String var3 = sanitizeItemName(var2).toLowerCase(Locale.ROOT);
          if (!var3.isBlank()) {
-            return sanitizeItemName(var1.getName().getString()).toLowerCase(Locale.ROOT).contains(var3);
+            return sanitizeItemName(var1.getHoverName().getString()).toLowerCase(Locale.ROOT).contains(var3);
          } else {
             double var4 = this.extractDamage(var1);
             if (var4 <= 0.0) {
                return false;
             } else {
                for (int var6 = 0; var6 < 36; var6++) {
-                  if (this.extractDamage(mc.player.getInventory().getStack(var6)) > var4 + 1.0E-9) {
+                  if (this.extractDamage(mc.player.getInventory().getItem(var6)) > var4 + 1.0E-9) {
                      return false;
                   }
                }
@@ -170,10 +169,10 @@ public final class OffhandSwapHelper implements MinecraftAccessor {
 
    private boolean canCrit() {
       return mc.player != null
-         && !mc.player.isOnGround()
-         && mc.player.getVelocity().y <= 0.0
-         && !mc.player.isClimbing()
-         && !mc.player.isTouchingWater()
+         && !mc.player.onGround()
+         && mc.player.getDeltaMovement().y <= 0.0
+         && !mc.player.onClimbable()
+         && !mc.player.isInWater()
          && mc.player.getVehicle() == null;
    }
 
@@ -182,7 +181,7 @@ public final class OffhandSwapHelper implements MinecraftAccessor {
       double var2 = 0.0;
 
       for (int var4 = 0; var4 < 36; var4++) {
-         double var5 = this.extractDamage(mc.player.getInventory().getStack(var4));
+         double var5 = this.extractDamage(mc.player.getInventory().getItem(var4));
          if (var5 > var2) {
             var2 = var5;
             var1 = var4;
@@ -196,8 +195,8 @@ public final class OffhandSwapHelper implements MinecraftAccessor {
       String var2 = sanitizeItemName(var1).toLowerCase(Locale.ROOT);
       if (!var2.isBlank() && mc.player != null) {
          for (int var3 = 0; var3 < 36; var3++) {
-            ItemStack var4 = mc.player.getInventory().getStack(var3);
-            if (!var4.isEmpty() && sanitizeItemName(var4.getName().getString()).toLowerCase(Locale.ROOT).contains(var2)) {
+            ItemStack var4 = mc.player.getInventory().getItem(var3);
+            if (!var4.isEmpty() && sanitizeItemName(var4.getHoverName().getString()).toLowerCase(Locale.ROOT).contains(var2)) {
                return var3;
             }
          }
@@ -210,19 +209,19 @@ public final class OffhandSwapHelper implements MinecraftAccessor {
 
    private double extractDamage(ItemStack var1) {
       if (!var1.isEmpty()
-         && !var1.isOf(Items.WOODEN_SWORD)
-         && !var1.isOf(Items.STONE_SWORD)
-         && !var1.isOf(Items.IRON_SWORD)
-         && !var1.isOf(Items.GOLDEN_SWORD)
-         && !var1.isOf(Items.DIAMOND_SWORD)
-         && !var1.isOf(Items.NETHERITE_SWORD)) {
-         String var2 = sanitizeItemName(var1.getName().getString()).toLowerCase(Locale.ROOT);
+         && !var1.is(Items.WOODEN_SWORD)
+         && !var1.is(Items.STONE_SWORD)
+         && !var1.is(Items.IRON_SWORD)
+         && !var1.is(Items.GOLDEN_SWORD)
+         && !var1.is(Items.DIAMOND_SWORD)
+         && !var1.is(Items.NETHERITE_SWORD)) {
+         String var2 = sanitizeItemName(var1.getHoverName().getString()).toLowerCase(Locale.ROOT);
          if (this.filter != null && !this.matchesFilter(var1, var2)) {
             return 0.0;
          } else if (this.filter != null || !var2.contains("талисман") && !var2.contains("сфер")) {
-            LoreComponent var3 = (LoreComponent)var1.get(DataComponentTypes.LORE);
+            ItemLore var3 = (ItemLore)var1.get(DataComponents.LORE);
             if (var3 != null) {
-               for (Text var5 : var3.lines()) {
+               for (Component var5 : var3.lines()) {
                   double var6 = this.parseDamage(var5.getString());
                   if (var6 > 0.0) {
                      return var6;
@@ -230,16 +229,16 @@ public final class OffhandSwapHelper implements MinecraftAccessor {
                }
             }
 
-            AttributeModifiersComponent var8 = (AttributeModifiersComponent)var1.get(DataComponentTypes.ATTRIBUTE_MODIFIERS);
+            ItemAttributeModifiers var8 = (ItemAttributeModifiers)var1.get(DataComponents.ATTRIBUTE_MODIFIERS);
             if (var8 != null) {
                for (Entry var10 : var8.modifiers()) {
-                  if (var10.attribute().equals(EntityAttributes.ATTACK_DAMAGE)) {
-                     return var10.modifier().value();
+                  if (var10.attribute().equals(Attributes.ATTACK_DAMAGE)) {
+                     return var10.modifier().amount();
                   }
                }
             }
 
-            return var1.getItem() instanceof AxeItem ? 9.0 : 0.0;
+            return var1.is(net.minecraft.tags.ItemTags.AXES) ? 9.0 : 0.0;
          } else {
             return 0.0;
          }
@@ -253,11 +252,11 @@ public final class OffhandSwapHelper implements MinecraftAccessor {
       if (var2.contains(var3)) {
          return true;
       } else {
-         LoreComponent var4 = (LoreComponent)var1.get(DataComponentTypes.LORE);
+         ItemLore var4 = (ItemLore)var1.get(DataComponents.LORE);
          if (var4 == null) {
             return false;
          } else {
-            for (Text var6 : var4.lines()) {
+            for (Component var6 : var4.lines()) {
                if (sanitizeItemName(var6.getString()).toLowerCase(Locale.ROOT).contains(var3)) {
                   return true;
                }
@@ -286,31 +285,31 @@ public final class OffhandSwapHelper implements MinecraftAccessor {
    }
 
    private void swapToOffhand(int var1, boolean var2) {
-      if (var1 >= 0 && mc.player != null && mc.interactionManager != null) {
-         int var3 = mc.player.currentScreenHandler.syncId;
+      if (var1 >= 0 && mc.player != null && mc.gameMode != null) {
+         int var3 = mc.player.containerMenu.containerId;
          int var4 = var1 < 9 ? 36 + var1 : var1;
-         mc.interactionManager.clickSlot(var3, var4, 40, SlotActionType.SWAP, mc.player);
+         mc.gameMode.handleContainerInput(var3, var4, 40, ContainerInput.SWAP, mc.player);
          this.swappedSlot = var1;
          if (var2) {
-            this.restoreTick = mc.player.age + 3;
+            this.restoreTick = mc.player.tickCount + 3;
          }
       }
    }
 
    private void swapLegitItem(int var1) {
-      if (var1 >= 0 && mc.player != null && mc.interactionManager != null) {
-         int var2 = mc.player.currentScreenHandler.syncId;
+      if (var1 >= 0 && mc.player != null && mc.gameMode != null) {
+         int var2 = mc.player.containerMenu.containerId;
          int var3 = var1 < 9 ? 36 + var1 : var1;
-         mc.interactionManager.clickSlot(var2, var3, 40, SlotActionType.SWAP, mc.player);
+         mc.gameMode.handleContainerInput(var2, var3, 40, ContainerInput.SWAP, mc.player);
       }
    }
 
    private void restore() {
-      if (this.swappedSlot != -1 && mc.player != null && mc.interactionManager != null) {
-         int var1 = mc.player.currentScreenHandler.syncId;
+      if (this.swappedSlot != -1 && mc.player != null && mc.gameMode != null) {
+         int var1 = mc.player.containerMenu.containerId;
          int var2 = this.swappedSlot < 9 ? 36 + this.swappedSlot : this.swappedSlot;
-         mc.interactionManager.clickSlot(var1, var2, 40, SlotActionType.SWAP, mc.player);
-         mc.player.networkHandler.sendPacket(new CloseHandledScreenC2SPacket(var1));
+         mc.gameMode.handleContainerInput(var1, var2, 40, ContainerInput.SWAP, mc.player);
+         mc.player.connection.send(new ServerboundContainerClosePacket(var1));
          this.swappedSlot = -1;
          this.restoreTick = -1;
       }

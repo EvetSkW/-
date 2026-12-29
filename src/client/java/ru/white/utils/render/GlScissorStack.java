@@ -4,44 +4,43 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import org.lwjgl.opengl.GL11;
+import net.minecraft.client.Minecraft;
 
 @Environment(EnvType.CLIENT)
 public class GlScissorStack {
-   private static final MinecraftClient mc = MinecraftClient.getInstance();
+   private static final Minecraft mc = Minecraft.getInstance();
    private static final Deque<int[]> scissorStack = new ArrayDeque<>();
 
    public static void enable(float var0, float var1, float var2, float var3, float var4) {
       RenderBatchManager.flushPending();
-      int var5 = mc.getWindow().getHeight();
-      int var6 = (int)(var0 * var4);
-      int var7 = (int)((float)var5 - (var1 + var3) * var4);
-      int var8 = (int)(var2 * var4);
-      int var9 = (int)(var3 * var4);
+      int framebufferWidth = mc.getWindow().getWidth();
+      int framebufferHeight = mc.getWindow().getHeight();
+      int left = Math.max(0, (int)(var0 * var4));
+      int top = Math.max(0, (int)(var1 * var4));
+      int right = Math.min(framebufferWidth, (int)((var0 + var2) * var4));
+      int bottom = Math.min(framebufferHeight, (int)((var1 + var3) * var4));
+      int rectLeft = left;
+      int rectBottom = framebufferHeight - bottom;
+      int rectRight = right;
+      int rectTop = framebufferHeight - top;
       if (!scissorStack.isEmpty()) {
-         int[] var10 = scissorStack.peek();
-         int var11 = var10[0];
-         int var12 = var10[1];
-         int var13 = var11 + var10[2];
-         int var14 = var12 + var10[3];
-         int var15 = var6 + var8;
-         int var16 = var7 + var9;
-         var6 = Math.max(var6, var11);
-         var7 = Math.max(var7, var12);
-         var15 = Math.min(var15, var13);
-         var16 = Math.min(var16, var14);
-         var8 = Math.max(0, var15 - var6);
-         var9 = Math.max(0, var16 - var7);
+         int[] parent = scissorStack.peek();
+         rectLeft = Math.max(rectLeft, parent[0]);
+         rectBottom = Math.max(rectBottom, parent[1]);
+         rectRight = Math.min(rectRight, parent[0] + parent[2]);
+         rectTop = Math.min(rectTop, parent[1] + parent[3]);
       }
 
-      scissorStack.push(new int[]{var6, var7, var8, var9});
-      GL11.glEnable(3089);
-      GL11.glScissor(var6, var7, var8, var9);
+      int scissorX = rectLeft;
+      int scissorY = rectBottom;
+      int scissorWidth = Math.max(0, rectRight - rectLeft);
+      int scissorHeight = Math.max(0, rectTop - rectBottom);
+      scissorStack.push(new int[]{scissorX, scissorY, scissorWidth, scissorHeight});
+      RenderBatchManager.setScissor(scissorX, scissorY, scissorWidth, scissorHeight);
    }
 
    public static void enable(float var0, float var1, float var2, float var3) {
-      int var4 = mc.getWindow().calculateScaleFactor((Integer)mc.options.getGuiScale().getValue(), mc.forcesUnicodeFont());
+      int var4 = mc.getWindow().calculateScale((Integer)mc.options.guiScale().get(), mc.isEnforceUnicode());
       enable(var0, var1, var2, var3, (float)var4);
    }
 
@@ -52,16 +51,16 @@ public class GlScissorStack {
       }
 
       if (scissorStack.isEmpty()) {
-         GL11.glDisable(3089);
+         RenderBatchManager.clearScissor();
       } else {
-         int[] var0 = scissorStack.peek();
-         GL11.glScissor(var0[0], var0[1], var0[2], var0[3]);
+         int[] parent = scissorStack.peek();
+         RenderBatchManager.setScissor(parent[0], parent[1], parent[2], parent[3]);
       }
    }
 
    public static void reset() {
       RenderBatchManager.flushPending();
       scissorStack.clear();
-      GL11.glDisable(3089);
+      RenderBatchManager.clearScissor();
    }
 }

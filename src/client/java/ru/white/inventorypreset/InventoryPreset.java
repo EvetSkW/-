@@ -11,13 +11,13 @@ import java.util.Collections;
 import java.util.List;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.PotionContentsComponent;
-import net.minecraft.item.ItemConvertible;
-import net.minecraft.item.ItemStack;
-import net.minecraft.registry.Registries;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.level.ItemLike;
 
 @Environment(value=EnvType.CLIENT)
 public final class InventoryPreset {
@@ -27,15 +27,15 @@ public final class InventoryPreset {
     public static final int SLOT_COUNT = 41;
     private final String name;
     private final long createdAt;
-    private final List<MoluchClient> slots;
+    private final List<ru.white.inventorypreset.InventoryPreset.MoluchClient> slots;
 
-    public InventoryPreset(String string, long l, List<MoluchClient> list) {
+    public InventoryPreset(String string, long l, List<ru.white.inventorypreset.InventoryPreset.MoluchClient> list) {
         this.name = string;
         this.createdAt = l;
-        ArrayList<MoluchClient> arrayList = new ArrayList<MoluchClient>(41);
+        ArrayList<ru.white.inventorypreset.InventoryPreset.MoluchClient> arrayList = new ArrayList<ru.white.inventorypreset.InventoryPreset.MoluchClient>(41);
         for (int i = 0; i < 41; ++i) {
-            MoluchClient MoluchClient2 = i < list.size() ? list.get(i) : MoluchClient.EMPTY;
-            arrayList.add(MoluchClient2 == null ? MoluchClient.EMPTY : MoluchClient2);
+            ru.white.inventorypreset.InventoryPreset.MoluchClient MoluchClient2 = i < list.size() ? list.get(i) : ru.white.inventorypreset.InventoryPreset.MoluchClient.EMPTY;
+            arrayList.add(MoluchClient2 == null ? ru.white.inventorypreset.InventoryPreset.MoluchClient.EMPTY : MoluchClient2);
         }
         this.slots = Collections.unmodifiableList(arrayList);
     }
@@ -48,44 +48,44 @@ public final class InventoryPreset {
         return this.createdAt;
     }
 
-    public List<MoluchClient> slots() {
+    public List<ru.white.inventorypreset.InventoryPreset.MoluchClient> slots() {
         return this.slots;
     }
 
-    public MoluchClient slot(int n) {
-        return n >= 0 && n < this.slots.size() ? this.slots.get(n) : MoluchClient.EMPTY;
+    public ru.white.inventorypreset.InventoryPreset.MoluchClient slot(int n) {
+        return n >= 0 && n < this.slots.size() ? this.slots.get(n) : ru.white.inventorypreset.InventoryPreset.MoluchClient.EMPTY;
     }
 
     @Environment(value=EnvType.CLIENT)
     public record MoluchClient(String itemId, int count, String displayName, String potionSignature, String potionData) {
-        public static final MoluchClient EMPTY = new MoluchClient("", 0, "", "", "");
+        public static final ru.white.inventorypreset.InventoryPreset.MoluchClient EMPTY = new ru.white.inventorypreset.InventoryPreset.MoluchClient("", 0, "", "", "");
         public static final String LEGACY_NAME_PREFIX = "legacy-name:";
 
         
 
-        public static MoluchClient fromStack(ItemStack itemStack) {
+        public static ru.white.inventorypreset.InventoryPreset.MoluchClient fromStack(ItemStack itemStack) {
             if (itemStack == null || itemStack.isEmpty()) {
                 return EMPTY;
             }
-            Identifier identifier = Registries.ITEM.getId(itemStack.getItem());
-            PotionContentsComponent potionContentsComponent = (PotionContentsComponent)itemStack.get(DataComponentTypes.POTION_CONTENTS);
+            Identifier identifier = BuiltInRegistries.ITEM.getKey(itemStack.getItem());
+            PotionContents potionContentsComponent = (PotionContents)itemStack.get(DataComponents.POTION_CONTENTS);
             Object object = potionContentsComponent != null ? "potion:" + String.valueOf(potionContentsComponent) : (identifier.getPath().endsWith("bundle") ? "bundle:" + String.valueOf(itemStack.getComponents()) : "");
-            return new MoluchClient(identifier.toString(), itemStack.getCount(), itemStack.getName().getString(), (String)object, MoluchClient.encodePotion(potionContentsComponent));
+            return new ru.white.inventorypreset.InventoryPreset.MoluchClient(identifier.toString(), itemStack.getCount(), itemStack.getHoverName().getString(), (String)object, ru.white.inventorypreset.InventoryPreset.MoluchClient.encodePotion(potionContentsComponent));
         }
 
-        private static String encodePotion(PotionContentsComponent potionContentsComponent) {
+        private static String encodePotion(PotionContents potionContentsComponent) {
             if (potionContentsComponent == null) {
                 return "";
             }
-            return PotionContentsComponent.CODEC.encodeStart(JsonOps.INSTANCE, potionContentsComponent).result().map(o -> o.toString()).orElse("");
+            return PotionContents.CODEC.encodeStart(JsonOps.INSTANCE, potionContentsComponent).result().map(o -> o.toString()).orElse("");
         }
 
-        private static PotionContentsComponent decodePotion(String string) {
+        private static PotionContents decodePotion(String string) {
             if (string == null || string.isBlank()) {
                 return null;
             }
             try {
-                return (PotionContentsComponent) PotionContentsComponent.CODEC.parse((DynamicOps)JsonOps.INSTANCE, JsonParser.parseString(string)).result().orElse(null);
+                return (PotionContents) PotionContents.CODEC.parse((DynamicOps)JsonOps.INSTANCE, JsonParser.parseString(string)).result().orElse(null);
             }
             catch (Exception exception) {
                 return null;
@@ -110,19 +110,19 @@ public final class InventoryPreset {
             if (this.isEmpty() || itemStack == null || itemStack.isEmpty()) {
                 return false;
             }
-            if (!Registries.ITEM.getId(itemStack.getItem()).toString().equals(this.itemId)) {
+            if (!BuiltInRegistries.ITEM.getKey(itemStack.getItem()).toString().equals(this.itemId)) {
                 return false;
             }
             if (this.potionSignature.isBlank()) {
                 return true;
             }
             if (this.potionSignature.startsWith(LEGACY_NAME_PREFIX)) {
-                return this.potionSignature.substring(LEGACY_NAME_PREFIX.length()).equals(itemStack.getName().getString());
+                return this.potionSignature.substring(LEGACY_NAME_PREFIX.length()).equals(itemStack.getHoverName().getString());
             }
             if (this.potionSignature.startsWith("bundle:")) {
                 return this.potionSignature.equals("bundle:" + String.valueOf(itemStack.getComponents()));
             }
-            Object object = itemStack.get(DataComponentTypes.POTION_CONTENTS);
+            Object object = itemStack.get(DataComponents.POTION_CONTENTS);
             if (object == null) {
                 return false;
             }
@@ -145,16 +145,16 @@ public final class InventoryPreset {
             if (identifier == null) {
                 return ItemStack.EMPTY;
             }
-            ItemStack itemStack = Registries.ITEM.getOptionalValue(identifier).map(item -> new ItemStack((ItemConvertible)item, this.count)).orElse(ItemStack.EMPTY);
+            ItemStack itemStack = BuiltInRegistries.ITEM.getOptional(identifier).map(item -> new ItemStack((ItemLike)item, this.count)).orElse(ItemStack.EMPTY);
             if (itemStack.isEmpty()) {
                 return itemStack;
             }
-            PotionContentsComponent potionContentsComponent = MoluchClient.decodePotion(this.potionData);
+            PotionContents potionContentsComponent = ru.white.inventorypreset.InventoryPreset.MoluchClient.decodePotion(this.potionData);
             if (potionContentsComponent != null) {
-                itemStack.set(DataComponentTypes.POTION_CONTENTS, potionContentsComponent);
+                itemStack.set(DataComponents.POTION_CONTENTS, potionContentsComponent);
             }
-            if (!this.displayName.isBlank() && !this.displayName.equals(itemStack.getName().getString())) {
-                itemStack.set(DataComponentTypes.CUSTOM_NAME, Text.literal(this.displayName));
+            if (!this.displayName.isBlank() && !this.displayName.equals(itemStack.getHoverName().getString())) {
+                itemStack.set(DataComponents.CUSTOM_NAME, Component.literal(this.displayName));
             }
             return itemStack;
         }

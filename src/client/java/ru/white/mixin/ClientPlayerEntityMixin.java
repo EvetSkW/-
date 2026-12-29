@@ -5,14 +5,14 @@ import ru.white.MoluchClient;
 import com.mojang.authlib.GameProfile;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.AbstractClientPlayerEntity;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.entity.MovementType;
-import net.minecraft.util.math.Vec2f;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.phys.Vec2;
+import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -32,16 +32,16 @@ import ru.white.utils.MinecraftAccessor;
 import ru.white.manager.event_impl.TickEvent;
 
 @Environment(EnvType.CLIENT)
-@Mixin({ClientPlayerEntity.class})
-public abstract class ClientPlayerEntityMixin extends AbstractClientPlayerEntity {
+@Mixin({LocalPlayer.class})
+public abstract class ClientPlayerEntityMixin extends AbstractClientPlayer {
    @Shadow
-   public float renderPitch;
+   public float xBob;
    @Shadow
-   public float renderYaw;
+   public float yBob;
    @Shadow
-   public float lastRenderPitch;
+   public float xBobO;
    @Shadow
-   public float lastRenderYaw;
+   public float yBobO;
 
    @Inject(
       method = {"tick"},
@@ -54,26 +54,26 @@ public abstract class ClientPlayerEntityMixin extends AbstractClientPlayerEntity
    @Shadow
    public abstract boolean isUsingItem();
 
-   public ClientPlayerEntityMixin(ClientWorld var1, GameProfile var2) {
+   public ClientPlayerEntityMixin(ClientLevel var1, GameProfile var2) {
       super(var1, var2);
    }
 
    @Redirect(
-      method = {"applyMovementSpeedFactors"},
+      method = {"modifyInput"},
       at = @At(
          value = "INVOKE",
-         target = "Lnet/minecraft/util/math/Vec2f;multiply(F)Lnet/minecraft/util/math/Vec2f;",
+         target = "Lnet/minecraft/world/phys/Vec2;scale(F)Lnet/minecraft/world/phys/Vec2;",
          ordinal = 1
       )
    )
-   private Vec2f cancelItemSlowdown(Vec2f var1, float var2) {
+   private Vec2 cancelItemSlowdown(Vec2 var1, float var2) {
       SlowEvent var3 = new SlowEvent((byte)1);
       var3.hook();
-      return var3.isCancelled() && this.isUsingItem() && !this.hasVehicle() ? var1.multiply(1.0F) : var1.multiply(var2);
+      return var3.isCancelled() && this.isUsingItem() && !this.isPassenger() ? var1.scale(1.0F) : var1.scale(var2);
    }
 
    @ModifyVariable(
-      method = {"sendSprintingPacket"},
+      method = {"sendIsSprintingIfNeeded"},
       at = @At(
          value = "STORE",
          ordinal = 0
@@ -87,26 +87,26 @@ public abstract class ClientPlayerEntityMixin extends AbstractClientPlayerEntity
    }
 
    @Inject(
-      method = {"tickMovementInput"},
+      method = {"applyInput"},
       at = {@At("TAIL")}
    )
    private void fixCameraRenderAngles(CallbackInfo var1) {
-      MinecraftClient var2 = MinecraftClient.getInstance();
-       if (var2.player != null && var2.player == (ClientPlayerEntity)(Object)this) {
-         Camera var3 = var2.gameRenderer.getCamera();
-         this.renderPitch = this.lastRenderPitch + (var3.getPitch() - this.lastRenderPitch) * 0.5F;
-         this.renderYaw = this.lastRenderYaw + (var3.getYaw() - this.lastRenderYaw) * 0.5F;
+      Minecraft var2 = Minecraft.getInstance();
+       if (var2.player != null && var2.player == (LocalPlayer)(Object)this) {
+         Camera var3 = var2.gameRenderer.mainCamera();
+         this.xBob = this.xBobO + (var3.xRot() - this.xBobO) * 0.5F;
+         this.yBob = this.yBobO + (var3.yRot() - this.yBobO) * 0.5F;
       }
    }
 
    @Inject(
-      method = {"sendMovementPackets"},
+      method = {"sendPosition"},
       at = {@At("HEAD")},
       cancellable = true
    )
    private void preMotion(CallbackInfo var1) {
       PositionRotation var2 = new PositionRotation(
-         this.getX(), this.getY(), this.getZ(), (double)this.getYaw(1.0F), (double)this.getPitch(1.0F), this.isOnGround()
+         this.getX(), this.getY(), this.getZ(), (double)this.getViewYRot(1.0F), (double)this.getViewXRot(1.0F), this.onGround()
       );
       var2.hook();
       if (var2.isCancelled()) {
@@ -115,7 +115,7 @@ public abstract class ClientPlayerEntityMixin extends AbstractClientPlayerEntity
    }
 
    @Inject(
-      method = {"pushOutOfBlocks"},
+      method = {"moveTowardsClosestSpace"},
       at = {@At("HEAD")},
       cancellable = true
    )
@@ -126,39 +126,24 @@ public abstract class ClientPlayerEntityMixin extends AbstractClientPlayerEntity
       }
    }
 
-   @Inject(
-      method = {"dropSelectedItem"},
-      at = {@At("HEAD")},
-      cancellable = true
-   )
-   private void onDropSelectedItem(boolean var1, CallbackInfoReturnable<Boolean> var2) {
-      LockSlotModule var3 = MoluchClient.get().moduleManager().get(LockSlotModule.class);
-      if (var3 != null && var3.isEnabled()) {
-         int var4 = MinecraftAccessor.mc.player.getInventory().getSelectedSlot();
-         if (var3.isSlotLocked(var4) || var3.isDropProtected(MinecraftAccessor.mc.player.getMainHandStack(), var4)) {
-            var2.setReturnValue(false);
-         }
-      }
-   }
-
    @Shadow
-   protected abstract void autoJump(float var1, float var2);
+   protected abstract void updateAutoJump(float var1, float var2);
 
    @Inject(
       method = {"move"},
       at = {@At(
          value = "INVOKE",
-         target = "Lnet/minecraft/client/network/AbstractClientPlayerEntity;move(Lnet/minecraft/entity/MovementType;Lnet/minecraft/util/math/Vec3d;)V"
+         target = "Lnet/minecraft/client/player/AbstractClientPlayer;move(Lnet/minecraft/world/entity/MoverType;Lnet/minecraft/world/phys/Vec3;)V"
       )},
       cancellable = true
    )
-   public void onMoveHook(MovementType var1, Vec3d var2, CallbackInfo var3) {
+   public void onMoveHook(MoverType var1, Vec3 var2, CallbackInfo var3) {
       MoveEvent var4 = new MoveEvent(var2);
       var4.hook();
       double var5 = this.getX();
       double var7 = this.getZ();
       super.move(var1, var4.getMovement());
-      this.autoJump((float)(this.getX() - var5), (float)(this.getZ() - var7));
+      this.updateAutoJump((float)(this.getX() - var5), (float)(this.getZ() - var7));
       var3.cancel();
    }
 }

@@ -2,34 +2,34 @@ package ru.white.utils.render;
 
 import ru.white.utils.animation.AnimationState;
 
-import com.mojang.blaze3d.pipeline.BlendFunction;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.pipeline.RenderPipeline.Snippet;
-import com.mojang.blaze3d.platform.DepthTestFunction;
-import com.mojang.blaze3d.vertex.VertexFormat.DrawMode;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline.Snippet;
+import com.mojang.renderpearl.api.pipeline.CompareOp;
+import com.mojang.renderpearl.api.pipeline.UniformType;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import java.nio.ByteBuffer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.gl.UniformType;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
 
 @Environment(EnvType.CLIENT)
 public class CircleProgressShader extends BatchedShaderBase {
-   private static final Identifier PIPELINE_ID = Identifier.of("client", "pipeline/circle_progress");
-   private static final Identifier VERTEX_SHADER = Identifier.of("client", "core/circle_progress");
-   private static final Identifier FRAGMENT_SHADER = Identifier.of("client", "core/circle_progress");
+   private static final Identifier PIPELINE_ID = Identifier.fromNamespaceAndPath("client", "pipeline/circle_progress");
+   private static final Identifier VERTEX_SHADER = Identifier.fromNamespaceAndPath("client", "core/circle_progress");
+   private static final Identifier FRAGMENT_SHADER = Identifier.fromNamespaceAndPath("client", "core/circle_progress");
    private static final RenderPipeline PIPELINE = RenderPipelines.register(
-      RenderPipeline.builder(new Snippet[]{RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET})
+      ru.white.utils.render.RenderPipelineFactory.builder(new Snippet[]{ru.white.utils.render.RenderPipelineFactory.MATRICES_PROJECTION_SNIPPET})
          .withLocation(PIPELINE_ID)
          .withVertexShader(VERTEX_SHADER)
          .withFragmentShader(FRAGMENT_SHADER)
-         .withVertexFormat(VertexFormats.EMPTY, DrawMode.TRIANGLES)
+         .withVertexFormat(null, PrimitiveTopology.TRIANGLES)
          .withUniform("CircleData", UniformType.UNIFORM_BUFFER)
          .withBlend(BlendFunction.TRANSLUCENT)
-         .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+         .withDepthTestFunction(CompareOp.ALWAYS_PASS)
          .withDepthWrite(false)
          .withCull(false)
          .build()
@@ -49,8 +49,8 @@ public class CircleProgressShader extends BatchedShaderBase {
 
    public void draw(float var1, float var2, float var3, float var4, float var5, int var6) {
       if (!(var3 <= 0.0F) && !(var4 <= 0.0F)) {
-         MinecraftClient var7 = MinecraftClient.getInstance();
-         if (var7.getFramebuffer() != null) {
+         Minecraft var7 = Minecraft.getInstance();
+         if (var7.gameRenderer.mainRenderTarget() != null) {
             ByteBuffer var8 = this.beginItem();
             float var9 = var4 * 0.75F + 1.0F;
             float var10 = (var3 + var9) * 2.0F;

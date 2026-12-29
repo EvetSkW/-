@@ -27,22 +27,22 @@ import java.util.ArrayList;
 import java.util.Locale;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gui.screen.ChatScreen;
-import net.minecraft.client.render.entity.LivingEntityRenderer;
-import net.minecraft.client.render.entity.state.LivingEntityRenderState;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.consume.UseAction;
-import net.minecraft.scoreboard.ReadableScoreboardScore;
-import net.minecraft.scoreboard.ScoreboardDisplaySlot;
-import net.minecraft.scoreboard.ScoreboardObjective;
-import net.minecraft.scoreboard.number.StyledNumberFormat;
-import net.minecraft.text.MutableText;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.hit.EntityHitResult;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.renderer.entity.LivingEntityRenderer;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.numbers.StyledFormat;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemUseAnimation;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.scores.DisplaySlot;
+import net.minecraft.world.scores.Objective;
+import net.minecraft.world.scores.ReadOnlyScoreInfo;
 import org.joml.Matrix3x2fStack;
 
 @Environment(EnvType.CLIENT)
@@ -112,19 +112,19 @@ public class TargetInfoHud implements HudRenderer {
       NAME_SIZE = 7.0F * S;
       META_SIZE = 5.5F * S;
       BAR_HEIGHT = 6.0F * S;
-      if (mc.player != null && mc.world != null) {
+      if (mc.player != null && mc.level != null) {
          LivingEntity var5 = this.getCombatTarget();
          if (var5 != null) {
             this.target = var5;
             this.time.reset();
          }
 
-         if (var5 == null && mc.crosshairTarget instanceof EntityHitResult var6 && var6.getEntity() instanceof LivingEntity var7) {
+         if (var5 == null && mc.hitResult instanceof EntityHitResult var6 && var6.getEntity() instanceof LivingEntity var7) {
             this.target = var7;
             this.time.reset();
          }
 
-         this.inWorld = this.target != null && mc.world != null && !this.target.isRemoved();
+         this.inWorld = this.target != null && mc.level != null && !this.target.isRemoved();
          boolean var39 = !this.inWorld || this.time.finished(400.0);
          this.empty = var39;
          this.openAnimation.setDirection(var39 ? EasingDirection.BACKWARDS : EasingDirection.FORWARDS);
@@ -218,25 +218,25 @@ public class TargetInfoHud implements HudRenderer {
                .run(
                   var23
                      ? (double)var35
-                     : (double)(var35 * MathHelper.clamp(this.target.getHealth() / Math.max(1.0F, this.target.getMaxHealth()), 0.0F, 1.0F)),
+                     : (double)(var35 * Mth.clamp(this.target.getHealth() / Math.max(1.0F, this.target.getMaxHealth()), 0.0F, 1.0F)),
                   0.35F,
                   EasingFunctions.LINEAR
                );
-            float var37 = MathHelper.clamp(this.animHP.get(), 0.0F, var35);
+            float var37 = Mth.clamp(this.animHP.get(), 0.0F, var35);
             if (var37 > 0.0F) {
                int var38 = var2.targetHealthColor.is("Здоровье") ? ColorUtils.replAlpha(var21, var15) : ThemeColors.getHudColor(var15);
                DrawUtils.Shape.rect(var33, var34, var37, var36, var38, 2.0F * S);
             }
 
             if (var9 && this.target.getAbsorptionAmount() > 0.0F) {
-               float var43 = var35 * MathHelper.clamp(this.target.getAbsorptionAmount() / 20.0F, 0.0F, 1.0F);
+               float var43 = var35 * Mth.clamp(this.target.getAbsorptionAmount() / 20.0F, 0.0F, 1.0F);
                DrawUtils.Shape.rect(
                   var33 + var35 - var43, var34, var43, var36, ColorUtils.replAlpha(ColorUtils.getColor(255, 212, 92), var15), 2.0F * S
                );
             }
          } else {
             if (var39 && !var1.hideWhenEmpty) {
-               if (mc.currentScreen instanceof ChatScreen) {
+               if (mc.gui.screen() instanceof ChatScreen) {
                   var1.active = false;
                   return;
                }
@@ -253,12 +253,12 @@ public class TargetInfoHud implements HudRenderer {
 
    private ItemStack getEatingOrDrinkingItem(LivingEntity var1) {
       if (var1 != null && var1.isUsingItem()) {
-         ItemStack var2 = var1.getActiveItem();
+         ItemStack var2 = var1.getUseItem();
          if (var2.isEmpty()) {
             return ItemStack.EMPTY;
          } else {
-            UseAction var3 = var2.getUseAction();
-            return var3 != UseAction.EAT && var3 != UseAction.DRINK ? ItemStack.EMPTY : var2;
+            ItemUseAnimation var3 = var2.getUseAnimation();
+            return var3 != ItemUseAnimation.EAT && var3 != ItemUseAnimation.DRINK ? ItemStack.EMPTY : var2;
          }
       } else {
          return ItemStack.EMPTY;
@@ -269,14 +269,14 @@ public class TargetInfoHud implements HudRenderer {
       float var8 = Math.min(14.0F * S, var5 * 0.52F);
       float var9 = var3 + (var5 - var8) / 2.0F;
       float var10 = var4 + 2.0F * S;
-      Matrix3x2fStack var11 = var1.getDrawContext().getMatrices();
+      Matrix3x2fStack var11 = var1.getDrawContext().pose();
       var11.pushMatrix();
       var11.translate(var9 + var8 / 2.0F, var10 + var8 / 2.0F);
       var11.scale(var8 / 16.0F, var8 / 16.0F);
       ItemRendererUtils.drawItemWithContext(var1.getDrawContext(), var2, -8.0F, -8.0F, var6, var6);
       var11.popMatrix();
-      int var12 = Math.max(1, var2.getMaxUseTime(var7));
-      float var13 = Math.max(0.0F, (float)var7.getItemUseTimeLeft() / 20.0F);
+      int var12 = Math.max(1, var2.getUseDuration(var7));
+      float var13 = Math.max(0.0F, (float)var7.getUseItemRemainingTicks() / 20.0F);
       String var14 = String.format(Locale.ROOT, "%.1f сек", var13);
       float var15 = 4.2F * S;
       float var16 = FontRegistry.sf_regular.getWidth(var14, var15);
@@ -286,7 +286,7 @@ public class TargetInfoHud implements HudRenderer {
             var3 + (var5 - var16) / 2.0F,
             var4 + var5 - 6.5F * S,
             var15,
-            ColorUtils.getColor(255, var6 * MathHelper.clamp(var13 * 20.0F / (float)var12, 0.35F, 1.0F))
+            ColorUtils.getColor(255, var6 * Mth.clamp(var13 * 20.0F / (float)var12, 0.35F, 1.0F))
          );
    }
 
@@ -325,18 +325,18 @@ public class TargetInfoHud implements HudRenderer {
       ArrayList var7 = new ArrayList();
       ArrayList var8 = new ArrayList();
       if (var6.targetShowMainHand.getValue()) {
-         var7.add(var2.getMainHandStack());
+         var7.add(var2.getMainHandItem());
          var8.add(false);
       }
 
       if (var6.targetShowOffHand.getValue()) {
-         var7.add(var2.getOffHandStack());
+         var7.add(var2.getOffhandItem());
          var8.add(false);
       }
 
       if (var6.targetShowArmor.getValue()) {
          for (EquipmentSlot var12 : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
-            ItemStack var13 = var2.getEquippedStack(var12);
+            ItemStack var13 = var2.getItemBySlot(var12);
             if (!var13.isEmpty()) {
                var7.add(var13);
                var8.add(true);
@@ -353,7 +353,7 @@ public class TargetInfoHud implements HudRenderer {
             float var23 = var3 + (float)var21 * var20;
             HudPanelDrawer.drawChip(var23, var4, ITEM_SIZE, ITEM_SIZE, 3.0F * S, var5);
             if (!var22.isEmpty()) {
-               Matrix3x2fStack var14 = var1.getDrawContext().getMatrices();
+               Matrix3x2fStack var14 = var1.getDrawContext().pose();
                var14.pushMatrix();
                var14.translate(var23 + ITEM_SIZE / 2.0F, var4 + ITEM_SIZE / 2.0F);
                var14.scale(ITEM_SIZE / 16.0F, ITEM_SIZE / 16.0F);
@@ -361,7 +361,7 @@ public class TargetInfoHud implements HudRenderer {
                var14.popMatrix();
             }
 
-            if ((Boolean)var8.get(var21) && var19 && var22.isDamageable() && var22.getDamage() > 0) {
+            if ((Boolean)var8.get(var21) && var19 && var22.isDamageableItem() && var22.getDamageValue() > 0) {
                float var24 = this.getItemDurability(var22);
                float var15 = ITEM_SIZE * 0.85F;
                float var16 = Math.max(1.0F, 1.25F * S);
@@ -388,7 +388,7 @@ public class TargetInfoHud implements HudRenderer {
          if (var2 <= 0) {
             return 1.0F;
          } else {
-            int var3 = var1.getDamage();
+            int var3 = var1.getDamageValue();
             return 1.0F - (float)var3 / (float)var2;
          }
       }
@@ -402,7 +402,7 @@ public class TargetInfoHud implements HudRenderer {
    }
 
    private int getHealthColor(LivingEntity var1) {
-      float var2 = MathHelper.clamp(this.getHealth(var1) / Math.max(1.0F, var1.getMaxHealth()), 0.0F, 1.0F);
+      float var2 = Mth.clamp(this.getHealth(var1) / Math.max(1.0F, var1.getMaxHealth()), 0.0F, 1.0F);
       int var3 = ColorUtils.getColor(255, 75, 75, 255);
       int var4 = ColorUtils.getColor(255, 205, 85, 255);
       int var5 = ColorUtils.getColor(95, 220, 115, 255);
@@ -411,12 +411,13 @@ public class TargetInfoHud implements HudRenderer {
 
    private float getHealth(LivingEntity var1) {
       float var2 = var1.getHealth();
-      if (var1 instanceof PlayerEntity var3 && mc.world != null) {
-         ScoreboardObjective var4 = mc.world.getScoreboard().getObjectiveForSlot(ScoreboardDisplaySlot.BELOW_NAME);
+      if (var1 instanceof Player var3 && mc.level != null) {
+         Objective var4 = mc.level.getScoreboard().getDisplayObjective(DisplaySlot.BELOW_NAME);
          if (var4 != null) {
-            MutableText var5 = ReadableScoreboardScore.getFormattedScore(
-               mc.world.getScoreboard().getScore(var3, var4), var4.getNumberFormatOr(StyledNumberFormat.EMPTY)
-            );
+            var scoreInfo = mc.level.getScoreboard().getPlayerScoreInfo(var3, var4);
+            MutableComponent var5 = scoreInfo == null
+               ? net.minecraft.network.chat.Component.empty()
+               : scoreInfo.formatValue(var4.numberFormatOrDefault(StyledFormat.NO_STYLE));
 
             try {
                var2 = Float.parseFloat(ColorUtils.removeFormatting(var5.getString()));
@@ -425,7 +426,7 @@ public class TargetInfoHud implements HudRenderer {
          }
       }
 
-      return MathHelper.clamp(var2, 0.0F, var1.getMaxHealth());
+      return Mth.clamp(var2, 0.0F, var1.getMaxHealth());
    }
 
    private void drawFace(LivingEntity var1, float var2, float var3, float var4, float var5) {
@@ -434,8 +435,8 @@ public class TargetInfoHud implements HudRenderer {
             return;
          }
 
-         LivingEntityRenderState var8 = (LivingEntityRenderState)var7.getAndUpdateRenderState(var1, var2);
-         Identifier var9 = var7.getTexture(var8);
+         LivingEntityRenderState var8 = (LivingEntityRenderState)var7.createRenderState(var1, var2);
+         Identifier var9 = var7.getTextureLocation(var8);
          float var10 = var1.hurtTime > 0 ? (float)var1.hurtTime / 10.0F : 0.0F;
          short var11 = 255;
          int var12 = (int)(255.0F * (1.0F - var10));

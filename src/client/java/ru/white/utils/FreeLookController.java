@@ -9,7 +9,7 @@ import ru.white.utils.player.ServerInfoTracker;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.Mth;
 
 @Environment(EnvType.CLIENT)
 public class FreeLookController extends HudScreenAccessor {
@@ -54,7 +54,7 @@ public class FreeLookController extends HudScreenAccessor {
    }
 
    private void rotateTowards(double var1, double var3) {
-      freePitch = MathHelper.clamp((float)((double)freePitch + var3 * 0.15), -90.0F, 90.0F);
+      freePitch = Mth.clamp((float)((double)freePitch + var3 * 0.15), -90.0F, 90.0F);
       freeYaw = (float)((double)freeYaw + var1 * 0.15);
    }
 }

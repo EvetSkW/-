@@ -18,7 +18,7 @@ import net.fabricmc.api.Environment;
 public final class TargetEspModule extends Module {
    public final ButtonSetting configureiiliilliliiliil = new ButtonSetting(
       this, "Настроить Target ESP", () -> {
-         if (mc.currentScreen instanceof ClickGuiScreen var0) {
+         if (mc.gui.screen() instanceof ClickGuiScreen var0) {
             var0.openModuleSettings(AttackAura.class);
          }
       }

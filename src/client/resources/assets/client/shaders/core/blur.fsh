@@ -1,4 +1,5 @@
-#version 150
+#version 330
+#extension GL_ARB_separate_shader_objects : require
 
 uniform sampler2D Sampler0;
 
@@ -11,8 +12,8 @@ layout(std140) uniform BlurData {
     vec4 Effects;
 };
 
-in vec2 texCoord;
-out vec4 fragColor;
+layout(location = 0) in vec2 texCoord;
+layout(location = 0) out vec4 fragColor;
 
 float roundedBox(vec2 p, vec2 halfSize, vec4 radius) {
     float r = p.x < 0.0

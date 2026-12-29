@@ -4,15 +4,15 @@ import ru.white.MoluchClient;
 import ru.white.command.AbstractCommand;
 import ru.white.module.api.Module;
 import ru.white.utils.ChatMessageUtils;
-
+import ru.white.utils.KeyCodeConverter;
+import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.platform.InputConstants.Key;
+import com.mojang.blaze3d.platform.InputConstants.Type;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.util.InputUtil;
-import net.minecraft.client.util.InputUtil.Key;
-import net.minecraft.client.util.InputUtil.Type;
 
 @Environment(EnvType.CLIENT)
 public class BindCommand extends AbstractCommand {
@@ -75,8 +75,8 @@ public class BindCommand extends AbstractCommand {
 
    private static int parseKey(String var0) {
       try {
-         Key var1 = InputUtil.fromTranslationKey("key.keyboard." + var0);
-         return var1.getCode();
+         Key var1 = InputConstants.getKey("key.keyboard." + var0);
+         return KeyCodeConverter.fromSdl(var1.getValue());
       } catch (Exception var2) {
          return -1;
       }
@@ -84,7 +84,7 @@ public class BindCommand extends AbstractCommand {
 
    private static String keyName(int var0) {
       try {
-         return Type.KEYSYM.createFromCode(var0).getLocalizedText().getString();
+         return Type.KEYBOARD.getOrCreate(KeyCodeConverter.toSdl(var0)).getDisplayName().getString();
       } catch (Exception var2) {
          return "?";
       }

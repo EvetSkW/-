@@ -7,11 +7,10 @@ import ru.white.module.api.ModuleRegistry;
 import ru.white.module.api.settings.FloatSetting;
 import ru.white.module.api.settings.impl.ButtonSetting;
 import ru.white.module.api.settings.impl.StringSetting;
-
+import com.mojang.blaze3d.vertex.PoseStack;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.Arm;
+import net.minecraft.world.entity.HumanoidArm;
 
 @ModuleInfoAnnotation(
    name = "Hands",
@@ -24,7 +23,7 @@ public class HandsModule extends Module {
    private boolean restoreSwingAnimation;
    private boolean restoreGlassHands;
    public ButtonSetting openEditor = new ButtonSetting(this, "Редактор рук", () -> {
-      if (mc.currentScreen instanceof ClickGuiScreen var0) {
+      if (mc.gui.screen() instanceof ClickGuiScreen var0) {
          var0.openHandsEditor();
       }
    });
@@ -80,25 +79,25 @@ public class HandsModule extends Module {
       }
    }
 
-   public void applyHandTranslation(MatrixStack var1, Arm var2) {
+   public void applyHandTranslation(PoseStack var1, HumanoidArm var2) {
       if (this.shouldApplyTransforms()) {
-         float var3 = var2 == Arm.RIGHT ? this.rx.getValue() : this.lx.getValue();
-         float var4 = var2 == Arm.RIGHT ? this.ry.getValue() : this.ly.getValue();
-         float var5 = var2 == Arm.RIGHT ? this.rz.getValue() : this.lz.getValue();
+         float var3 = var2 == HumanoidArm.RIGHT ? this.rx.getValue() : this.lx.getValue();
+         float var4 = var2 == HumanoidArm.RIGHT ? this.ry.getValue() : this.ly.getValue();
+         float var5 = var2 == HumanoidArm.RIGHT ? this.rz.getValue() : this.lz.getValue();
          var1.translate(var3, var4, var5);
       }
    }
 
-   public void applyHandScale(MatrixStack var1, Arm var2) {
+   public void applyHandScale(PoseStack var1, HumanoidArm var2) {
       if (this.shouldApplyTransforms()) {
-         float var3 = var2 == Arm.RIGHT ? this.rScale.getValue() : this.lScale.getValue();
+         float var3 = var2 == HumanoidArm.RIGHT ? this.rScale.getValue() : this.lScale.getValue();
          var1.scale(var3, var3, var3);
       }
    }
 
-   public void applyEmptyHandAlignment(MatrixStack var1, Arm var2) {
+   public void applyEmptyHandAlignment(PoseStack var1, HumanoidArm var2) {
       if (this.shouldApplyTransforms()) {
-         var1.translate(var2 == Arm.RIGHT ? -0.08F : 0.08F, 0.08F, 0.0F);
+         var1.translate(var2 == HumanoidArm.RIGHT ? -0.08F : 0.08F, 0.08F, 0.0F);
       }
    }
 

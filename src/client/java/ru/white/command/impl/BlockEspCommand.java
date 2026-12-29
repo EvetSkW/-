@@ -9,10 +9,10 @@ import java.util.List;
 import java.util.stream.Collectors;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.block.Block;
-import net.minecraft.block.Blocks;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.Identifier;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 
 @Environment(EnvType.CLIENT)
 public class BlockEspCommand extends AbstractCommand {
@@ -74,7 +74,7 @@ public class BlockEspCommand extends AbstractCommand {
                   } else {
                      String var6 = var2.getTargetBlocks()
                         .stream()
-                        .map(var0 -> Registries.BLOCK.getId(var0).getPath())
+                        .map(var0 -> BuiltInRegistries.BLOCK.getKey(var0).getPath())
                         .collect(Collectors.joining("§7, §a"));
                      ChatMessageUtils.addChatMessage("§7Блоки §8[" + var2.getTargetBlocks().size() + "§8]§r: §a" + var6);
                   }
@@ -93,8 +93,8 @@ public class BlockEspCommand extends AbstractCommand {
    private Block findBlock(String var1) {
       String var2 = var1.toLowerCase();
       Identifier var3 = Identifier.tryParse(var2.contains(":") ? var2 : "minecraft:" + var2);
-      if (var3 != null && Registries.BLOCK.containsId(var3)) {
-         Block var4 = (Block)Registries.BLOCK.get(var3);
+      if (var3 != null && BuiltInRegistries.BLOCK.containsKey(var3)) {
+         Block var4 = (Block)BuiltInRegistries.BLOCK.getValue(var3);
          return var4 == Blocks.AIR && !var2.equals("air") && !var2.equals("minecraft:air") ? null : var4;
       } else {
          return null;
@@ -113,7 +113,7 @@ public class BlockEspCommand extends AbstractCommand {
          String var4 = var2[1].toLowerCase();
          ArrayList var5 = new ArrayList();
 
-         for (Identifier var7 : Registries.BLOCK.getIds()) {
+         for (Identifier var7 : BuiltInRegistries.BLOCK.keySet()) {
             String var8 = var7.getPath();
             if (var8.startsWith(var4)) {
                var5.add(var3 + " " + var8);

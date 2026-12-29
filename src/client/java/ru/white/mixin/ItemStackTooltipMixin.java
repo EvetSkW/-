@@ -7,17 +7,17 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.ingame.GenericContainerScreen;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.LoreComponent;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Item.TooltipContext;
-import net.minecraft.item.tooltip.TooltipType;
-import net.minecraft.text.MutableText;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.ContainerScreen;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item.TooltipContext;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.ItemLore;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -31,14 +31,14 @@ public abstract class ItemStackTooltipMixin {
    private static final Pattern PRICE_PATTERN = Pattern.compile("Цен[аaAАыЫ]?:?\\s*([\\d,\\s\\.]+)", 2);
 
    @Inject(
-      method = {"getTooltip"},
+      method = {"getTooltipLines"},
       at = {@At("RETURN")},
       cancellable = true
    )
-   private void appendUnitPrice(TooltipContext var1, PlayerEntity var2, TooltipType var3, CallbackInfoReturnable<List<Text>> var4) {
+   private void appendUnitPrice(TooltipContext var1, Player var2, TooltipFlag var3, CallbackInfoReturnable<List<Component>> var4) {
       try {
-         MinecraftClient var5 = MinecraftClient.getInstance();
-         if (!(var5.currentScreen instanceof GenericContainerScreen)) {
+         Minecraft var5 = Minecraft.getInstance();
+         if (!(var5.gui.screen() instanceof ContainerScreen)) {
             return;
          }
 
@@ -59,10 +59,10 @@ public abstract class ItemStackTooltipMixin {
 
          ArrayList var9 = new ArrayList((Collection)var4.getReturnValue());
          int var10 = findPriceLineIndex(var9);
-         MutableText var11 = Text.literal("")
-            .append(Text.literal("$ ").formatted(Formatting.DARK_GREEN))
-            .append(Text.literal("За 1 шт: ").formatted(Formatting.WHITE))
-            .append(Text.literal(formatPrice(var8)).formatted(Formatting.GREEN));
+         MutableComponent var11 = Component.literal("")
+            .append(Component.literal("$ ").withStyle(ChatFormatting.DARK_GREEN))
+            .append(Component.literal("За 1 шт: ").withStyle(ChatFormatting.WHITE))
+            .append(Component.literal(formatPrice(var8)).withStyle(ChatFormatting.GREEN));
          if (var10 >= 0 && var10 + 1 <= var9.size()) {
             var9.add(var10 + 1, var11);
          } else {
@@ -76,12 +76,12 @@ public abstract class ItemStackTooltipMixin {
 
    @Unique
    private static int parsePriceFromLore(ItemStack var0) {
-      LoreComponent var1 = (LoreComponent)var0.get(DataComponentTypes.LORE);
+      ItemLore var1 = (ItemLore)var0.get(DataComponents.LORE);
       if (var1 == null) {
          return 0;
       } else {
-         for (Text var3 : var1.lines()) {
-            String var4 = Formatting.strip(var3.getString());
+         for (Component var3 : var1.lines()) {
+            String var4 = ChatFormatting.stripFormatting(var3.getString());
             if (var4 != null) {
                Matcher var5 = PRICE_PATTERN.matcher(var4);
                if (var5.find()) {
@@ -99,9 +99,9 @@ public abstract class ItemStackTooltipMixin {
    }
 
    @Unique
-   private static int findPriceLineIndex(List<Text> var0) {
+   private static int findPriceLineIndex(List<Component> var0) {
       for (int var1 = 0; var1 < var0.size(); var1++) {
-         String var2 = Formatting.strip(((Text)var0.get(var1)).getString());
+         String var2 = ChatFormatting.stripFormatting(((Component)var0.get(var1)).getString());
          if (var2 != null) {
             Matcher var3 = PRICE_PATTERN.matcher(var2);
             if (var3.find()) {

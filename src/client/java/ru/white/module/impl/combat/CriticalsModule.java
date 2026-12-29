@@ -24,15 +24,15 @@ public class CriticalsModule extends Module {
    @PriorityAnnotation
    public void onEvent(TickEvent var1) {
       if (mc.player != null
-         && mc.player.getAttackCooldownProgress(2.0F) >= 1.0F
-         && mc.player.isOnGround()
+         && mc.player.getAttackStrengthScale(2.0F) >= 1.0F
+         && mc.player.onGround()
          && AttackAura.target != null) {
-         mc.player.setVelocity(mc.player.getVelocity().x, 0.04, mc.player.getVelocity().z);
-         mc.player.velocityDirty = true;
+         mc.player.setDeltaMovement(mc.player.getDeltaMovement().x, 0.04, mc.player.getDeltaMovement().z);
+         mc.player.needsSync = true;
       }
    }
 
    public boolean canCritical() {
-      return this.isEnabled() && mc.player.fallDistance <= 0.0 && !mc.player.isOnGround();
+      return this.isEnabled() && mc.player.fallDistance <= 0.0 && !mc.player.onGround();
    }
 }

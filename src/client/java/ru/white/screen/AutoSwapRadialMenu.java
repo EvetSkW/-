@@ -3,21 +3,23 @@ package ru.white.screen;
 import ru.white.module.impl.combat.AutoSwapModule;
 import ru.white.utils.ItemRendererUtils;
 import ru.white.utils.MinecraftAccessor;
+import ru.white.utils.MouseButtonConverter;
 import ru.white.utils.animation.AnimationEasing;
 import ru.white.utils.animation.Animator;
 import ru.white.utils.animation.EaseOutQuad;
 import ru.white.utils.animation.EasingDirection;
 import ru.white.utils.animation.EasingFunctions;
+import ru.white.utils.render.Render2D;
 import ru.white.utils.render.font.FontRegistry;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gui.Click;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.item.ItemStack;
-import net.minecraft.text.Text;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
+import net.minecraft.world.item.ItemStack;
 import org.joml.Matrix3x2fStack;
 
 @Environment(EnvType.CLIENT)
@@ -44,7 +46,7 @@ public class AutoSwapRadialMenu extends Screen {
    private final float[] pressProgress = new float[3];
 
    public AutoSwapRadialMenu(AutoSwapModule var1) {
-      super(Text.literal("Auto Swap"));
+      super(Component.literal("Auto Swap"));
       this.module = var1;
    }
 
@@ -138,7 +140,7 @@ public class AutoSwapRadialMenu extends Screen {
       } else {
          ItemStack var2 = this.module.tripleSlotItems[var1];
          if (var2 != null && !var2.isEmpty()) {
-            ItemStack var3 = MinecraftAccessor.mc.player.getOffHandStack();
+            ItemStack var3 = MinecraftAccessor.mc.player.getOffhandItem();
             return !var3.isEmpty() && var3.getItem() == var2.getItem();
          } else {
             return false;
@@ -172,8 +174,8 @@ public class AutoSwapRadialMenu extends Screen {
       return Math.abs(var0 - var1) < 0.001F ? var1 : var0 + (var1 - var0) * var2;
    }
 
-   private void drawSector(DrawContext var1, float var2, float var3, float var4, float var5, double var6, double var8, int var10) {
-      Matrix3x2fStack var11 = var1.getMatrices();
+   private void drawSector(GuiGraphicsExtractor var1, float var2, float var3, float var4, float var5, double var6, double var8, int var10) {
+      Matrix3x2fStack var11 = var1.pose();
       double var12 = var8 - var6;
       int var14 = Math.max(1, (int)Math.ceil(var12 / this.STEP));
       double var15 = var12 / (double)var14;
@@ -189,19 +191,26 @@ public class AutoSwapRadialMenu extends Screen {
       }
    }
 
-   public void render(DrawContext var1, int var2, int var3, float var4) {
-      this.scaleFix = 2.0F / (float)MinecraftAccessor.mc.getWindow().getScaleFactor();
+   public void extractRenderState(GuiGraphicsExtractor var1, int var2, int var3, float var4) {
+      this.scaleFix = 2.0F / (float)MinecraftAccessor.mc.getWindow().getGuiScale();
+      this.hoveredSlot = this.computeHoveredSlot((double)var2, (double)var3);
+      super.extractRenderState(var1, var2, var3, var4);
+   }
+
+   public void renderOverlay(GuiGraphicsExtractor var1, int var2, int var3, float var4) {
+      this.scaleFix = 2.0F / (float)MinecraftAccessor.mc.getWindow().getGuiScale();
       this.hoveredSlot = this.computeHoveredSlot((double)var2, (double)var3);
       if ((this.exit || this.closingAfterSelection) && alpha.isDone()) {
          Runnable var53 = this.closeAction;
          this.closeAction = null;
          this.exit = false;
          this.closingAfterSelection = false;
-         MinecraftAccessor.mc.setScreen(null);
+         MinecraftAccessor.mc.gui.setScreen(null);
          if (var53 != null) {
             var53.run();
          }
       } else {
+         Render2D.beginOverlay();
          float var5 = alpha.getOutput();
          float var6 = this.cx();
          float var7 = this.cy();
@@ -217,7 +226,7 @@ public class AutoSwapRadialMenu extends Screen {
             }
          }
 
-         float var9 = !this.selectionAnimating && !this.closingAfterSelection ? 0.0F : MathHelper.clamp(this.selectionAnimation.get(), 0.0F, 1.0F);
+         float var9 = !this.selectionAnimating && !this.closingAfterSelection ? 0.0F : Mth.clamp(this.selectionAnimation.get(), 0.0F, 1.0F);
 
          for (int var10 = 0; var10 < 3; var10++) {
             boolean var11 = this.hoveredSlot == var10 && !this.closingAfterSelection && !this.exit;
@@ -299,7 +308,7 @@ public class AutoSwapRadialMenu extends Screen {
          if (this.hoveredSlot >= 0) {
             ItemStack var57 = this.module.tripleSlotItems[this.hoveredSlot];
             if (var57 != null && !var57.isEmpty()) {
-               var55 = var57.getName().getString() + "  —  отпусти для свапа  |  ПКМ — изменить";
+               var55 = var57.getHoverName().getString() + "  —  отпусти для свапа  |  ПКМ — изменить";
             } else {
                var55 = "Пусто  —  ПКМ чтобы назначить предмет";
             }
@@ -309,18 +318,19 @@ public class AutoSwapRadialMenu extends Screen {
 
          FontRegistry.sf_regular
             .drawCentered(var55, var6 / this.scaleFix, var7 / this.scaleFix + this.OUTER_R + 16.0F, 8.5F, argb(255, 255, 255, 0.55F * var5));
-         super.render(var1, var2, var3, var4);
+         Render2D.endOverlay();
+         super.extractRenderState(var1, var2, var3, var4);
       }
    }
 
-   public void renderBackground(DrawContext var1, int var2, int var3, float var4) {
+   public void extractBackground(GuiGraphicsExtractor var1, int var2, int var3, float var4) {
    }
 
-   public boolean mouseClicked(Click var1, boolean var2) {
-      if (var1.button() == 1) {
+   public boolean mouseClicked(MouseButtonEvent var1, boolean var2) {
+      if (MouseButtonConverter.fromSdl(var1.button()) == 1) {
          int var3 = this.computeHoveredSlot(var1.x(), var1.y());
          if (var3 >= 0) {
-            MinecraftAccessor.mc.setScreen(new AutoSwapItemScreen(this.module, var3, this));
+            MinecraftAccessor.mc.gui.setScreen(new AutoSwapItemScreen(this.module, var3, this));
             return true;
          }
       }
@@ -338,7 +348,7 @@ public class AutoSwapRadialMenu extends Screen {
       return false;
    }
 
-   public boolean shouldPause() {
+   public boolean isPauseScreen() {
       return false;
    }
 }

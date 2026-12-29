@@ -10,8 +10,8 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.PlayerListEntry;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.PlayerInfo;
 
 @Environment(EnvType.CLIENT)
 public class ClanCommand extends AbstractCommand {
@@ -23,29 +23,29 @@ public class ClanCommand extends AbstractCommand {
 
    @Override
    public void execute(String[] var1) {
-      MinecraftClient var2 = MinecraftClient.getInstance();
-      if (var2.player == null || var2.getNetworkHandler() == null) {
+      Minecraft var2 = Minecraft.getInstance();
+      if (var2.player == null || var2.getConnection() == null) {
          ChatMessageUtils.addChatMessage("§cКоманда доступна только на сервере");
       } else if (!ServerInfoTracker.isFunTime() && !ServerInfoTracker.isReallyWorld()) {
          ChatMessageUtils.addChatMessage("§c.ccc поддерживается только на FunTime и ReallyWorld");
       } else {
-         var2.player.networkHandler.sendChatMessage("/clan create " + this.randomName());
+         var2.player.connection.sendChat("/clan create " + this.randomName());
          Set<String> var3 = MoluchClient.get().friendManager().getFriends();
-         String var4 = var2.getSession().getUsername();
+         String var4 = var2.getUser().getName();
          CompletableFuture.delayedExecutor(100L, TimeUnit.MILLISECONDS)
             .execute(
                () -> var2.execute(
                      () -> {
-                        if (var2.player != null && var2.getNetworkHandler() != null) {
+                        if (var2.player != null && var2.getConnection() != null) {
                            for (String var4x : var3) {
-                              PlayerListEntry var5 = var2.getNetworkHandler()
-                                 .getPlayerList()
+                              PlayerInfo var5 = var2.getConnection()
+                                 .getOnlinePlayers()
                                  .stream()
                                  .filter(var1xxx -> var1xxx.getProfile().name().equalsIgnoreCase(var4x))
                                  .findFirst()
                                  .orElse(null);
                               if (var5 != null && !var4x.equalsIgnoreCase(var4)) {
-                                 var2.player.networkHandler.sendChatMessage("/clan invite " + var5.getProfile().name());
+                                 var2.player.connection.sendChat("/clan invite " + var5.getProfile().name());
                               }
                            }
                         }

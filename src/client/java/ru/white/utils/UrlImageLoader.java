@@ -1,5 +1,7 @@
 package ru.white.utils;
 
+import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.platform.NativeImage.Format;
 import java.awt.image.BufferedImage;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
@@ -11,11 +13,9 @@ import java.util.concurrent.ConcurrentHashMap;
 import javax.imageio.ImageIO;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.texture.NativeImage;
-import net.minecraft.client.texture.NativeImageBackedTexture;
-import net.minecraft.client.texture.NativeImage.Format;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.resources.Identifier;
 
 @Environment(EnvType.CLIENT)
 public class UrlImageLoader {
@@ -30,7 +30,7 @@ public class UrlImageLoader {
 
    private UrlImageLoader(String var1) {
       this.url = var1;
-      this.id = Identifier.of("white", "url_images/" + Integer.toHexString(var1.hashCode()));
+      this.id = Identifier.fromNamespaceAndPath("white", "url_images/" + Integer.toHexString(var1.hashCode()));
    }
 
    public static UrlImageLoader get(String var0) {
@@ -61,7 +61,7 @@ public class UrlImageLoader {
                         int var5 = var4.getWidth();
                         int var6 = var4.getHeight();
                         int[] var7 = var4.getRGB(0, 0, var5, var6, null, 0, var5);
-                        MinecraftClient.getInstance().execute(() -> this.upload(var5, var6, var7));
+                        Minecraft.getInstance().execute(() -> this.upload(var5, var6, var7));
                         return;
                      }
 
@@ -91,13 +91,13 @@ public class UrlImageLoader {
 
          for (int var5 = 0; var5 < var2; var5++) {
             for (int var6 = 0; var6 < var1; var6++) {
-               var4.setColorArgb(var6, var5, var3[var5 * var1 + var6]);
+               var4.setPixel(var6, var5, var3[var5 * var1 + var6]);
             }
          }
 
-         NativeImageBackedTexture var7 = new NativeImageBackedTexture(() -> this.id.toString(), var4);
+         DynamicTexture var7 = new DynamicTexture(() -> this.id.toString(), var4);
          var7.upload();
-         MinecraftClient.getInstance().getTextureManager().registerTexture(this.id, var7);
+         Minecraft.getInstance().getTextureManager().register(this.id, var7);
          this.width = var1;
          this.height = var2;
          this.loaded = true;
@@ -137,7 +137,7 @@ public class UrlImageLoader {
    }
 
    public void destroy() {
-      MinecraftClient.getInstance().execute(() -> MinecraftClient.getInstance().getTextureManager().destroyTexture(this.id));
+      Minecraft.getInstance().execute(() -> Minecraft.getInstance().getTextureManager().release(this.id));
       this.loaded = false;
       this.failed = false;
    }

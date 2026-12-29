@@ -11,12 +11,12 @@ import java.util.ArrayList;
 import java.util.List;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 @ModuleInfoAnnotation(
    name = "Anti Bot",
@@ -25,7 +25,7 @@ import net.minecraft.item.Items;
 )
 @Environment(EnvType.CLIENT)
 public class AntiBotModule extends Module {
-   private final List<PlayerEntity> bots = new ArrayList<>();
+   private final List<Player> bots = new ArrayList<>();
 
    public static AntiBotModule getInstance() {
       return ModuleRegistry.get(AntiBotModule.class);
@@ -37,28 +37,28 @@ public class AntiBotModule extends Module {
    }
 
    private void reallyWorldCheck() {
-      if (mc.player != null && mc.world != null) {
-         for (PlayerEntity var2 : mc.world.getPlayers()) {
+      if (mc.player != null && mc.level != null) {
+         for (Player var2 : mc.level.players()) {
             if (var2 != null && var2 != mc.player) {
                boolean var3 = false;
                boolean var4 = false;
                boolean var5 = false;
-               boolean var6 = var2.getOffHandStack().getItem() == Items.AIR;
-               boolean var7 = var2.getEquippedStack(EquipmentSlot.FEET).getItem() == Items.LEATHER_BOOTS
-                  || var2.getEquippedStack(EquipmentSlot.FEET).getItem() == Items.IRON_BOOTS
-                  || var2.getEquippedStack(EquipmentSlot.LEGS).getItem() == Items.LEATHER_LEGGINGS
-                  || var2.getEquippedStack(EquipmentSlot.LEGS).getItem() == Items.IRON_LEGGINGS
-                  || var2.getEquippedStack(EquipmentSlot.CHEST).getItem() == Items.LEATHER_CHESTPLATE
-                  || var2.getEquippedStack(EquipmentSlot.CHEST).getItem() == Items.IRON_CHESTPLATE
-                  || var2.getEquippedStack(EquipmentSlot.HEAD).getItem() == Items.LEATHER_HELMET
-                  || var2.getEquippedStack(EquipmentSlot.HEAD).getItem() == Items.IRON_HELMET;
-               boolean var8 = var2.getMainHandStack().getItem() != Items.AIR;
-               boolean var9 = var2.getHungerManager().getFoodLevel() == 20;
+               boolean var6 = var2.getOffhandItem().getItem() == Items.AIR;
+               boolean var7 = var2.getItemBySlot(EquipmentSlot.FEET).getItem() == Items.LEATHER_BOOTS
+                  || var2.getItemBySlot(EquipmentSlot.FEET).getItem() == Items.IRON_BOOTS
+                  || var2.getItemBySlot(EquipmentSlot.LEGS).getItem() == Items.LEATHER_LEGGINGS
+                  || var2.getItemBySlot(EquipmentSlot.LEGS).getItem() == Items.IRON_LEGGINGS
+                  || var2.getItemBySlot(EquipmentSlot.CHEST).getItem() == Items.LEATHER_CHESTPLATE
+                  || var2.getItemBySlot(EquipmentSlot.CHEST).getItem() == Items.IRON_CHESTPLATE
+                  || var2.getItemBySlot(EquipmentSlot.HEAD).getItem() == Items.LEATHER_HELMET
+                  || var2.getItemBySlot(EquipmentSlot.HEAD).getItem() == Items.IRON_HELMET;
+               boolean var8 = var2.getMainHandItem().getItem() != Items.AIR;
+               boolean var9 = var2.getFoodData().getFoodLevel() == 20;
 
                for (EquipmentSlot var13 : new EquipmentSlot[]{
                   EquipmentSlot.FEET, EquipmentSlot.LEGS, EquipmentSlot.CHEST, EquipmentSlot.HEAD
                }) {
-                  ItemStack var14 = var2.getEquippedStack(var13);
+                  ItemStack var14 = var2.getItemBySlot(var13);
                   if (!var3 && var14.getItem() != Items.AIR) {
                      var3 = true;
                   }
@@ -95,7 +95,7 @@ public class AntiBotModule extends Module {
    }
 
    public boolean isBot(Entity var1) {
-      if (var1 instanceof PlayerEntity var2 && this.bots.contains(var2)) {
+      if (var1 instanceof Player var2 && this.bots.contains(var2)) {
          return true;
       }
 
@@ -103,7 +103,7 @@ public class AntiBotModule extends Module {
    }
 
    public boolean isBot(LivingEntity var1) {
-      if (var1 instanceof PlayerEntity var2 && this.bots.contains(var2)) {
+      if (var1 instanceof Player var2 && this.bots.contains(var2)) {
          return true;
       }
 

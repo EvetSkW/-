@@ -9,10 +9,10 @@ import ru.white.utils.EntityVisibilityCache;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.Camera;
-import net.minecraft.entity.Entity;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
 
 @ModuleInfoAnnotation(
    name = "Optimization",
@@ -53,9 +53,9 @@ public final class OptimizationModule extends Module {
    }
 
    public static boolean allowParticle(double var0, double var2, double var4) {
-      if (active() && MinecraftClient.getInstance().gameRenderer != null) {
-         Camera var6 = MinecraftClient.getInstance().gameRenderer.getCamera();
-         Vec3d var7 = var6.getCameraPos();
+      if (active() && Minecraft.getInstance().gameRenderer != null) {
+         Camera var6 = Minecraft.getInstance().gameRenderer.mainCamera();
+         Vec3 var7 = var6.position();
          double var8 = var0 - var7.x;
          double var10 = var2 - var7.y;
          double var12 = var4 - var7.z;

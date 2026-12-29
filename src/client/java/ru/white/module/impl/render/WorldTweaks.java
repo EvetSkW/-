@@ -48,7 +48,7 @@ public class WorldTweaks extends Module {
    }
 
    public void renderShaderRain() {
-      if (this.isShaderRainEnabled() && mc.world != null && mc.player != null) {
+      if (this.isShaderRainEnabled() && mc.level != null && mc.player != null) {
          RainShaderPipeline.render(mc, this.weather.is("Гроза") ? 1.35F : 1.0F);
       }
    }

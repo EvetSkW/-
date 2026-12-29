@@ -17,7 +17,8 @@ import ru.white.module.api.settings.impl.ColorSetting;
 import ru.white.module.api.settings.impl.ModeSetting;
 import ru.white.utils.render.ESPGlowRenderer;
 import ru.white.utils.render.GlowEspRenderer;
-
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import java.io.InputStream;
 import java.util.Collections;
@@ -25,16 +26,14 @@ import java.util.Set;
 import java.util.WeakHashMap;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gl.Framebuffer;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.texture.NativeImage;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.ItemEntity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.Items;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Items;
 
 @ModuleInfoAnnotation(
    name = "Shader ESP",
@@ -44,7 +43,7 @@ import net.minecraft.util.Identifier;
 @Environment(EnvType.CLIENT)
 public class ShaderESP extends Module implements ModulePreview {
    private static ShaderESP instance;
-   private static final Identifier TOTEM_TEXTURE = Identifier.of("minecraft", "textures/item/totem_of_undying.png");
+   private static final Identifier TOTEM_TEXTURE = Identifier.fromNamespaceAndPath("minecraft", "textures/item/totem_of_undying.png");
    private static final long AUTO_COLOR_REFRESH_MS = 1000L;
    public ButtonSetting previewButton = PreviewSettings.button(this);
    public BoolSetting localPlayer = new BoolSetting(this, "Локальный игрок", true);
@@ -112,7 +111,7 @@ public class ShaderESP extends Module implements ModulePreview {
       .setVisible(() -> this.shimmer.getValue());
    private final PreviewSettings previewSettings = PreviewSettings.withoutInterval(this, 4.0F, 0.0F);
    private static final Set<Entity> allTargets = Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
-   public Framebuffer customFboReference;
+   public RenderTarget customFboReference;
    private int automaticTotemColor = -12138128;
    private long nextAutoColorRefresh;
    private Entity previewDummy;
@@ -127,7 +126,7 @@ public class ShaderESP extends Module implements ModulePreview {
 
    public static boolean isEspTarget(Entity var0) {
       ShaderESP var1 = getInstance();
-      return var1 != null && var0 == mc.player && mc.options.getPerspective().isFirstPerson() ? false : allTargets.contains(var0);
+      return var1 != null && var0 == mc.player && mc.options.getCameraType().isFirstPerson() ? false : allTargets.contains(var0);
    }
 
    public static Set<Entity> getAllTargets() {
@@ -138,7 +137,7 @@ public class ShaderESP extends Module implements ModulePreview {
       ShaderESP var1 = getInstance();
       if (var1 == null || !var1.isEnabled()) {
          return false;
-      } else if (var0 instanceof PlayerEntity var2) {
+      } else if (var0 instanceof Player var2) {
          if (!isEspTarget(var0)) {
             return false;
          } else {
@@ -164,7 +163,7 @@ public class ShaderESP extends Module implements ModulePreview {
       if (var1 >= this.nextAutoColorRefresh) {
          this.nextAutoColorRefresh = var1 + 1000L;
          mc.getResourceManager().getResource(TOTEM_TEXTURE).ifPresent(var1x -> {
-            try (InputStream var2 = var1x.getInputStream()) {
+            try (InputStream var2 = var1x.open()) {
                NativeImage var3 = NativeImage.read(var2);
 
                try {
@@ -175,7 +174,7 @@ public class ShaderESP extends Module implements ModulePreview {
 
                   for (int var12 = 0; var12 < var3.getHeight(); var12++) {
                      for (int var13 = 0; var13 < var3.getWidth(); var13++) {
-                        int var14 = var3.getColorArgb(var13, var12);
+                        int var14 = var3.getPixel(var13, var12);
                         int var15 = var14 >>> 24;
                         if (var15 >= 16) {
                            int var16 = var14 >> 16 & 0xFF;
@@ -221,9 +220,9 @@ public class ShaderESP extends Module implements ModulePreview {
    }
 
    private void clearOutlineMask() {
-      Framebuffer var1 = this.customFboReference;
-      if (var1 != null && var1.getColorAttachment() != null) {
-         RenderSystem.getDevice().createCommandEncoder().clearColorTexture(var1.getColorAttachment(), 0);
+      RenderTarget var1 = this.customFboReference;
+      if (var1 != null && var1.getColorTexture() != null) {
+         RenderSystem.getDevice().createCommandEncoder().clearColorTexture(var1.getColorTexture(), new org.joml.Vector4f(0.0F, 0.0F, 0.0F, 0.0F));
       }
    }
 
@@ -245,8 +244,8 @@ public class ShaderESP extends Module implements ModulePreview {
    @PriorityAnnotation
    public void onTick(CooldownTickEvent var1) {
       allTargets.clear();
-      if (mc.world != null && mc.player != null) {
-         for (Entity var3 : mc.world.getEntities()) {
+      if (mc.level != null && mc.player != null) {
+         for (Entity var3 : mc.level.entitiesForRendering()) {
             if (this.shouldTarget(var3)) {
                allTargets.add(var3);
             }
@@ -289,15 +288,15 @@ public class ShaderESP extends Module implements ModulePreview {
    }
 
    public void onRender3D() {
-      if (mc.world != null && mc.player != null) {
+      if (mc.level != null && mc.player != null) {
          if (!allTargets.isEmpty()) {
-            Framebuffer var1 = mc.getFramebuffer();
+            RenderTarget var1 = mc.gameRenderer.mainRenderTarget();
             if (var1 != null) {
-               Framebuffer var2 = this.customFboReference;
-               if (var2 != null && var2.getColorAttachmentView() != null) {
+               RenderTarget var2 = this.customFboReference;
+               if (var2 != null && var2.getColorTextureView() != null) {
                   GlowEspRenderer var3 = GlowEspRenderer.getInstance();
                   this.applySettings(var3.params);
-                  var3.renderFromFbo(var2, var1.textureWidth, var1.textureHeight);
+                  var3.renderFromFbo(var2, var1.width, var1.height);
                }
             }
          }
@@ -332,9 +331,9 @@ public class ShaderESP extends Module implements ModulePreview {
    }
 
    private boolean shouldTarget(Entity var1) {
-      if (var1 instanceof ClientPlayerEntity) {
+      if (var1 instanceof LocalPlayer) {
          return this.localPlayer.getValue();
-      } else if (var1 instanceof PlayerEntity var3) {
+      } else if (var1 instanceof Player var3) {
          if (var3.getCustomName() != null && var3.getCustomName().getString().startsWith("Ghost_")) {
             return false;
          } else {
@@ -343,15 +342,15 @@ public class ShaderESP extends Module implements ModulePreview {
       } else if (var1 instanceof LivingEntity) {
          return this.mobs.getValue();
       } else {
-         return !(var1 instanceof ItemEntity var2) ? false : this.totems.getValue() && var2.getStack().isOf(Items.TOTEM_OF_UNDYING);
+         return !(var1 instanceof ItemEntity var2) ? false : this.totems.getValue() && var2.getItem().is(Items.TOTEM_OF_UNDYING);
       }
    }
 
-   private static boolean hasArmor(PlayerEntity var0) {
-      return !var0.getEquippedStack(EquipmentSlot.HEAD).isEmpty()
-         || !var0.getEquippedStack(EquipmentSlot.CHEST).isEmpty()
-         || !var0.getEquippedStack(EquipmentSlot.LEGS).isEmpty()
-         || !var0.getEquippedStack(EquipmentSlot.FEET).isEmpty();
+   private static boolean hasArmor(Player var0) {
+      return !var0.getItemBySlot(EquipmentSlot.HEAD).isEmpty()
+         || !var0.getItemBySlot(EquipmentSlot.CHEST).isEmpty()
+         || !var0.getItemBySlot(EquipmentSlot.LEGS).isEmpty()
+         || !var0.getItemBySlot(EquipmentSlot.FEET).isEmpty();
    }
 }
 

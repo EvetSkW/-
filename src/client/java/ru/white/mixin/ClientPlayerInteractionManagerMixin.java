@@ -2,13 +2,13 @@ package ru.white.mixin;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.network.ClientPlayerInteractionManager;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.Hand;
-import net.minecraft.util.ActionResult.Success;
-import net.minecraft.util.ActionResult.SwingSource;
+import net.minecraft.client.multiplayer.MultiPlayerGameMode;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.InteractionResult.Success;
+import net.minecraft.world.InteractionResult.SwingSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -18,25 +18,25 @@ import ru.white.manager.event_impl.SlowEvent;
 import ru.white.manager.event_impl.AttackTargetEvent;
 
 @Environment(EnvType.CLIENT)
-@Mixin({ClientPlayerInteractionManager.class})
+@Mixin({MultiPlayerGameMode.class})
 public class ClientPlayerInteractionManagerMixin {
    @Inject(
-      method = {"interactItem"},
+      method = {"useItem"},
       at = {@At("RETURN")}
    )
-   public void interactItemHook(PlayerEntity var1, Hand var2, CallbackInfoReturnable<ActionResult> var3) {
-      if (var3.getReturnValue() instanceof Success var4 && !var4.swingSource().equals(SwingSource.CLIENT)) {
+   public void interactItemHook(Player var1, InteractionHand var2, CallbackInfoReturnable<InteractionResult> var3) {
+      if (var3.getReturnValue() instanceof Success var4 && !var4.swingSource().equals(SwingSource.PREDICTED)) {
          SlowEvent var6 = new SlowEvent((byte)0);
          var6.hook();
       }
    }
 
    @Inject(
-      method = {"attackEntity"},
+      method = {"attack"},
       at = {@At("HEAD")},
       cancellable = true
    )
-   private void onAttackEntity(PlayerEntity var1, Entity var2, CallbackInfo var3) {
+   private void onAttackEntity(Player var1, Entity var2, CallbackInfo var3) {
       AttackTargetEvent var4 = new AttackTargetEvent(var2);
       var4.hook();
       if (var4.isCancelled()) {
@@ -45,14 +45,14 @@ public class ClientPlayerInteractionManagerMixin {
    }
 
    @Inject(
-      method = {"attackEntity"},
+      method = {"attack"},
       at = {@At("RETURN")}
    )
-   private void afterAttackEntity(PlayerEntity var1, Entity var2, CallbackInfo var3) {
+   private void afterAttackEntity(Player var1, Entity var2, CallbackInfo var3) {
    }
 
    @Inject(
-      method = {"stopUsingItem"},
+      method = {"releaseUsingItem"},
       at = {@At("HEAD")},
       cancellable = true
    )
@@ -65,15 +65,15 @@ public class ClientPlayerInteractionManagerMixin {
    }
 
    @Inject(
-      method = {"interactItem"},
+      method = {"useItem"},
       at = {@At("HEAD")},
       cancellable = true
    )
-   private void gameModeHook(PlayerEntity var1, Hand var2, CallbackInfoReturnable<ActionResult> var3) {
+   private void gameModeHook(Player var1, InteractionHand var2, CallbackInfoReturnable<InteractionResult> var3) {
       SlowEvent var4 = new SlowEvent((byte)-1);
       var4.hook();
       if (var4.isCancelled()) {
-         var3.setReturnValue(ActionResult.PASS);
+         var3.setReturnValue(InteractionResult.PASS);
       }
    }
 }

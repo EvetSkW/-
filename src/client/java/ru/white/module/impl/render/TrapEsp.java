@@ -1,5 +1,6 @@
 package ru.white.module.impl.render;
 
+import ru.white.utils.render.StagedImmediateRenderer;
 import ru.white.MoluchClient;
 import ru.white.manager.event_impl.CooldownTickEvent;
 import ru.white.manager.event_impl.WorldRenderEvent;
@@ -10,28 +11,25 @@ import ru.white.module.api.ModuleInfoAnnotation;
 import ru.white.module.api.settings.FloatSetting;
 import ru.white.utils.math.ColorUtils;
 
-import com.mojang.blaze3d.pipeline.BlendFunction;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.pipeline.RenderPipeline.Snippet;
-import com.mojang.blaze3d.platform.DepthTestFunction;
-import com.mojang.blaze3d.vertex.VertexFormat.DrawMode;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline.Snippet;
+import com.mojang.renderpearl.api.pipeline.CompareOp;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import java.util.ArrayDeque;
 import java.util.HashMap;
 import java.util.Map;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.RenderSetup;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.render.VertexConsumerProvider.Immediate;
-import net.minecraft.client.util.BufferAllocator;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.rendertype.RenderSetup;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
 @ModuleInfoAnnotation(
@@ -48,20 +46,20 @@ public class TrapEsp extends Module {
       this, "Радиус сканирования", 48.0F, 16.0F, 64.0F, 8.0F
    );
    private final ArrayDeque<BlockPos> scanQueue = new ArrayDeque<>();
-   private final Map<Long, Box> traps = new HashMap<>();
+   private final Map<Long, AABB> traps = new HashMap<>();
    private final TrapEsp.MoluchClient buffers = new TrapEsp.MoluchClient();
    private long nextScanAt;
    private static final RenderPipeline BOX_PIPELINE = RenderPipelines.register(
-      RenderPipeline.builder(new Snippet[]{RenderPipelines.POSITION_COLOR_SNIPPET})
-         .withLocation(Identifier.of("client", "trap_esp"))
-         .withVertexFormat(VertexFormats.POSITION_COLOR, DrawMode.QUADS)
+      ru.white.utils.render.RenderPipelineFactory.builder(new Snippet[]{ru.white.utils.render.RenderPipelineFactory.DEBUG_FILLED_SNIPPET})
+         .withLocation(Identifier.fromNamespaceAndPath("client", "trap_esp"))
+         .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, PrimitiveTopology.QUADS)
          .withCull(false)
-         .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+         .withDepthTestFunction(CompareOp.ALWAYS_PASS)
          .withDepthWrite(false)
          .withBlend(BlendFunction.TRANSLUCENT)
          .build()
    );
-   private static final RenderLayer BOX_LAYER = RenderLayer.of("trap_esp", RenderSetup.builder(BOX_PIPELINE).expectedBufferSize(65536).build());
+   private static final RenderType BOX_LAYER = RenderType.create("trap_esp", RenderSetup.builder(BOX_PIPELINE).createRenderSetup());
 
    @Override
    protected void onEnable() {
@@ -75,7 +73,7 @@ public class TrapEsp extends Module {
 
    @PriorityAnnotation
    public void onTick(CooldownTickEvent var1) {
-      if (mc.player != null && mc.world != null) {
+      if (mc.player != null && mc.level != null) {
          if (this.scanQueue.isEmpty() && System.currentTimeMillis() >= this.nextScanAt) {
             this.enqueueScan();
             this.nextScanAt = System.currentTimeMillis() + 5000L;
@@ -83,7 +81,7 @@ public class TrapEsp extends Module {
 
          for (int var2 = 0; var2 < 16 && !this.scanQueue.isEmpty(); var2++) {
             BlockPos var3 = this.scanQueue.poll();
-            Box var4 = this.scanColumn(var3);
+            AABB var4 = this.scanColumn(var3);
             long var5 = pack(var3.getX(), var3.getZ());
             if (var4 == null) {
                this.traps.remove(var5);
@@ -96,14 +94,14 @@ public class TrapEsp extends Module {
 
    @PriorityAnnotation
    public void onRender3D(WorldRenderEvent var1) {
-      if (mc.world != null && mc.player != null && !this.traps.isEmpty()) {
-         Immediate var2 = VertexConsumerProvider.immediate(this.buffers.allocator);
+      if (mc.level != null && mc.player != null && !this.traps.isEmpty()) {
+         StagedImmediateRenderer var2 = this.buffers.allocator;
          VertexConsumer var3 = var2.getBuffer(BOX_LAYER);
-         Matrix4f var4 = var1.getMatrixStack().peek().getPositionMatrix();
-         Vec3d var5 = mc.gameRenderer.getCamera().getCameraPos();
+         Matrix4f var4 = var1.getMatrixStack().last().pose();
+         Vec3 var5 = mc.gameRenderer.mainCamera().position();
          int var6 = ColorUtils.getColor(255, 86, 86, 0.9F);
 
-         for (Box var8 : this.traps.values()) {
+         for (AABB var8 : this.traps.values()) {
             drawBox(
                var3,
                var4,
@@ -117,12 +115,12 @@ public class TrapEsp extends Module {
             );
          }
 
-         var2.draw();
+         var2.endBatch();
       }
    }
 
    private void enqueueScan() {
-      BlockPos var1 = mc.player.getBlockPos();
+      BlockPos var1 = mc.player.blockPosition();
       int var2 = this.radius.getValue().intValue();
 
       for (int var3 = -var2; var3 <= var2; var3++) {
@@ -132,12 +130,12 @@ public class TrapEsp extends Module {
       }
    }
 
-   private Box scanColumn(BlockPos var1) {
+   private AABB scanColumn(BlockPos var1) {
       for (int var2 = 20; var2 >= -20; var2--) {
-         BlockPos var3 = var1.add(0, var2, 0);
+         BlockPos var3 = var1.offset(0, var2, 0);
          int var4 = this.getShaftDepth(var3);
          if (var4 >= 5) {
-            return Box.enclosing(var3.down(var4 - 1), var3).expand(0.02);
+            return AABB.encapsulatingFullBlocks(var3.below(var4 - 1), var3).inflate(0.02);
          }
       }
 
@@ -147,7 +145,7 @@ public class TrapEsp extends Module {
    private int getShaftDepth(BlockPos var1) {
       int var2 = 0;
 
-      for (int var3 = 0; var3 < 24 && this.isEnclosedAir(var1.down(var3)); var3++) {
+      for (int var3 = 0; var3 < 24 && this.isEnclosedAir(var1.below(var3)); var3++) {
          var2++;
       }
 
@@ -155,7 +153,7 @@ public class TrapEsp extends Module {
    }
 
    private boolean isEnclosedAir(BlockPos var1) {
-      return mc.world.getBlockState(var1).isAir() && mc.world.getFluidState(var1).isEmpty()
+      return mc.level.getBlockState(var1).isAir() && mc.level.getFluidState(var1).isEmpty()
          ? this.hasCollision(var1.north())
             && this.hasCollision(var1.south())
             && this.hasCollision(var1.east())
@@ -164,7 +162,7 @@ public class TrapEsp extends Module {
    }
 
    private boolean hasCollision(BlockPos var1) {
-      return !mc.world.getBlockState(var1).getCollisionShape(mc.world, var1).isEmpty();
+      return !mc.level.getBlockState(var1).getCollisionShape(mc.level, var1).isEmpty();
    }
 
    private void reset() {
@@ -178,35 +176,35 @@ public class TrapEsp extends Module {
    }
 
    private static void drawBox(VertexConsumer var0, Matrix4f var1, float var2, float var3, float var4, float var5, float var6, float var7, int var8) {
-      var0.vertex(var1, var2, var3, var4).color(var8);
-      var0.vertex(var1, var5, var3, var4).color(var8);
-      var0.vertex(var1, var5, var3, var7).color(var8);
-      var0.vertex(var1, var2, var3, var7).color(var8);
-      var0.vertex(var1, var2, var6, var4).color(var8);
-      var0.vertex(var1, var2, var6, var7).color(var8);
-      var0.vertex(var1, var5, var6, var7).color(var8);
-      var0.vertex(var1, var5, var6, var4).color(var8);
-      var0.vertex(var1, var2, var3, var7).color(var8);
-      var0.vertex(var1, var5, var3, var7).color(var8);
-      var0.vertex(var1, var5, var6, var7).color(var8);
-      var0.vertex(var1, var2, var6, var7).color(var8);
-      var0.vertex(var1, var5, var3, var4).color(var8);
-      var0.vertex(var1, var2, var3, var4).color(var8);
-      var0.vertex(var1, var2, var6, var4).color(var8);
-      var0.vertex(var1, var5, var6, var4).color(var8);
-      var0.vertex(var1, var2, var3, var4).color(var8);
-      var0.vertex(var1, var2, var3, var7).color(var8);
-      var0.vertex(var1, var2, var6, var7).color(var8);
-      var0.vertex(var1, var2, var6, var4).color(var8);
-      var0.vertex(var1, var5, var3, var7).color(var8);
-      var0.vertex(var1, var5, var3, var4).color(var8);
-      var0.vertex(var1, var5, var6, var4).color(var8);
-      var0.vertex(var1, var5, var6, var7).color(var8);
+      var0.addVertex(var1, var2, var3, var4).setColor(var8);
+      var0.addVertex(var1, var5, var3, var4).setColor(var8);
+      var0.addVertex(var1, var5, var3, var7).setColor(var8);
+      var0.addVertex(var1, var2, var3, var7).setColor(var8);
+      var0.addVertex(var1, var2, var6, var4).setColor(var8);
+      var0.addVertex(var1, var2, var6, var7).setColor(var8);
+      var0.addVertex(var1, var5, var6, var7).setColor(var8);
+      var0.addVertex(var1, var5, var6, var4).setColor(var8);
+      var0.addVertex(var1, var2, var3, var7).setColor(var8);
+      var0.addVertex(var1, var5, var3, var7).setColor(var8);
+      var0.addVertex(var1, var5, var6, var7).setColor(var8);
+      var0.addVertex(var1, var2, var6, var7).setColor(var8);
+      var0.addVertex(var1, var5, var3, var4).setColor(var8);
+      var0.addVertex(var1, var2, var3, var4).setColor(var8);
+      var0.addVertex(var1, var2, var6, var4).setColor(var8);
+      var0.addVertex(var1, var5, var6, var4).setColor(var8);
+      var0.addVertex(var1, var2, var3, var4).setColor(var8);
+      var0.addVertex(var1, var2, var3, var7).setColor(var8);
+      var0.addVertex(var1, var2, var6, var7).setColor(var8);
+      var0.addVertex(var1, var2, var6, var4).setColor(var8);
+      var0.addVertex(var1, var5, var3, var7).setColor(var8);
+      var0.addVertex(var1, var5, var3, var4).setColor(var8);
+      var0.addVertex(var1, var5, var6, var4).setColor(var8);
+      var0.addVertex(var1, var5, var6, var7).setColor(var8);
    }
 
    @Environment(EnvType.CLIENT)
    static final class MoluchClient {
-      final BufferAllocator allocator = new BufferAllocator(65536);
+      final StagedImmediateRenderer allocator = new StagedImmediateRenderer(65536);
    }
 }
 

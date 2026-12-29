@@ -8,7 +8,7 @@ import java.util.Map;
 import java.util.Map.Entry;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.Identifier;
 
 @Environment(EnvType.CLIENT)
 public class FontManager {
@@ -22,8 +22,8 @@ public class FontManager {
    }
 
    public void loadFont(String var1, String var2) {
-      Identifier var3 = Identifier.of("client", "fonts/" + var2 + ".json");
-      Identifier var4 = Identifier.of("client", "fonts/" + var2 + ".png");
+      Identifier var3 = Identifier.fromNamespaceAndPath("client", "fonts/" + var2 + ".json");
+      Identifier var4 = Identifier.fromNamespaceAndPath("client", "fonts/" + var2 + ".png");
       FontAtlas var5 = new FontAtlas(var3, var4);
       this.fonts.put(var1, var5);
       DebugLog.print("Registered font: " + var1 + " -> " + var2);

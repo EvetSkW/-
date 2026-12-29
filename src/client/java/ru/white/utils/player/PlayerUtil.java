@@ -4,38 +4,37 @@ import ru.white.manager.rotation.RotationState;
 import ru.white.utils.MinecraftAccessor;
 import ru.white.utils.aura.RayTraceUtil;
 import ru.white.utils.math.RenderMathUtils;
-
+import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.platform.Window;
 import java.util.ArrayList;
 import java.util.List;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.block.Blocks;
-import net.minecraft.client.util.InputUtil;
-import net.minecraft.client.util.Window;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.EntityHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec2f;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.RaycastContext;
-import net.minecraft.world.RaycastContext.FluidHandling;
-import net.minecraft.world.RaycastContext.ShapeType;
+import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.ClipContext.Block;
+import net.minecraft.world.level.ClipContext.Fluid;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec2;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Vector2f;
 import org.joml.Vector4f;
 
 @Environment(EnvType.CLIENT)
 public final class PlayerUtil implements MinecraftAccessor {
-   public static Vec3d getNearestPoint(LivingEntity var0) {
-      Vec3d var1 = mc.player.getEyePos();
-      return new Vec3d(
-         MathHelper.clamp(var1.x, var0.getBoundingBox().minX, var0.getBoundingBox().maxX),
-         MathHelper.clamp(var1.y, var0.getBoundingBox().minY, var0.getBoundingBox().maxY),
-         MathHelper.clamp(var1.z, var0.getBoundingBox().minZ, var0.getBoundingBox().maxZ)
+   public static Vec3 getNearestPoint(LivingEntity var0) {
+      Vec3 var1 = mc.player.getEyePosition();
+      return new Vec3(
+         Mth.clamp(var1.x, var0.getBoundingBox().minX, var0.getBoundingBox().maxX),
+         Mth.clamp(var1.y, var0.getBoundingBox().minY, var0.getBoundingBox().maxY),
+         Mth.clamp(var1.z, var0.getBoundingBox().minZ, var0.getBoundingBox().maxZ)
       );
    }
 
@@ -45,20 +44,20 @@ public final class PlayerUtil implements MinecraftAccessor {
    }
 
    public static boolean nullCheck() {
-      return mc.player == null || mc.world == null;
+      return mc.player == null || mc.level == null;
    }
 
    public static boolean isPlayerInWeb() {
-      Box var0 = mc.player.getBoundingBox();
-      BlockPos var1 = mc.player.getBlockPos();
+      AABB var0 = mc.player.getBoundingBox();
+      BlockPos var1 = mc.player.blockPosition();
       return getNearbyBlockPositions(var1).stream().anyMatch(var1x -> isBlockCobweb(var0, var1x));
    }
 
-   private static boolean isBlockCobweb(Box var0, BlockPos var1) {
-      if (!mc.world.getBlockState(var1).isOf(Blocks.COBWEB)) {
+   private static boolean isBlockCobweb(AABB var0, BlockPos var1) {
+      if (!mc.level.getBlockState(var1).is(Blocks.COBWEB)) {
          return false;
       } else {
-         Box var2 = new Box(var1);
+         AABB var2 = new AABB(var1);
          return var0.intersects(var2);
       }
    }
@@ -78,7 +77,7 @@ public final class PlayerUtil implements MinecraftAccessor {
    }
 
    public static double[] calculateDirection(float var0, float var1, double var2) {
-      float var4 = mc.player.getYaw();
+      float var4 = mc.player.getYRot();
       if (var0 != 0.0F) {
          if (var1 > 0.0F) {
             var4 += var0 > 0.0F ? -45.0F : 45.0F;
@@ -101,19 +100,19 @@ public final class PlayerUtil implements MinecraftAccessor {
       float var0 = 0.0F;
       float var1 = 0.0F;
       Window var2 = mc.getWindow();
-      if (InputUtil.isKeyPressed(var2, mc.options.forwardKey.getDefaultKey().getCode())) {
+      if (InputConstants.isKeyDown(mc.options.keyUp.getDefaultKey().getValue())) {
          var0++;
       }
 
-      if (InputUtil.isKeyPressed(var2, mc.options.backKey.getDefaultKey().getCode())) {
+      if (InputConstants.isKeyDown(mc.options.keyDown.getDefaultKey().getValue())) {
          var0--;
       }
 
-      if (InputUtil.isKeyPressed(var2, mc.options.leftKey.getDefaultKey().getCode())) {
+      if (InputConstants.isKeyDown(mc.options.keyLeft.getDefaultKey().getValue())) {
          var1++;
       }
 
-      if (InputUtil.isKeyPressed(var2, mc.options.rightKey.getDefaultKey().getCode())) {
+      if (InputConstants.isKeyDown(mc.options.keyRight.getDefaultKey().getValue())) {
          var1--;
       }
 
@@ -121,21 +120,21 @@ public final class PlayerUtil implements MinecraftAccessor {
    }
 
    public static float calculateCorrectYawOffset(float var0) {
-      double var1 = mc.player.getX() - mc.player.lastX;
-      double var3 = mc.player.getZ() - mc.player.lastZ;
+      double var1 = mc.player.getX() - mc.player.xo;
+      double var3 = mc.player.getZ() - mc.player.zo;
       float var5 = (float)(var1 * var1 + var3 * var3);
-      float var6 = mc.player.lastBodyYaw;
+      float var6 = mc.player.yBodyRotO;
       float var7 = var6;
       if (var5 > 0.0025000002F) {
-         var7 = (float)MathHelper.atan2(var3, var1) * 180.0F / (float) Math.PI - 90.0F;
+         var7 = (float)Mth.atan2(var3, var1) * 180.0F / (float) Math.PI - 90.0F;
       }
 
-      if (mc.player != null && mc.player.handSwingProgress > 0.0F) {
+      if (mc.player != null && mc.player.getSwingAnimation(1.0F) > 0.0F) {
          var7 = var0;
       }
 
-      float var8 = MathHelper.wrapDegrees(var0 - (var6 + MathHelper.wrapDegrees(var7 - var6) * 0.3F));
-      var8 = MathHelper.clamp(var8, -15.0F, 15.0F);
+      float var8 = Mth.wrapDegrees(var0 - (var6 + Mth.wrapDegrees(var7 - var6) * 0.3F));
+      var8 = Mth.clamp(var8, -15.0F, 15.0F);
       var6 = var0 - var8;
       if (var8 * var8 > 2500.0F) {
          var6 += var8 * 0.2F;
@@ -145,8 +144,8 @@ public final class PlayerUtil implements MinecraftAccessor {
    }
 
    public static boolean collideWith(LivingEntity var0, float var1) {
-      Box var2 = mc.player.getBoundingBox();
-      Box var3 = var0.getBoundingBox().expand((double)var1, 0.0, (double)var1);
+      AABB var2 = mc.player.getBoundingBox();
+      AABB var3 = var0.getBoundingBox().inflate((double)var1, 0.0, (double)var1);
       return var2.maxX > var3.minX
          && var2.maxY > var3.minY
          && var2.maxZ > var3.minZ
@@ -169,8 +168,8 @@ public final class PlayerUtil implements MinecraftAccessor {
       return Math.abs(var2);
    }
 
-   public static BlockHitResult raycast(Vec3d var0, Vec3d var1, ShapeType var2, Entity var3) {
-      return mc.world.raycast(new RaycastContext(var0, var1, var2, FluidHandling.NONE, var3));
+   public static BlockHitResult raycast(Vec3 var0, Vec3 var1, Block var2, Entity var3) {
+      return mc.level.clip(new ClipContext(var0, var1, var2, Fluid.NONE, var3));
    }
 
    public static RotationState getOffset(RotationState var0, float var1) {
@@ -206,7 +205,7 @@ public final class PlayerUtil implements MinecraftAccessor {
    }
 
    public static RotationState cameraAngle() {
-      return new RotationState(mc.player.getYaw(), mc.player.getPitch());
+      return new RotationState(mc.player.getYRot(), mc.player.getXRot());
    }
 
    public static float interpolate(double var0, double var2, double var4) {
@@ -217,57 +216,57 @@ public final class PlayerUtil implements MinecraftAccessor {
       return getStrictDistance(var0) < (double)var1;
    }
 
-   public static Vec3d getClosestVec(Entity var0) {
-      Vec3d var1 = mc.player.getEyePos();
+   public static Vec3 getClosestVec(Entity var0) {
+      Vec3 var1 = mc.player.getEyePosition();
       return getClosestVec(var1, var0).subtract(var1);
    }
 
-   public static Vec3d getClosestVec(Vec3d var0, Box var1) {
-      return new Vec3d(
+   public static Vec3 getClosestVec(Vec3 var0, AABB var1) {
+      return new Vec3(
          RenderMathUtils.clamp(var0.x, var1.minX, var1.maxX),
          RenderMathUtils.clamp(var0.y, var1.minY, var1.maxY),
          RenderMathUtils.clamp(var0.z, var1.minZ, var1.maxZ)
       );
    }
 
-   public static Vec3d getClosestVec(Vec3d var0, Entity var1) {
+   public static Vec3 getClosestVec(Vec3 var0, Entity var1) {
       return getClosestVec(var0, var1.getBoundingBox());
    }
 
-   public static Vec3d getVector4(LivingEntity var0) {
-      double var1 = (double)(var0.getWidth() / 2.0F);
-      double var3 = MathHelper.clamp(var0.getY() - 6.0, 0.0, (double)var0.getHeight());
-      double var5 = MathHelper.clamp(mc.player.getX() - var0.getX(), -var1, var1);
-      double var7 = MathHelper.clamp(mc.player.getZ() - var0.getZ(), -var1, var1);
-      return new Vec3d(
+   public static Vec3 getVector4(LivingEntity var0) {
+      double var1 = (double)(var0.getBbWidth() / 2.0F);
+      double var3 = Mth.clamp(var0.getY() - 6.0, 0.0, (double)var0.getBbHeight());
+      double var5 = Mth.clamp(mc.player.getX() - var0.getX(), -var1, var1);
+      double var7 = Mth.clamp(mc.player.getZ() - var0.getZ(), -var1, var1);
+      return new Vec3(
          var0.getX() - mc.player.getX() + var5,
          var0.getY() - mc.player.getY() - 0.8F,
          var0.getZ() - mc.player.getZ() + var7
       );
    }
 
-   public static Vec3d getVector3(LivingEntity var0) {
-      double var1 = MathHelper.clamp(var0.getY() - var0.getY(), 0.0, (double)var0.getHeight());
-      double var3 = MathHelper.clamp(mc.player.getX() - var0.getX(), 0.0, 0.0);
-      double var5 = MathHelper.clamp(mc.player.getZ() - var0.getZ(), 0.0, 0.0);
-      return new Vec3d(
+   public static Vec3 getVector3(LivingEntity var0) {
+      double var1 = Mth.clamp(var0.getY() - var0.getY(), 0.0, (double)var0.getBbHeight());
+      double var3 = Mth.clamp(mc.player.getX() - var0.getX(), 0.0, 0.0);
+      double var5 = Mth.clamp(mc.player.getZ() - var0.getZ(), 0.0, 0.0);
+      return new Vec3(
          var0.getX() - mc.player.getX() + var3,
          var0.getY() - mc.player.getY() - 0.8F,
          var0.getZ() - mc.player.getZ() + var5
       );
    }
 
-   public static Vec2f getVecTAKSA1(Vec3d var0) {
-      double var1 = var0.getX();
-      double var3 = var0.getY();
-      double var5 = var0.getZ();
+   public static Vec2 getVecTAKSA1(Vec3 var0) {
+      double var1 = var0.x();
+      double var3 = var0.y();
+      double var5 = var0.z();
       double var7 = var1 - mc.player.getX();
       double var9 = var3 - (mc.player.getY() + (double)mc.player.getEyeHeight(mc.player.getPose()));
       double var11 = var5 - mc.player.getZ();
       double var13 = Math.sqrt(var7 * var7 + var11 * var11);
       float var15 = (float)Math.toDegrees(Math.atan2(var11, var7)) - 90.0F;
       float var16 = (float)(-Math.toDegrees(Math.atan2(var9, var13)));
-      return new Vec2f(var15, var16);
+      return new Vec2(var15, var16);
    }
 
    public static float wrapAngleTo180(float var0) {
@@ -283,23 +282,23 @@ public final class PlayerUtil implements MinecraftAccessor {
       return var0;
    }
 
-   public static Vec3d getVector2(LivingEntity var0) {
-      double var1 = MathHelper.clamp(var0.getEyeY() - var0.getY(), 0.0, (double)var0.getHeight());
-      double var3 = MathHelper.clamp(mc.player.getX() - var0.getX(), 0.0, 0.0);
-      double var5 = MathHelper.clamp(mc.player.getZ() - var0.getZ(), 0.0, 0.0);
-      return new Vec3d(
+   public static Vec3 getVector2(LivingEntity var0) {
+      double var1 = Mth.clamp(var0.getEyeY() - var0.getY(), 0.0, (double)var0.getBbHeight());
+      double var3 = Mth.clamp(mc.player.getX() - var0.getX(), 0.0, 0.0);
+      double var5 = Mth.clamp(mc.player.getZ() - var0.getZ(), 0.0, 0.0);
+      return new Vec3(
          var0.getX() - mc.player.getX() + var3,
          var0.getY() - mc.player.getEyeY() + var1,
          var0.getZ() - mc.player.getZ() + var5
       );
    }
 
-   public static Vec3d getVector(LivingEntity var0) {
-      double var1 = (double)(var0.getWidth() / 2.0F);
-      double var3 = MathHelper.clamp(var0.getEyeY() - var0.getY(), 0.0, (double)var0.getHeight());
-      double var5 = MathHelper.clamp(mc.player.getX() - var0.getX(), -var1, var1);
-      double var7 = MathHelper.clamp(mc.player.getZ() - var0.getZ(), -var1, var1);
-      return new Vec3d(
+   public static Vec3 getVector(LivingEntity var0) {
+      double var1 = (double)(var0.getBbWidth() / 2.0F);
+      double var3 = Mth.clamp(var0.getEyeY() - var0.getY(), 0.0, (double)var0.getBbHeight());
+      double var5 = Mth.clamp(mc.player.getX() - var0.getX(), -var1, var1);
+      double var7 = Mth.clamp(mc.player.getZ() - var0.getZ(), -var1, var1);
+      return new Vec3(
          var0.getX() - mc.player.getX() + var5,
          var0.getY() - mc.player.getEyeY() + var3,
          var0.getZ() - mc.player.getZ() + var7
@@ -331,13 +330,13 @@ public final class PlayerUtil implements MinecraftAccessor {
       return Math.toRadians((double)var0);
    }
 
-   public static Vec3d getClosestTargetPoint(Vec3d var0, Entity var1, float var2) {
+   public static Vec3 getClosestTargetPoint(Vec3 var0, Entity var1, float var2) {
       if (var1 == null) {
-         return Vec3d.ZERO;
+         return Vec3.ZERO;
       } else {
-         Box var3 = var1.getBoundingBox().expand((double)(-var2));
-         Vec3d var4 = var3.getCenter();
-         Vec3d var5 = null;
+         AABB var3 = var1.getBoundingBox().inflate((double)(-var2));
+         Vec3 var4 = var3.getCenter();
+         Vec3 var5 = null;
          double var6 = Double.MAX_VALUE;
 
          for (double var8 = 0.0; var8 <= (var3.maxX - var3.minX) / 2.0; var8 += 0.1) {
@@ -349,7 +348,7 @@ public final class PlayerUtil implements MinecraftAccessor {
                            double var26 = var4.x + (double)var17 * var8;
                            double var28 = var4.y + (double)var21 * var10;
                            double var30 = var4.z + (double)var25 * var12;
-                           Vec3d var32 = new Vec3d(var26, var28, var30);
+                           Vec3 var32 = new Vec3(var26, var28, var30);
                            Vector2f var33 = calculate(var32);
                            HitResult var34 = RayTraceUtil.calculateRayTrace(6.0, var33.x, var33.y, mc.player, false);
                            if (var34 instanceof EntityHitResult) {
@@ -375,37 +374,37 @@ public final class PlayerUtil implements MinecraftAccessor {
             double var38 = RenderMathUtils.clamp(var0.x, var3.minX, var3.maxX);
             double var39 = RenderMathUtils.clamp(var0.y, var3.minY, var3.maxY);
             double var40 = RenderMathUtils.clamp(var0.z, var3.minZ, var3.maxZ);
-            return new Vec3d(var38, var39, var40);
+            return new Vec3(var38, var39, var40);
          }
       }
    }
 
-   public static Vector2f calculate(Vec3d var0) {
-      return calculate(mc.player.getEntityPos().add(0.0, mc.player.getEyeY(), 0.0), var0);
+   public static Vector2f calculate(Vec3 var0) {
+      return calculate(mc.player.position().add(0.0, mc.player.getEyeY(), 0.0), var0);
    }
 
-   public static Vector2f calculate(Vec3d var0, Vec3d var1) {
+   public static Vector2f calculate(Vec3 var0, Vec3 var1) {
       double var2 = 180.0 / Math.PI;
-      Vec3d var4 = var1.subtract(var0);
+      Vec3 var4 = var1.subtract(var0);
       double var5 = Math.hypot(var4.x, var4.z);
-      float var7 = (float)(MathHelper.atan2(var4.z, var4.x) * (180.0 / Math.PI)) - 90.0F;
-      float var8 = (float)(-(MathHelper.atan2(var4.y, var5) * (180.0 / Math.PI)));
+      float var7 = (float)(Mth.atan2(var4.z, var4.x) * (180.0 / Math.PI)) - 90.0F;
+      float var8 = (float)(-(Mth.atan2(var4.y, var5) * (180.0 / Math.PI)));
       return new Vector2f(var7, var8);
    }
 
-   public static Vec3d getClosestTargetPoint(Entity var0) {
-      float var1 = mc.getRenderTickCounter().getTickProgress(false);
-      return getClosestTargetPoint(mc.player.getCameraPosVec(var1), var0, Math.min(var0.getWidth(), var0.getHeight()) / 4.0F);
+   public static Vec3 getClosestTargetPoint(Entity var0) {
+      float var1 = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+      return getClosestTargetPoint(mc.player.getEyePosition(var1), var0, Math.min(var0.getBbWidth(), var0.getBbHeight()) / 4.0F);
    }
 
    public static Vector4f calculateRotationFromCamera(LivingEntity var0) {
-      float var1 = mc.getRenderTickCounter().getTickProgress(false);
-      Vec3d var2 = mc.player.getCameraPosVec(var1);
-      Vec3d var3 = getClosestTargetPoint(var0).subtract(var2);
-      float var4 = MathHelper.wrapDegrees((float)(Math.toDegrees(Math.atan2(var3.z, var3.x)) - 90.0));
+      float var1 = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+      Vec3 var2 = mc.player.getEyePosition(var1);
+      Vec3 var3 = getClosestTargetPoint(var0).subtract(var2);
+      float var4 = Mth.wrapDegrees((float)(Math.toDegrees(Math.atan2(var3.z, var3.x)) - 90.0));
       float var5 = (float)(-Math.toDegrees(Math.atan2(var3.y, Math.sqrt(var3.x * var3.x + var3.z * var3.z))));
-      float var6 = MathHelper.wrapDegrees(var4 - mc.player.getYaw());
-      float var7 = var5 - mc.player.getPitch();
+      float var6 = Mth.wrapDegrees(var4 - mc.player.getYRot());
+      float var7 = var5 - mc.player.getXRot();
       return new Vector4f(var4, var5, var6, var7);
    }
 

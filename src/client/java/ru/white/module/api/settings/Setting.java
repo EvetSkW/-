@@ -43,7 +43,7 @@ public class Setting<Value> implements SettingVisibility, MinecraftAccessor {
 
    public Setting<?> set(Value var1) {
       this.value = (Value)var1;
-      if (mc.world != null && mc.player != null && this.onAction != null) {
+      if (mc.level != null && mc.player != null && this.onAction != null) {
          this.onAction.run();
       }
 
@@ -87,7 +87,7 @@ public class Setting<Value> implements SettingVisibility, MinecraftAccessor {
    @Override
    public Setting<?> setVisible(Supplier<Boolean> var1) {
       this.visible = var1;
-      if (mc.world != null && mc.player != null && this.onSetVisible != null) {
+      if (mc.level != null && mc.player != null && this.onSetVisible != null) {
          this.onSetVisible.run();
       }
 

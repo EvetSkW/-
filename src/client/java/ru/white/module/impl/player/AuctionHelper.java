@@ -22,23 +22,23 @@ import java.util.Map;
 import java.util.Objects;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.screen.ingame.GenericContainerScreen;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.ItemEnchantmentsComponent;
-import net.minecraft.component.type.LoreComponent;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.screen.GenericContainerScreenHandler;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.screen.slot.Slot;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.text.Text;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.ContainerScreen;
+import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.ItemLore;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
 import org.joml.Matrix3x2fStack;
-import org.lwjgl.glfw.GLFW;
+import org.lwjgl.sdl.SDLMouse;
 import ru.white.mixin.HandledScreenAccessor;
 
 @ModuleInfoAnnotation(
@@ -99,7 +99,7 @@ public class AuctionHelper extends Module {
    private int savedItemCount = 1;
    private long savedSellPrice = 0L;
    private List<String> handEnchants = new ArrayList<>();
-   private ItemEnchantmentsComponent handEnchantComp = null;
+   private ItemEnchantments handEnchantComp = null;
    private float handDurabilityPercent = -1.0F;
    private Item savedItem = null;
    private int pagesScanned = 0;
@@ -138,28 +138,28 @@ public class AuctionHelper extends Module {
    }
 
    private void performSearch() {
-      ItemStack var1 = mc.player.getMainHandStack();
+      ItemStack var1 = mc.player.getMainHandItem();
       if (var1.isEmpty()) {
          this.actionbar("§cНет предмета!");
       } else {
-         String var2 = this.cleanItemName(var1.getName().getString());
+         String var2 = this.cleanItemName(var1.getHoverName().getString());
          if (!var2.isEmpty()) {
-            mc.player.networkHandler.sendChatCommand("ah search " + var2);
+            mc.player.connection.sendCommand("ah search " + var2);
             this.actionbar("§aПоиск: " + var2);
          }
       }
    }
 
    private void startSell() {
-      ItemStack var1 = mc.player.getMainHandStack();
+      ItemStack var1 = mc.player.getMainHandItem();
       if (var1.isEmpty()) {
          this.actionbar("§cНет предмета!");
       } else {
-         this.savedItemName = this.cleanItemName(var1.getName().getString());
+         this.savedItemName = this.cleanItemName(var1.getHoverName().getString());
          this.savedItemCount = var1.getCount();
          this.savedItem = var1.getItem();
          this.handEnchants = getEnchantNames(var1);
-         ItemEnchantmentsComponent var2 = (ItemEnchantmentsComponent)var1.get(DataComponentTypes.ENCHANTMENTS);
+         ItemEnchantments var2 = (ItemEnchantments)var1.get(DataComponents.ENCHANTMENTS);
          this.handEnchantComp = var2 != null && !var2.isEmpty() ? var2 : null;
          if (!this.savedItemName.isEmpty()) {
             if (this.hasMending(var1)) {
@@ -187,7 +187,7 @@ public class AuctionHelper extends Module {
             this.lastSetCursorX = this.lastSetCursorY = -1.0;
             this.cursorOffsetX = (double)RenderMathUtils.random(-3.2, 3.2);
             this.cursorOffsetY = (double)RenderMathUtils.random(-3.2, 3.2);
-            if (mc.currentScreen != null) {
+            if (mc.gui.screen() != null) {
                this.closeRequested = false;
                this.setState(AuctionHelper.MoluchClient.CLOSE_BEFORE_SEARCH, this.humanDelay(90.0, 220.0));
             } else {
@@ -202,7 +202,7 @@ public class AuctionHelper extends Module {
    @PriorityAnnotation
    public void onTick(CooldownTickEvent var1) {
       if (this.sellState != AuctionHelper.MoluchClient.IDLE) {
-         if (mc.player != null && mc.player.networkHandler != null) {
+         if (mc.player != null && mc.player.connection != null) {
             long var2 = 20000L + (long)this.maxPagesSetting.getValue().intValue() * 4000L;
             if (this.runStart > 0L && System.currentTimeMillis() - this.runStart > var2) {
                this.chat("§c[AH] Слишком долго, отменяю.");
@@ -212,14 +212,14 @@ public class AuctionHelper extends Module {
                   case CLOSE_BEFORE_SEARCH:
                      if (!this.closeRequested) {
                         this.closeRequested = true;
-                        mc.player.closeHandledScreen();
+                        mc.player.closeContainer();
                         this.setState(
                            AuctionHelper.MoluchClient.CLOSE_BEFORE_SEARCH, this.humanDelay(90.0, 220.0)
                         );
                         return;
                      }
 
-                     if (mc.currentScreen != null || !this.stateElapsed()) {
+                     if (mc.gui.screen() != null || !this.stateElapsed()) {
                         return;
                      }
 
@@ -229,7 +229,7 @@ public class AuctionHelper extends Module {
                      );
                      break;
                   case TYPE_SEARCH:
-                     if (mc.currentScreen != null) {
+                     if (mc.gui.screen() != null) {
                         return;
                      }
 
@@ -237,7 +237,7 @@ public class AuctionHelper extends Module {
                         return;
                      }
 
-                     mc.player.networkHandler.sendChatCommand("ah search " + this.savedItemName);
+                     mc.player.connection.sendCommand("ah search " + this.savedItemName);
                      this.setState(AuctionHelper.MoluchClient.WAIT_OPEN, 0L);
                      break;
                   case WAIT_OPEN:
@@ -247,7 +247,7 @@ public class AuctionHelper extends Module {
                         return;
                      }
 
-                     GenericContainerScreenHandler var12 = this.auctionHandler();
+                     ChestMenu var12 = this.auctionHandler();
                      if (var12 == null) {
                         return;
                      }
@@ -256,7 +256,7 @@ public class AuctionHelper extends Module {
                      this.setState(AuctionHelper.MoluchClient.SETTLE, this.readDelay(true));
                      break;
                   case SETTLE:
-                     GenericContainerScreenHandler var11 = this.auctionHandler();
+                     ChestMenu var11 = this.auctionHandler();
                      if (var11 == null) {
                         this.abortScreenGone();
                         return;
@@ -270,7 +270,7 @@ public class AuctionHelper extends Module {
                      this.setState(AuctionHelper.MoluchClient.SCAN, 0L);
                      break;
                   case SCAN:
-                     GenericContainerScreenHandler var10 = this.auctionHandler();
+                     ChestMenu var10 = this.auctionHandler();
                      if (var10 == null) {
                         this.abortScreenGone();
                         return;
@@ -280,13 +280,13 @@ public class AuctionHelper extends Module {
                      this.scanPage(var10);
                      break;
                   case PRE_NEXT:
-                     GenericContainerScreenHandler var9 = this.auctionHandler();
+                     ChestMenu var9 = this.auctionHandler();
                      if (var9 == null) {
                         this.abortScreenGone();
                         return;
                      }
 
-                     if (var9.syncId != this.trackedSyncId || this.lotHash(var9) != this.trackedLotHash) {
+                     if (var9.containerId != this.trackedSyncId || this.lotHash(var9) != this.trackedLotHash) {
                         this.rememberPage(var9);
                         this.setState(AuctionHelper.MoluchClient.SETTLE, this.readDelay(false));
                         return;
@@ -310,7 +310,7 @@ public class AuctionHelper extends Module {
                      this.setState(AuctionHelper.MoluchClient.CLICK_NEXT, 0L);
                      break;
                   case CLICK_NEXT:
-                     GenericContainerScreenHandler var8 = this.auctionHandler();
+                     ChestMenu var8 = this.auctionHandler();
                      if (var8 == null) {
                         this.abortScreenGone();
                         return;
@@ -322,7 +322,7 @@ public class AuctionHelper extends Module {
                         return;
                      }
 
-                     this.clickedSyncId = var8.syncId;
+                     this.clickedSyncId = var8.containerId;
                      this.clickedLotHash = this.lotHash(var8);
                      this.clickedFullHash = this.containerHash(var8);
                      this.lastClickAt = System.currentTimeMillis();
@@ -331,7 +331,7 @@ public class AuctionHelper extends Module {
                      this.setState(AuctionHelper.MoluchClient.AWAIT_PAGE, 0L);
                      break;
                   case AWAIT_PAGE:
-                     GenericContainerScreenHandler var7 = this.auctionHandler();
+                     ChestMenu var7 = this.auctionHandler();
                      if (var7 == null) {
                         if (this.elapsed() > 3500L) {
                            this.abortScreenGone();
@@ -340,7 +340,7 @@ public class AuctionHelper extends Module {
                         return;
                      }
 
-                     boolean var5 = var7.syncId != this.clickedSyncId || this.lotHash(var7) != this.clickedLotHash;
+                     boolean var5 = var7.containerId != this.clickedSyncId || this.lotHash(var7) != this.clickedLotHash;
                      boolean var6 = var5 || this.containerHash(var7) != this.clickedFullHash;
                      if (var5 || var6 && this.elapsed() > 700L) {
                         this.rememberPage(var7);
@@ -360,7 +360,7 @@ public class AuctionHelper extends Module {
 
                      return;
                   case LONG_PAUSE:
-                     GenericContainerScreenHandler var4 = this.auctionHandler();
+                     ChestMenu var4 = this.auctionHandler();
                      if (var4 == null) {
                         this.abortScreenGone();
                         return;
@@ -376,12 +376,12 @@ public class AuctionHelper extends Module {
                   case CLOSE_AFTER_SCAN:
                      if (!this.closeRequested) {
                         this.closeRequested = true;
-                        mc.player.closeHandledScreen();
+                        mc.player.closeContainer();
                         this.setState(AuctionHelper.MoluchClient.CLOSE_AFTER_SCAN, this.humanDelay(140.0, 380.0));
                         return;
                      }
 
-                     if (mc.currentScreen != null || !this.stateElapsed()) {
+                     if (mc.gui.screen() != null || !this.stateElapsed()) {
                         return;
                      }
 
@@ -395,7 +395,7 @@ public class AuctionHelper extends Module {
                      );
                      break;
                   case TYPE_SELL:
-                     if (mc.currentScreen != null) {
+                     if (mc.gui.screen() != null) {
                         return;
                      }
 
@@ -404,7 +404,7 @@ public class AuctionHelper extends Module {
                      }
 
                      if (this.savedSellPrice > 0L) {
-                        mc.player.networkHandler.sendChatCommand("ah sell " + this.savedSellPrice);
+                        mc.player.connection.sendCommand("ah sell " + this.savedSellPrice);
                      }
 
                      this.resetState();
@@ -419,8 +419,8 @@ public class AuctionHelper extends Module {
       }
    }
 
-   private void scanPage(GenericContainerScreenHandler var1) {
-      int var2 = var1.getRows() * 9;
+   private void scanPage(ChestMenu var1) {
+      int var2 = var1.getRowCount() * 9;
       long var3 = Long.MAX_VALUE;
       int var5 = 0;
       float var6 = Float.MAX_VALUE;
@@ -429,15 +429,15 @@ public class AuctionHelper extends Module {
       for (int var9 = 0; var9 < var2; var9++) {
          Slot var10 = var1.getSlot(var9);
          int var11 = getPrice(var10);
-         if (var11 > 0 && (this.savedItem == null || var10.getStack().getItem() == this.savedItem)) {
+         if (var11 > 0 && (this.savedItem == null || var10.getItem().getItem() == this.savedItem)) {
             if (this.handEnchantComp != null) {
-               ItemEnchantmentsComponent var12 = (ItemEnchantmentsComponent)var10.getStack().get(DataComponentTypes.ENCHANTMENTS);
+               ItemEnchantments var12 = (ItemEnchantments)var10.getItem().get(DataComponents.ENCHANTMENTS);
                if (!this.enchantCompMatch(this.handEnchantComp, var12)) {
                   continue;
                }
             } else if (!this.handEnchants.isEmpty()) {
                try {
-                  if (!this.enchantsMatch(this.handEnchants, getEnchantNames(var10.getStack()))) {
+                  if (!this.enchantsMatch(this.handEnchants, getEnchantNames(var10.getItem()))) {
                      continue;
                   }
                } catch (Exception var16) {
@@ -445,9 +445,9 @@ public class AuctionHelper extends Module {
                }
             }
 
-            long var20 = (long)var11 / (long)Math.max(var10.getStack().getCount(), 1);
+            long var20 = (long)var11 / (long)Math.max(var10.getItem().getCount(), 1);
             if (this.handDurabilityPercent >= 0.0F) {
-               float var14 = this.getDurabilityPercent(var10.getStack());
+               float var14 = this.getDurabilityPercent(var10.getItem());
                float var15 = Math.abs(var14 - this.handDurabilityPercent);
                if (var15 < var6 || var15 == var6 && var20 < var7) {
                   var6 = var15;
@@ -503,31 +503,31 @@ public class AuctionHelper extends Module {
    }
 
    private void clickSlot(Slot var1) {
-      GenericContainerScreen var2 = this.auctionScreen();
+      ContainerScreen var2 = this.auctionScreen();
       if (var2 != null) {
          if (this.vanillaClick.getValue()) {
             try {
-               ((HandledScreenAccessor)var2).invokeMouseClick(var1, var1.id, 0, SlotActionType.PICKUP);
+               ((HandledScreenAccessor)var2).invokeMouseClick(var1, var1.index, 0, ContainerInput.PICKUP);
                return;
             } catch (Throwable var4) {
             }
          }
 
-         mc.interactionManager
-            .clickSlot(((GenericContainerScreenHandler)var2.getScreenHandler()).syncId, var1.id, 0, SlotActionType.PICKUP, mc.player);
+         mc.gameMode
+            .handleContainerInput(((ChestMenu)var2.getMenu()).containerId, var1.index, 0, ContainerInput.PICKUP, mc.player);
       }
    }
 
    private void aimCursor(Slot var1) {
       if (this.moveCursor.getValue() && !this.cursorControlLost) {
-         if (mc.mouse != null && mc.getWindow() != null && mc.isWindowFocused()) {
-            GenericContainerScreen var2 = this.auctionScreen();
+         if (mc.mouseHandler != null && mc.getWindow() != null && mc.isWindowActive()) {
+            ContainerScreen var2 = this.auctionScreen();
             if (var2 != null) {
-               double var3 = mc.mouse.getX();
-               double var5 = mc.mouse.getY();
+               double var3 = mc.mouseHandler.xpos();
+               double var5 = mc.mouseHandler.ypos();
                if (!(this.lastSetCursorX >= 0.0) || !(Math.abs(var3 - this.lastSetCursorX) > 8.0) && !(Math.abs(var5 - this.lastSetCursorY) > 8.0)) {
                   HandledScreenAccessor var7 = (HandledScreenAccessor)var2;
-                  int var8 = mc.getWindow().getScaleFactor();
+                  int var8 = mc.getWindow().getGuiScale();
                   double var9 = ((double)(var7.getScreenX() + var1.x + 8) + this.cursorOffsetX) * (double)var8;
                   double var11 = ((double)(var7.getScreenY() + var1.y + 8) + this.cursorOffsetY) * (double)var8;
                   double var13 = var9 - var3;
@@ -536,7 +536,7 @@ public class AuctionHelper extends Module {
                      double var17 = (double)RenderMathUtils.random(0.32, 0.55);
                      double var19 = var3 + var13 * var17 + (double)RenderMathUtils.random(-0.8, 0.8);
                      double var21 = var5 + var15 * var17 + (double)RenderMathUtils.random(-0.8, 0.8);
-                     GLFW.glfwSetCursorPos(mc.getWindow().getHandle(), var19, var21);
+                     SDLMouse.SDL_WarpMouseInWindow(mc.getWindow().handle(), (float)var19, (float)var21);
                      this.lastSetCursorX = var19;
                      this.lastSetCursorY = var21;
                   }
@@ -603,30 +603,30 @@ public class AuctionHelper extends Module {
       return this.humanDelay(var4 * 0.75, var4 * 1.3) + this.humanDelay(110.0, 340.0);
    }
 
-   private GenericContainerScreen auctionScreen() {
-      return mc.currentScreen instanceof GenericContainerScreen var1 ? var1 : null;
+   private ContainerScreen auctionScreen() {
+      return mc.gui.screen() instanceof ContainerScreen var1 ? var1 : null;
    }
 
-   private GenericContainerScreenHandler auctionHandler() {
-      GenericContainerScreen var1 = this.auctionScreen();
-      return var1 == null ? null : (GenericContainerScreenHandler)var1.getScreenHandler();
+   private ChestMenu auctionHandler() {
+      ContainerScreen var1 = this.auctionScreen();
+      return var1 == null ? null : (ChestMenu)var1.getMenu();
    }
 
-   private void rememberPage(GenericContainerScreenHandler var1) {
-      this.trackedSyncId = var1.syncId;
+   private void rememberPage(ChestMenu var1) {
+      this.trackedSyncId = var1.containerId;
       this.trackedLotHash = this.lotHash(var1);
       this.trackedFullHash = this.containerHash(var1);
    }
 
-   private int lotHash(GenericContainerScreenHandler var1) {
-      int var2 = var1.getRows() * 9;
+   private int lotHash(ChestMenu var1) {
+      int var2 = var1.getRowCount() * 9;
       int var3 = 1;
 
       for (int var4 = 0; var4 < var2; var4++) {
          Slot var5 = var1.getSlot(var4);
          int var6 = getPrice(var5);
          if (var6 > 0) {
-            ItemStack var7 = var5.getStack();
+            ItemStack var7 = var5.getItem();
             var3 = var3 * 31 + Objects.hash(var4, var7.getItem(), var7.getCount(), var6);
          }
       }
@@ -634,13 +634,13 @@ public class AuctionHelper extends Module {
       return var3;
    }
 
-   private int containerHash(GenericContainerScreenHandler var1) {
-      int var2 = var1.getRows() * 9;
+   private int containerHash(ChestMenu var1) {
+      int var2 = var1.getRowCount() * 9;
       int var3 = 1;
 
       for (int var4 = 0; var4 < var2; var4++) {
          Slot var5 = var1.getSlot(var4);
-         ItemStack var6 = var5.getStack();
+         ItemStack var6 = var5.getItem();
          int var7 = var6.isEmpty() ? 0 : Objects.hash(var6.getItem(), var6.getCount(), getPrice(var5));
          var3 = var3 * 31 + var7;
       }
@@ -660,56 +660,56 @@ public class AuctionHelper extends Module {
          : false;
    }
 
-   public void prepareLotAnimation(Screen var1, ScreenHandler var2) {
+   public void prepareLotAnimation(Screen var1, AbstractContainerMenu var2) {
       if (this.animScreen != var1) {
          this.animScreen = var1;
          this.lotSignatures.clear();
          this.lotChangedAt.clear();
-         this.animContainerSlots = var2 instanceof GenericContainerScreenHandler var3 ? var3.getRows() * 9 : 0;
+         this.animContainerSlots = var2 instanceof ChestMenu var3 ? var3.getRowCount() * 9 : 0;
       }
    }
 
    public Float lotProgress(Slot var1) {
-      if (this.animContainerSlots > 0 && var1.id < this.animContainerSlots) {
-         ItemStack var2 = var1.getStack();
+      if (this.animContainerSlots > 0 && var1.index < this.animContainerSlots) {
+         ItemStack var2 = var1.getItem();
          int var3 = var2.isEmpty() ? 0 : Objects.hash(var2.getItem(), var2.getCount());
-         Integer var4 = this.lotSignatures.get(var1.id);
+         Integer var4 = this.lotSignatures.get(var1.index);
          long var5 = System.currentTimeMillis();
          if (var4 == null || var4 != var3) {
-            this.lotSignatures.put(var1.id, var3);
-            this.lotChangedAt.put(var1.id, var5);
+            this.lotSignatures.put(var1.index, var3);
+            this.lotChangedAt.put(var1.index, var5);
          }
 
          if (var2.isEmpty()) {
             return null;
          } else {
-            long var7 = this.lotChangedAt.getOrDefault(var1.id, var5);
-            long var9 = (long)(var1.id / 9 + var1.id % 9) * 14L;
+            long var7 = this.lotChangedAt.getOrDefault(var1.index, var5);
+            long var9 = (long)(var1.index / 9 + var1.index % 9) * 14L;
             float var11 = (float)(var5 - var7 - var9) / 280.0F;
-            return MathHelper.clamp(var11, 0.0F, 1.0F);
+            return Mth.clamp(var11, 0.0F, 1.0F);
          }
       } else {
          return null;
       }
    }
 
-   public void drawAnimatedLot(DrawContext var1, Slot var2, int var3, float var4) {
+   public void drawAnimatedLot(GuiGraphicsExtractor var1, Slot var2, int var3, float var4) {
       float var5 = 1.0F - (1.0F - var4) * (1.0F - var4) * (1.0F - var4);
       float var6 = 1.0F - var5;
-      ItemStack var7 = var2.getStack();
+      ItemStack var7 = var2.getItem();
       int var8 = var2.x;
       int var9 = var2.y;
       float var10 = (float)var8 + 8.0F;
       float var11 = (float)var9 + 8.0F;
-      Matrix3x2fStack var12 = var1.getMatrices();
+      Matrix3x2fStack var12 = var1.pose();
       var12.pushMatrix();
       var12.translate(var10 + var6 * var6 * 16.0F, var11 - var6 * 5.0F);
       var12.rotate(var6 * 0.5F);
       var12.scale(0.55F + 0.45F * var5, 0.55F + 0.45F * var5);
       var12.translate(-var10, -var11);
-      var1.drawItem(var7, var8, var9);
+      var1.item(var7, var8, var9);
       var12.popMatrix();
-      var1.drawStackOverlay(mc.textRenderer, var7, var8, var9);
+      var1.itemDecorations(mc.font, var7, var8, var9);
       int var13 = (int)((1.0F - var5) * 130.0F);
       if (var13 > 4) {
          var1.fill(var8, var9, var8 + 16, var9 + 16, var13 << 24);
@@ -720,7 +720,7 @@ public class AuctionHelper extends Module {
       }
    }
 
-   public void renderSlot(DrawContext var1, Slot var2, int var3) {
+   public void renderSlot(GuiGraphicsExtractor var1, Slot var2, int var3) {
       int var4 = switch (var3) {
          case 1 -> 1616248661;
          case 2 -> 1627389781;
@@ -742,14 +742,14 @@ public class AuctionHelper extends Module {
    }
 
    public static int getPrice(Slot var0) {
-      if (!var0.hasStack()) {
+      if (!var0.hasItem()) {
          return 0;
       } else {
-         LoreComponent var1 = (LoreComponent)var0.getStack().getComponents().get(DataComponentTypes.LORE);
+         ItemLore var1 = (ItemLore)var0.getItem().getComponents().get(DataComponents.LORE);
          if (var1 == null) {
             return 0;
          } else {
-            for (Text var3 : var1.lines()) {
+            for (Component var3 : var1.lines()) {
                String var4 = var3.getString();
                if (var4.contains("$") || var4.toLowerCase().contains("цена")) {
                   String var5 = var4.replaceAll("[^0-9]", "");
@@ -827,11 +827,11 @@ public class AuctionHelper extends Module {
    public static List<String> getEnchantNames(ItemStack var0) {
       ArrayList var1 = new ArrayList();
       if (var0 != null && !var0.isEmpty()) {
-         LoreComponent var2 = (LoreComponent)var0.getComponents().get(DataComponentTypes.LORE);
+         ItemLore var2 = (ItemLore)var0.getComponents().get(DataComponents.LORE);
          if (var2 == null) {
             return var1;
          } else {
-            for (Text var4 : var2.lines()) {
+            for (Component var4 : var2.lines()) {
                String var5 = var4.getString().trim();
                if (!var5.isEmpty()
                   && !var5.contains("$")
@@ -883,9 +883,9 @@ public class AuctionHelper extends Module {
          || var0.contains("Книга");
    }
 
-   private boolean enchantCompMatch(ItemEnchantmentsComponent var1, ItemEnchantmentsComponent var2) {
+   private boolean enchantCompMatch(ItemEnchantments var1, ItemEnchantments var2) {
       if (var2 != null && !var2.isEmpty()) {
-         for (RegistryEntry var4 : var1.getEnchantments()) {
+         for (Holder var4 : var1.keySet()) {
             if (var1.getLevel(var4) != var2.getLevel(var4)) {
                return false;
             }
@@ -998,24 +998,24 @@ public class AuctionHelper extends Module {
    }
 
    private float getDurabilityPercent(ItemStack var1) {
-      Integer var2 = (Integer)var1.get(DataComponentTypes.DAMAGE);
-      Integer var3 = (Integer)var1.get(DataComponentTypes.MAX_DAMAGE);
+      Integer var2 = (Integer)var1.get(DataComponents.DAMAGE);
+      Integer var3 = (Integer)var1.get(DataComponents.MAX_DAMAGE);
       return var2 != null && var3 != null && var3 != 0 ? (float)(var3 - var2) / (float)var3.intValue() : 1.0F;
    }
 
    private boolean hasMending(ItemStack var1) {
-      ItemEnchantmentsComponent var2 = (ItemEnchantmentsComponent)var1.get(DataComponentTypes.ENCHANTMENTS);
+      ItemEnchantments var2 = (ItemEnchantments)var1.get(DataComponents.ENCHANTMENTS);
       if (var2 != null && !var2.isEmpty()) {
-         for (RegistryEntry var4 : var2.getEnchantments()) {
-            if (var4.getIdAsString().contains("mending")) {
+         for (Holder var4 : var2.keySet()) {
+            if (var4.getRegisteredName().contains("mending")) {
                return true;
             }
          }
       }
 
-      LoreComponent var6 = (LoreComponent)var1.getComponents().get(DataComponentTypes.LORE);
+      ItemLore var6 = (ItemLore)var1.getComponents().get(DataComponents.LORE);
       if (var6 != null) {
-         for (Text var5 : var6.lines()) {
+         for (Component var5 : var6.lines()) {
             if (var5.getString().contains("Починка")) {
                return true;
             }
@@ -1025,14 +1025,14 @@ public class AuctionHelper extends Module {
       return false;
    }
 
-   private Slot findNextPageSlot(GenericContainerScreenHandler var1) {
-      int var2 = var1.getRows() * 9;
+   private Slot findNextPageSlot(ChestMenu var1) {
+      int var2 = var1.getRowCount() * 9;
       int var3 = Math.max(0, var2 - 9);
 
       for (int var4 = var3; var4 < var2; var4++) {
          Slot var5 = var1.getSlot(var4);
-         if (var5.hasStack()) {
-            String var6 = var5.getStack().getName().getString().replaceAll("§.", "");
+         if (var5.hasItem()) {
+            String var6 = var5.getItem().getHoverName().getString().replaceAll("§.", "");
             if (var6.contains("Следующая страница")) {
                return var5;
             }

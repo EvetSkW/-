@@ -2,10 +2,11 @@ package ru.white.utils.render;
 
 import ru.white.MoluchClient;
 
-import com.mojang.blaze3d.buffers.GpuBufferSlice;
-import com.mojang.blaze3d.systems.CommandEncoder;
-import com.mojang.blaze3d.systems.RenderPass;
+import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
+import com.mojang.renderpearl.api.commands.CommandEncoder;
+import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
+import java.util.Optional;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -13,7 +14,7 @@ import java.util.OptionalDouble;
 import java.util.OptionalInt;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
@@ -25,12 +26,34 @@ public final class RenderBatchManager {
    private static final Matrix4f TEXTURE_MATRIX = new Matrix4f();
    private static final ArrayList<RenderBatchManager.MoluchClient> active = new ArrayList<>(8);
    private static boolean enabled = false;
+   private static int[] scissor;
 
    private RenderBatchManager() {
    }
 
    public static boolean isEnabled() {
       return enabled;
+   }
+
+   public static void setScissor(int var0, int var1, int var2, int var3) {
+      scissor = new int[]{var0, var1, var2, var3};
+   }
+
+   public static void clearScissor() {
+      scissor = null;
+   }
+
+   private static boolean applyScissor(RenderPass var0) {
+      if (scissor == null) {
+         var0.disableScissor();
+         return true;
+      }
+      if (scissor[2] <= 0 || scissor[3] <= 0) {
+         var0.disableScissor();
+         return false;
+      }
+      var0.enableScissor(scissor[0], scissor[1], scissor[2], scissor[3]);
+      return true;
    }
 
    public static void setEnabled(boolean var0) {
@@ -56,8 +79,8 @@ public final class RenderBatchManager {
          );
          active.clear();
          Arrays.sort(var0, Comparator.comparingInt(RenderBatchManager.MoluchClient::batchLayer));
-         MinecraftClient var1 = MinecraftClient.getInstance();
-         if (var1 != null && var1.getFramebuffer() != null) {
+         Minecraft var1 = Minecraft.getInstance();
+         if (var1 != null && var1.gameRenderer.mainRenderTarget() != null) {
             CommandEncoder var21 = RenderSystem.getDevice().createCommandEncoder();
 
             for (RenderBatchManager.MoluchClient var6 : var0) {
@@ -70,7 +93,7 @@ public final class RenderBatchManager {
             try {
                var17 = true;
                RenderPass var25 = var21.createRenderPass(
-                  () -> "client:2d_batch", var1.getFramebuffer().getColorAttachmentView(), OptionalInt.empty(), var1.getFramebuffer().getDepthAttachmentView(), OptionalDouble.empty()
+                  () -> "client:2d_batch", var1.gameRenderer.mainRenderTarget().getColorTextureView(), Optional.empty(), var1.gameRenderer.mainRenderTarget().getDepthTextureView(), OptionalDouble.empty()
                );
 
                try {
@@ -78,7 +101,9 @@ public final class RenderBatchManager {
                   var25.setUniform("DynamicTransforms", var23);
 
                   for (RenderBatchManager.MoluchClient var8 : var0) {
-                     var8.drawBatch(var25);
+                     if (applyScissor(var25)) {
+                        var8.drawBatch(var25);
+                     }
                   }
                } catch (Throwable var19) {
                   if (var25 != null) {
@@ -122,8 +147,8 @@ public final class RenderBatchManager {
    }
 
    public static void drawImmediate(RenderBatchManager.MoluchClient var0, boolean var1) {
-      MinecraftClient var2 = MinecraftClient.getInstance();
-      if (var2 != null && var2.getFramebuffer() != null) {
+      Minecraft var2 = Minecraft.getInstance();
+      if (var2 != null && var2.gameRenderer.mainRenderTarget() != null) {
          CommandEncoder var3 = RenderSystem.getDevice().createCommandEncoder();
          if (var1) {
             var0.uploadBatch(var3);
@@ -133,13 +158,15 @@ public final class RenderBatchManager {
 
          try {
             RenderPass var5 = var3.createRenderPass(
-               () -> "client:2d_immediate", var2.getFramebuffer().getColorAttachmentView(), OptionalInt.empty(), var2.getFramebuffer().getDepthAttachmentView(), OptionalDouble.empty()
+               () -> "client:2d_immediate", var2.gameRenderer.mainRenderTarget().getColorTextureView(), Optional.empty(), var2.gameRenderer.mainRenderTarget().getDepthTextureView(), OptionalDouble.empty()
             );
 
             try {
                RenderSystem.bindDefaultUniforms(var5);
                var5.setUniform("DynamicTransforms", var4);
-               var0.drawBatch(var5);
+               if (applyScissor(var5)) {
+                  var0.drawBatch(var5);
+               }
             } catch (Throwable var13) {
                if (var5 != null) {
                   try {
@@ -164,7 +191,7 @@ public final class RenderBatchManager {
    }
 
    private static GpuBufferSlice writeDynamicTransforms() {
-      return RenderSystem.getDynamicUniforms().write(RenderSystem.getModelViewMatrix(), COLOR_MODULATOR, MODEL_OFFSET, TEXTURE_MATRIX);
+      return RenderSystem.getDynamicUniforms().writeTransform(RenderSystem.getModelViewMatrixCopy(), COLOR_MODULATOR, MODEL_OFFSET, TEXTURE_MATRIX);
    }
 
    @Environment(EnvType.CLIENT)

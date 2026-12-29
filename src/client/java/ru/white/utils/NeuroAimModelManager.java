@@ -25,14 +25,14 @@ import java.util.UUID;
 import java.util.stream.Stream;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.network.OtherClientPlayerEntity;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.util.Hand;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.player.RemotePlayer;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 @Environment(EnvType.CLIENT)
 public class NeuroAimModelManager implements MinecraftAccessor {
@@ -40,8 +40,8 @@ public class NeuroAimModelManager implements MinecraftAccessor {
    private final Map<String, NeuroAimModel> models = new LinkedHashMap<>();
    private NeuroAimModel current;
    private boolean recording;
-   private OtherClientPlayerEntity dummy;
-   private Vec3d dummyCenter;
+   private RemotePlayer dummy;
+   private Vec3 dummyCenter;
    private boolean spawnedDummy;
    private final List<double[]> recX = new ArrayList<>();
    private final List<double[]> recY = new ArrayList<>();
@@ -183,13 +183,13 @@ public class NeuroAimModelManager implements MinecraftAccessor {
    public void startTrain() {
       if (this.current == null) {
          ChatMessageUtils.addChatMessage("§cСначала создай/выбери модель: §f.neuro create <имя>");
-      } else if (mc.player != null && mc.world != null) {
+      } else if (mc.player != null && mc.level != null) {
          if (this.recording) {
             ChatMessageUtils.addChatMessage("§7Тренировка уже идет. §f.neuro stop §7чтобы закончить");
          } else {
             if (FakePlayerModule.fakePlayer != null && FakePlayerModule.fakePlayer.isAlive()) {
                this.dummy = FakePlayerModule.fakePlayer;
-               this.dummyCenter = this.dummy.getEntityPos();
+               this.dummyCenter = this.dummy.position();
                this.spawnedDummy = false;
             } else {
                this.spawnDummy();
@@ -269,20 +269,21 @@ public class NeuroAimModelManager implements MinecraftAccessor {
       double var1 = Math.toRadians((double)RotationState.cameraYaw());
       double var3 = -Math.sin(var1) * 3.5;
       double var5 = Math.cos(var1) * 3.5;
-      this.dummyCenter = new Vec3d(mc.player.getX() + var3, mc.player.getY(), mc.player.getZ() + var5);
+      this.dummyCenter = new Vec3(mc.player.getX() + var3, mc.player.getY(), mc.player.getZ() + var5);
       this.spawnedDummy = true;
       GameProfile var7 = new GameProfile(UUID.fromString("32d0a964-137a-2c03-7cc9-df6700000001"), "NEURO_DUMMY");
-      this.dummy = new OtherClientPlayerEntity(mc.world, var7);
-      this.dummy.refreshPositionAndAngles(this.dummyCenter.x, this.dummyCenter.y, this.dummyCenter.z, 0.0F, 0.0F);
-      this.dummy.equipStack(EquipmentSlot.HEAD, new ItemStack(Items.NETHERITE_HELMET));
-      this.dummy.equipStack(EquipmentSlot.CHEST, new ItemStack(Items.NETHERITE_CHESTPLATE));
-      this.dummy.equipStack(EquipmentSlot.LEGS, new ItemStack(Items.NETHERITE_LEGGINGS));
-      this.dummy.equipStack(EquipmentSlot.FEET, new ItemStack(Items.NETHERITE_BOOTS));
-      this.dummy.setStackInHand(Hand.MAIN_HAND, new ItemStack(Items.NETHERITE_SWORD));
-      this.dummy.setStackInHand(Hand.OFF_HAND, new ItemStack(Items.TOTEM_OF_UNDYING));
+      this.dummy = new RemotePlayer(mc.level, var7);
+      this.dummy.setId(ClientEntityUtils.nextId(mc.level));
+      this.dummy.snapTo(this.dummyCenter.x, this.dummyCenter.y, this.dummyCenter.z, 0.0F, 0.0F);
+      this.dummy.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.NETHERITE_HELMET));
+      this.dummy.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.NETHERITE_CHESTPLATE));
+      this.dummy.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.NETHERITE_LEGGINGS));
+      this.dummy.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.NETHERITE_BOOTS));
+      this.dummy.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.NETHERITE_SWORD));
+      this.dummy.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.TOTEM_OF_UNDYING));
       this.dummy.setHealth(20.0F);
-      this.dummy.setGlowing(true);
-      mc.world.addEntity(this.dummy);
+      this.dummy.setGlowingTag(true);
+      mc.level.addEntity(this.dummy);
    }
 
    private void removeDummy() {
@@ -303,7 +304,7 @@ public class NeuroAimModelManager implements MinecraftAccessor {
 
    @PriorityAnnotation
    public void onDisplay(RenderContextEvent var1) {
-      if (this.recording && !mc.options.hudHidden) {
+      if (this.recording && !mc.gui.hud.isHidden()) {
          String var2 = this.getRecordingDuration();
          float var3 = 6.0F;
          float var4 = 8.0F;
@@ -313,8 +314,8 @@ public class NeuroAimModelManager implements MinecraftAccessor {
             + FontRegistry.sf_medium.getWidth(var2, var4);
          float var7 = var6 + 18.0F;
          float var8 = 22.0F;
-         float var9 = ((float)mc.getWindow().getScaledWidth() - var7) / 2.0F;
-         float var10 = (float)mc.getWindow().getScaledHeight() - 72.0F;
+         float var9 = ((float)mc.getWindow().getGuiScaledWidth() - var7) / 2.0F;
+         float var10 = (float)mc.getWindow().getGuiScaledHeight() - 72.0F;
          RenderUtils.glow(
             var9 + 2.0F, var10 + 2.0F, var7 - 4.0F, var8 - 4.0F, ColorUtils.getColor(0, 0.28F), 8.0F, 8.0F, 0.5F
          );
@@ -347,7 +348,7 @@ public class NeuroAimModelManager implements MinecraftAccessor {
             this.frameLastPitch = var13;
             this.frameInit = true;
          } else {
-            float var14 = MathHelper.wrapDegrees(var12 - this.frameLastYaw);
+            float var14 = Mth.wrapDegrees(var12 - this.frameLastYaw);
             float var15 = var13 - this.frameLastPitch;
             float var16 = (float)Math.hypot((double)var14, (double)var15);
             this.framePath += var16;
@@ -361,40 +362,40 @@ public class NeuroAimModelManager implements MinecraftAccessor {
 
    @PriorityAnnotation
    public void onTick(CooldownTickEvent var1) {
-      if (this.recording && mc.player != null && mc.world != null && this.dummy != null && this.dummyCenter != null) {
-         if (mc.currentScreen == null && mc.isWindowFocused()) {
+      if (this.recording && mc.player != null && mc.level != null && this.dummy != null && this.dummyCenter != null) {
+         if (mc.gui.screen() == null && mc.isWindowActive()) {
             long var2 = System.currentTimeMillis() - this.trainStart;
             double var4 = (double)var2 / 650.0;
             double var6 = Math.cos(var4) * 1.8;
             double var8 = Math.sin(var4 * 0.8) * 1.4;
             double var10 = Math.sin((double)var2 / 500.0) * 0.7;
             if (this.spawnedDummy) {
-               this.dummy.refreshPositionAndAngles(this.dummyCenter.x + var6, this.dummyCenter.y + var10, this.dummyCenter.z + var8, 0.0F, 0.0F);
+               this.dummy.snapTo(this.dummyCenter.x + var6, this.dummyCenter.y + var10, this.dummyCenter.z + var8, 0.0F, 0.0F);
             }
 
             this.dummy.setHealth(20.0F);
             float var12 = RotationState.cameraYaw();
             float var13 = RotationState.cameraPitch();
-            Vec3d var14 = this.dummy.getBoundingBox().getCenter().subtract(mc.player.getEyePos());
+            Vec3 var14 = this.dummy.getBoundingBox().getCenter().subtract(mc.player.getEyePosition());
             float var15 = yawTo(var14);
             float var16 = pitchTo(var14);
-            Vec3d var17 = this.currentHitPoint(this.dummy, var12, var13);
+            Vec3 var17 = this.currentHitPoint(this.dummy, var12, var13);
             float[] var18 = normalizeHitPoint(this.dummy.getBoundingBox(), var17);
             this.lastHitX = var18[0];
             this.lastHitY = var18[1];
             this.lastHitZ = var18[2];
-            Vec3d var19 = var17.subtract(mc.player.getEyePos());
+            Vec3 var19 = var17.subtract(mc.player.getEyePosition());
             float var20 = yawTo(var19);
             float var21 = pitchTo(var19);
-            float var22 = MathHelper.wrapDegrees(var15 - this.lastYaw);
+            float var22 = Mth.wrapDegrees(var15 - this.lastYaw);
             float var23 = var16 - this.lastPitch;
-            float var24 = MathHelper.wrapDegrees(var20 - this.lastYaw);
+            float var24 = Mth.wrapDegrees(var20 - this.lastYaw);
             float var25 = var21 - this.lastPitch;
-            float var26 = MathHelper.wrapDegrees(var12 - this.lastYaw);
+            float var26 = Mth.wrapDegrees(var12 - this.lastYaw);
             float var27 = var13 - this.lastPitch;
-            float var28 = MathHelper.wrapDegrees(var12 - var20);
+            float var28 = Mth.wrapDegrees(var12 - var20);
             float var29 = var13 - var21;
-            float var30 = (float)mc.player.getEyePos().distanceTo(var17);
+            float var30 = (float)mc.player.getEyePosition().distanceTo(var17);
             this.emaYawSpeed = this.emaYawSpeed + (Math.abs(var26) - this.emaYawSpeed) * 0.45F;
             this.emaPitchSpeed = this.emaPitchSpeed + (Math.abs(var27) - this.emaPitchSpeed) * 0.45F;
             float var31 = var26 - this.emaSignedYaw;
@@ -410,8 +411,8 @@ public class NeuroAimModelManager implements MinecraftAccessor {
 
             this.recTraj.add(new float[]{var22, var23, var26, var27, (float)Math.min(this.attackTicksAgo, 60)});
             float var33 = (float)Math.hypot((double)var26, (double)var27);
-            float var34 = this.framePath < 0.02F ? 1.0F : MathHelper.clamp(var33 / this.framePath, 0.0F, 1.0F);
-            float var35 = this.frameCount <= 0 ? 0.0F : MathHelper.clamp(this.framePeak * (float)this.frameCount / 90.0F, 0.0F, 1.0F);
+            float var34 = this.framePath < 0.02F ? 1.0F : Mth.clamp(var33 / this.framePath, 0.0F, 1.0F);
+            float var35 = this.frameCount <= 0 ? 0.0F : Mth.clamp(this.framePeak * (float)this.frameCount / 90.0F, 0.0F, 1.0F);
             this.framePath = 0.0F;
             this.framePeak = 0.0F;
             this.frameCount = 0;
@@ -435,8 +436,8 @@ public class NeuroAimModelManager implements MinecraftAccessor {
             this.recY
                .add(
                   new double[]{
-                     (double)(MathHelper.clamp(this.emaYawSpeed, 0.0F, 180.0F) / 180.0F),
-                     (double)(MathHelper.clamp(this.emaPitchSpeed, 0.0F, 120.0F) / 120.0F),
+                     (double)(Mth.clamp(this.emaYawSpeed, 0.0F, 180.0F) / 180.0F),
+                     (double)(Mth.clamp(this.emaPitchSpeed, 0.0F, 120.0F) / 120.0F),
                      (double)this.lastHitX,
                      (double)this.lastHitY,
                      (double)this.lastHitZ,
@@ -472,23 +473,23 @@ public class NeuroAimModelManager implements MinecraftAccessor {
       }
    }
 
-   private Vec3d currentHitPoint(OtherClientPlayerEntity var1, float var2, float var3) {
-      Vec3d var4 = mc.player.getEyePos();
-      Vec3d var5 = var4.add(rotationVector(var2, var3).multiply(8.0));
-      Optional var6 = var1.getBoundingBox().raycast(var4, var5);
+   private Vec3 currentHitPoint(RemotePlayer var1, float var2, float var3) {
+      Vec3 var4 = mc.player.getEyePosition();
+      Vec3 var5 = var4.add(rotationVector(var2, var3).scale(8.0));
+      Optional var6 = var1.getBoundingBox().clip(var4, var5);
       if (var6.isPresent()) {
-         return (Vec3d)var6.get();
+         return (Vec3)var6.get();
       } else {
-         Box var7 = var1.getBoundingBox();
-         return new Vec3d(
-            MathHelper.lerp((double)this.lastHitX, var7.minX, var7.maxX),
-            MathHelper.lerp((double)this.lastHitY, var7.minY, var7.maxY),
-            MathHelper.lerp((double)this.lastHitZ, var7.minZ, var7.maxZ)
+         AABB var7 = var1.getBoundingBox();
+         return new Vec3(
+            Mth.lerp((double)this.lastHitX, var7.minX, var7.maxX),
+            Mth.lerp((double)this.lastHitY, var7.minY, var7.maxY),
+            Mth.lerp((double)this.lastHitZ, var7.minZ, var7.maxZ)
          );
       }
    }
 
-   private static float[] normalizeHitPoint(Box var0, Vec3d var1) {
+   private static float[] normalizeHitPoint(AABB var0, Vec3 var1) {
       return new float[]{
          normalize((float)((var1.x - var0.minX) / Math.max(0.001, var0.maxX - var0.minX))),
          normalize((float)((var1.y - var0.minY) / Math.max(0.001, var0.maxY - var0.minY))),
@@ -497,14 +498,14 @@ public class NeuroAimModelManager implements MinecraftAccessor {
    }
 
    private static float normalize(float var0) {
-      return MathHelper.clamp(var0, 0.0F, 1.0F);
+      return Mth.clamp(var0, 0.0F, 1.0F);
    }
 
-   private static Vec3d rotationVector(float var0, float var1) {
+   private static Vec3 rotationVector(float var0, float var1) {
       double var2 = Math.toRadians((double)var0);
       double var4 = Math.toRadians((double)var1);
       double var6 = Math.cos(var4);
-      return new Vec3d(-Math.sin(var2) * var6, -Math.sin(var4), Math.cos(var2) * var6);
+      return new Vec3(-Math.sin(var2) * var6, -Math.sin(var4), Math.cos(var2) * var6);
    }
 
    private static float usefulMovement(float var0, float var1) {
@@ -515,12 +516,12 @@ public class NeuroAimModelManager implements MinecraftAccessor {
       }
    }
 
-   private static float yawTo(Vec3d var0) {
+   private static float yawTo(Vec3 var0) {
       return (float)Math.toDegrees(Math.atan2(-var0.x, var0.z));
    }
 
-   private static float pitchTo(Vec3d var0) {
-      return (float)MathHelper.clamp(-Math.toDegrees(Math.atan2(var0.y, Math.hypot(var0.x, var0.z))), -90.0, 90.0);
+   private static float pitchTo(Vec3 var0) {
+      return (float)Mth.clamp(-Math.toDegrees(Math.atan2(var0.y, Math.hypot(var0.x, var0.z))), -90.0, 90.0);
    }
 
    public float[] predict(float var1, float var2) {

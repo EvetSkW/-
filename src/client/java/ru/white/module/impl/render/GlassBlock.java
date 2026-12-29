@@ -1,5 +1,6 @@
 package ru.white.module.impl.render;
 
+import ru.white.utils.render.StagedImmediateRenderer;
 import ru.white.manager.event_impl.EmptyBaseEvent;
 import ru.white.manager.event_impl.WorldRenderEvent;
 import ru.white.manager.events.orbit.PriorityAnnotation;
@@ -13,32 +14,29 @@ import ru.white.utils.animation.Animator;
 import ru.white.utils.animation.EasingFunctions;
 import ru.white.utils.render.GlassBlurCompositor;
 
-import com.mojang.blaze3d.pipeline.BlendFunction;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.pipeline.RenderPipeline.Snippet;
-import com.mojang.blaze3d.platform.DepthTestFunction;
-import com.mojang.blaze3d.vertex.VertexFormat.DrawMode;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline.Snippet;
+import com.mojang.renderpearl.api.pipeline.CompareOp;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import java.util.Collections;
 import java.util.List;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.block.BlockState;
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.RenderSetup;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.render.VertexConsumerProvider.Immediate;
-import net.minecraft.client.util.BufferAllocator;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.hit.HitResult.Type;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.util.shape.VoxelShape;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.rendertype.RenderSetup;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.HitResult.Type;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.joml.Matrix4f;
 
 @ModuleInfoAnnotation(
@@ -78,26 +76,26 @@ public class GlassBlock extends Module {
    public FloatSetting moveSpeed = new FloatSetting(
       this, "Скорость перемещения", 0.18F, 0.05F, 0.6F, 0.01F
    );
-   private final BufferAllocator allocator = new BufferAllocator(16384);
+   private final StagedImmediateRenderer allocator = new StagedImmediateRenderer(16384);
    private final Animator moveAnimation = new Animator();
    private final Animator alphaAnimation = new Animator();
    private BlockPos targetPos;
    private BlockPos lastTargetPos;
-   private Vec3d fromOrigin = Vec3d.ZERO;
-   private Vec3d toOrigin = Vec3d.ZERO;
-   private List<Box> targetBoxes = Collections.emptyList();
+   private Vec3 fromOrigin = Vec3.ZERO;
+   private Vec3 toOrigin = Vec3.ZERO;
+   private List<AABB> targetBoxes = Collections.emptyList();
    private static final RenderPipeline MASK_PIPELINE = RenderPipelines.register(
-      RenderPipeline.builder(new Snippet[]{RenderPipelines.POSITION_COLOR_SNIPPET})
-         .withLocation(Identifier.of("client", "glass_block_mask"))
-         .withVertexFormat(VertexFormats.POSITION_COLOR, DrawMode.QUADS)
+      ru.white.utils.render.RenderPipelineFactory.builder(new Snippet[]{ru.white.utils.render.RenderPipelineFactory.DEBUG_FILLED_SNIPPET})
+         .withLocation(Identifier.fromNamespaceAndPath("client", "glass_block_mask"))
+         .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, PrimitiveTopology.QUADS)
          .withCull(false)
-         .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+         .withDepthTestFunction(CompareOp.ALWAYS_PASS)
          .withDepthWrite(false)
          .withBlend(BlendFunction.TRANSLUCENT)
          .build()
    );
-   private static final RenderLayer MASK_LAYER = RenderLayer.of(
-      "glass_block_mask", RenderSetup.builder(MASK_PIPELINE).expectedBufferSize(4096).build()
+   private static final RenderType MASK_LAYER = RenderType.create(
+      "glass_block_mask", RenderSetup.builder(MASK_PIPELINE).createRenderSetup()
    );
 
    public GlassBlock() {
@@ -112,8 +110,8 @@ public class GlassBlock extends Module {
    protected void onEnable() {
       this.targetPos = null;
       this.lastTargetPos = null;
-      this.fromOrigin = Vec3d.ZERO;
-      this.toOrigin = Vec3d.ZERO;
+      this.fromOrigin = Vec3.ZERO;
+      this.toOrigin = Vec3.ZERO;
       this.moveAnimation.set(1.0);
       this.alphaAnimation.set(0.0);
       GlassBlurCompositor var1 = GlassBlurCompositor.getInstance();
@@ -145,7 +143,7 @@ public class GlassBlock extends Module {
 
    @PriorityAnnotation
    public void onRender3D(WorldRenderEvent var1) {
-      if (this.isEnabled() && mc.world != null && mc.player != null) {
+      if (this.isEnabled() && mc.level != null && mc.player != null) {
          this.updateTarget();
          this.moveAnimation.update();
          this.alphaAnimation.update();
@@ -164,13 +162,13 @@ public class GlassBlock extends Module {
    private void updateTarget() {
       BlockPos var1 = this.getLookedBlock();
       if (var1 != null) {
-         BlockState var2 = mc.world.getBlockState(var1);
-         VoxelShape var3 = var2.getOutlineShape(mc.world, var1);
+         BlockState var2 = mc.level.getBlockState(var1);
+         VoxelShape var3 = var2.getShape(mc.level, var1);
          if (var3.isEmpty()) {
-            var3 = var2.getCollisionShape(mc.world, var1);
+            var3 = var2.getCollisionShape(mc.level, var1);
          }
 
-         List var4 = var3.isEmpty() ? Collections.singletonList(new Box(0.0, 0.0, 0.0, 1.0, 1.0, 1.0)) : var3.getBoundingBoxes();
+         List var4 = var3.isEmpty() ? Collections.singletonList(new AABB(0.0, 0.0, 0.0, 1.0, 1.0, 1.0)) : var3.toAabbs();
          this.targetBoxes = var4;
       }
 
@@ -179,8 +177,8 @@ public class GlassBlock extends Module {
          this.alphaAnimation.run(0.0, (double)this.moveSpeed.getValue().floatValue(), EasingFunctions.QUAD_OUT, true);
       } else {
          if (!var1.equals(this.targetPos)) {
-            this.fromOrigin = this.lastTargetPos == null ? Vec3d.of(var1) : this.getAnimatedOrigin();
-            this.toOrigin = Vec3d.of(var1);
+            this.fromOrigin = this.lastTargetPos == null ? Vec3.atLowerCornerOf(var1) : this.getAnimatedOrigin();
+            this.toOrigin = Vec3.atLowerCornerOf(var1);
             this.targetPos = var1;
             this.lastTargetPos = var1;
             this.moveAnimation.set(0.0);
@@ -192,10 +190,10 @@ public class GlassBlock extends Module {
    }
 
    private BlockPos getLookedBlock() {
-      HitResult var1 = mc.crosshairTarget;
+      HitResult var1 = mc.hitResult;
       if (var1 instanceof BlockHitResult var2 && var1.getType() == Type.BLOCK) {
          BlockPos var3 = var2.getBlockPos();
-         if (mc.world != null && !mc.world.getBlockState(var3).isAir()) {
+         if (mc.level != null && !mc.level.getBlockState(var3).isAir()) {
             return var3;
          }
 
@@ -205,23 +203,23 @@ public class GlassBlock extends Module {
       return null;
    }
 
-   private Vec3d getAnimatedOrigin() {
+   private Vec3 getAnimatedOrigin() {
       float var1 = this.moveAnimation.get();
-      return new Vec3d(
+      return new Vec3(
          this.fromOrigin.x + (this.toOrigin.x - this.fromOrigin.x) * (double)var1,
          this.fromOrigin.y + (this.toOrigin.y - this.fromOrigin.y) * (double)var1,
          this.fromOrigin.z + (this.toOrigin.z - this.fromOrigin.z) * (double)var1
       );
    }
 
-   private void renderMask(WorldRenderEvent var1, Vec3d var2, float var3) {
-      Immediate var4 = VertexConsumerProvider.immediate(this.allocator);
+   private void renderMask(WorldRenderEvent var1, Vec3 var2, float var3) {
+      StagedImmediateRenderer var4 = this.allocator;
       VertexConsumer var5 = var4.getBuffer(MASK_LAYER);
-      Matrix4f var6 = var1.getMatrixStack().peek().getPositionMatrix();
-      Vec3d var7 = mc.gameRenderer.getCamera().getCameraPos();
+      Matrix4f var6 = var1.getMatrixStack().last().pose();
+      Vec3 var7 = mc.gameRenderer.mainCamera().position();
       int var8 = (int)(255.0F * var3) << 24 | 16777215;
 
-      for (Box var10 : this.targetBoxes) {
+      for (AABB var10 : this.targetBoxes) {
          double var11 = var2.x + var10.minX - var7.x;
          double var13 = var2.y + var10.minY - var7.y;
          double var15 = var2.z + var10.minZ - var7.z;
@@ -231,7 +229,7 @@ public class GlassBlock extends Module {
          drawBox(var5, var6, var11, var13, var15, var17, var19, var21, var8);
       }
 
-      var4.draw();
+      var4.endBatch();
    }
 
    private void updateRendererSettings() {
@@ -268,30 +266,30 @@ public class GlassBlock extends Module {
       float var18 = (float)var10;
       float var19 = (float)var6;
       float var20 = (float)var12;
-      var0.vertex(var1, var15, var17, var19).color(var14);
-      var0.vertex(var1, var16, var17, var19).color(var14);
-      var0.vertex(var1, var16, var17, var20).color(var14);
-      var0.vertex(var1, var15, var17, var20).color(var14);
-      var0.vertex(var1, var15, var18, var19).color(var14);
-      var0.vertex(var1, var15, var18, var20).color(var14);
-      var0.vertex(var1, var16, var18, var20).color(var14);
-      var0.vertex(var1, var16, var18, var19).color(var14);
-      var0.vertex(var1, var15, var17, var20).color(var14);
-      var0.vertex(var1, var16, var17, var20).color(var14);
-      var0.vertex(var1, var16, var18, var20).color(var14);
-      var0.vertex(var1, var15, var18, var20).color(var14);
-      var0.vertex(var1, var16, var17, var19).color(var14);
-      var0.vertex(var1, var15, var17, var19).color(var14);
-      var0.vertex(var1, var15, var18, var19).color(var14);
-      var0.vertex(var1, var16, var18, var19).color(var14);
-      var0.vertex(var1, var15, var17, var19).color(var14);
-      var0.vertex(var1, var15, var17, var20).color(var14);
-      var0.vertex(var1, var15, var18, var20).color(var14);
-      var0.vertex(var1, var15, var18, var19).color(var14);
-      var0.vertex(var1, var16, var17, var20).color(var14);
-      var0.vertex(var1, var16, var17, var19).color(var14);
-      var0.vertex(var1, var16, var18, var19).color(var14);
-      var0.vertex(var1, var16, var18, var20).color(var14);
+      var0.addVertex(var1, var15, var17, var19).setColor(var14);
+      var0.addVertex(var1, var16, var17, var19).setColor(var14);
+      var0.addVertex(var1, var16, var17, var20).setColor(var14);
+      var0.addVertex(var1, var15, var17, var20).setColor(var14);
+      var0.addVertex(var1, var15, var18, var19).setColor(var14);
+      var0.addVertex(var1, var15, var18, var20).setColor(var14);
+      var0.addVertex(var1, var16, var18, var20).setColor(var14);
+      var0.addVertex(var1, var16, var18, var19).setColor(var14);
+      var0.addVertex(var1, var15, var17, var20).setColor(var14);
+      var0.addVertex(var1, var16, var17, var20).setColor(var14);
+      var0.addVertex(var1, var16, var18, var20).setColor(var14);
+      var0.addVertex(var1, var15, var18, var20).setColor(var14);
+      var0.addVertex(var1, var16, var17, var19).setColor(var14);
+      var0.addVertex(var1, var15, var17, var19).setColor(var14);
+      var0.addVertex(var1, var15, var18, var19).setColor(var14);
+      var0.addVertex(var1, var16, var18, var19).setColor(var14);
+      var0.addVertex(var1, var15, var17, var19).setColor(var14);
+      var0.addVertex(var1, var15, var17, var20).setColor(var14);
+      var0.addVertex(var1, var15, var18, var20).setColor(var14);
+      var0.addVertex(var1, var15, var18, var19).setColor(var14);
+      var0.addVertex(var1, var16, var17, var20).setColor(var14);
+      var0.addVertex(var1, var16, var17, var19).setColor(var14);
+      var0.addVertex(var1, var16, var18, var19).setColor(var14);
+      var0.addVertex(var1, var16, var18, var20).setColor(var14);
    }
 
       public BoolSetting getEnableBlur() {
@@ -346,7 +344,7 @@ public class GlassBlock extends Module {
       return this.moveSpeed;
    }
 
-      public BufferAllocator getAllocator() {
+      public StagedImmediateRenderer getAllocator() {
       return this.allocator;
    }
 
@@ -366,15 +364,15 @@ public class GlassBlock extends Module {
       return this.lastTargetPos;
    }
 
-      public Vec3d getFromOrigin() {
+      public Vec3 getFromOrigin() {
       return this.fromOrigin;
    }
 
-      public Vec3d getToOrigin() {
+      public Vec3 getToOrigin() {
       return this.toOrigin;
    }
 
-      public List<Box> getTargetBoxes() {
+      public List<AABB> getTargetBoxes() {
       return this.targetBoxes;
    }
 }

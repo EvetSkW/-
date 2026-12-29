@@ -2,12 +2,11 @@ package ru.white.utils;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import org.lwjgl.glfw.GLFW;
+import net.minecraft.client.Minecraft;
 
 @Environment(EnvType.CLIENT)
 public class SmoothScroller {
-   private final MinecraftClient mc = MinecraftClient.getInstance();
+   private final Minecraft mc = Minecraft.getInstance();
    private float target;
    private float scroll;
    private float max;
@@ -18,7 +17,10 @@ public class SmoothScroller {
 
    public SmoothScroller() {
       this.setEnabled(true);
-      GLFW.glfwSetScrollCallback(this.mc.getWindow().getHandle(), (var1, var3, var5) -> this.wheel += var5);
+   }
+
+   public void onScroll(double amount) {
+      this.wheel += amount;
    }
 
    public void update() {

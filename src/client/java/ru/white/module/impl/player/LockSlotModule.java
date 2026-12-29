@@ -9,11 +9,11 @@ import ru.white.utils.player.ServerInfoTracker;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.block.ShulkerBoxBlock;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.registry.Registries;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.ShulkerBoxBlock;
 
 @ModuleInfoAnnotation(
    name = "Lock Slot",
@@ -55,7 +55,7 @@ public class LockSlotModule extends Module {
       } else if (this.isShulker(var1)) {
          return this.shulkers.getValue();
       } else {
-         return var2 >= 0 && var2 <= 8 ? this.swords.getValue() && this.isSword(var1) || this.mace.getValue() && var1.isOf(Items.MACE) : false;
+         return var2 >= 0 && var2 <= 8 ? this.swords.getValue() && this.isSword(var1) || this.mace.getValue() && var1.is(Items.MACE) : false;
       }
    }
 
@@ -68,6 +68,6 @@ public class LockSlotModule extends Module {
    }
 
    private boolean isSword(ItemStack var1) {
-      return Registries.ITEM.getId(var1.getItem()).getPath().endsWith("_sword");
+      return BuiltInRegistries.ITEM.getKey(var1.getItem()).getPath().endsWith("_sword");
    }
 }

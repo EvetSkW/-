@@ -2,14 +2,14 @@ package ru.white.manager.event_impl;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 @Environment(EnvType.CLIENT)
 public class RenderContextEvent extends BaseEvent {
-   private DrawContext drawContext;
+   private GuiGraphicsExtractor drawContext;
    private float partialTicks;
 
-      public DrawContext getDrawContext() {
+      public GuiGraphicsExtractor getDrawContext() {
       return this.drawContext;
    }
 
@@ -17,7 +17,7 @@ public class RenderContextEvent extends BaseEvent {
       return this.partialTicks;
    }
 
-      public RenderContextEvent(DrawContext var1, float var2) {
+      public RenderContextEvent(GuiGraphicsExtractor var1, float var2) {
       this.drawContext = var1;
       this.partialTicks = var2;
    }

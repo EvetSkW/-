@@ -1,29 +1,29 @@
 package ru.white.utils;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import java.util.stream.IntStream;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.util.InputUtil;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.network.packet.c2s.play.PlayerInteractItemC2SPacket;
-import net.minecraft.network.packet.c2s.play.UpdateSelectedSlotC2SPacket;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.util.Hand;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 
 @Environment(EnvType.CLIENT)
 public final class InventoryUtils implements MinecraftAccessor {
    public static int getItemInHotBar(Item var0) {
-      return IntStream.range(0, 9).filter(var1 -> mc.player.getInventory().getStack(var1).getItem().equals(var0)).findFirst().orElse(-1);
+      return IntStream.range(0, 9).filter(var1 -> mc.player.getInventory().getItem(var1).getItem().equals(var0)).findFirst().orElse(-1);
    }
 
    public static int getItemIndex(Item var0) {
       if (mc.player == null) {
          return -1;
       } else {
-         for (int var1 = 0; var1 < mc.player.getInventory().size(); var1++) {
-            if (mc.player.getInventory().getStack(var1).getItem() == var0) {
+         for (int var1 = 0; var1 < mc.player.getInventory().getContainerSize(); var1++) {
+            if (mc.player.getInventory().getItem(var1).getItem() == var0) {
                return var1;
             }
          }
@@ -54,19 +54,19 @@ public final class InventoryUtils implements MinecraftAccessor {
    }
 
    private static void setMovementKeys(boolean var0) {
-      KeyBinding[] var1 = new KeyBinding[]{
-         mc.options.forwardKey,
-         mc.options.backKey,
-         mc.options.leftKey,
-         mc.options.rightKey,
-         mc.options.jumpKey,
-         mc.options.sprintKey
+      KeyMapping[] var1 = new KeyMapping[]{
+         mc.options.keyUp,
+         mc.options.keyDown,
+         mc.options.keyLeft,
+         mc.options.keyRight,
+         mc.options.keyJump,
+         mc.options.keySprint
       };
-      long var2 = mc.getWindow().getHandle();
+      long var2 = mc.getWindow().handle();
 
-      for (KeyBinding var7 : var1) {
-         boolean var8 = var0 && InputUtil.isKeyPressed(mc.getWindow(), var7.getDefaultKey().getCode());
-         var7.setPressed(var8);
+      for (KeyMapping var7 : var1) {
+         boolean var8 = var0 && InputConstants.isKeyDown(var7.getDefaultKey().getValue());
+         var7.setDown(var8);
       }
    }
 
@@ -75,7 +75,7 @@ public final class InventoryUtils implements MinecraftAccessor {
          return false;
       } else {
          for (int var1 = 0; var1 < 9; var1++) {
-            if (mc.player.getInventory().getStack(var1).getItem() == var0) {
+            if (mc.player.getInventory().getItem(var1).getItem() == var0) {
                return true;
             }
          }
@@ -85,29 +85,29 @@ public final class InventoryUtils implements MinecraftAccessor {
    }
 
    public static void inventorySwapClick(Item var0, boolean var1) {
-      if (mc.player != null && mc.interactionManager != null) {
+      if (mc.player != null && mc.gameMode != null) {
          int var2 = getItemIndex(var0);
          if (var2 != -1) {
             int var3 = mc.player.getInventory().getSelectedSlot();
             if (var2 < 9) {
                if (var2 != var3) {
-                  mc.player.networkHandler.sendPacket(new UpdateSelectedSlotC2SPacket(var2));
+                  mc.player.connection.send(new ServerboundSetCarriedItemPacket(var2));
                }
 
                mc.player
-                  .networkHandler
-                  .sendPacket(new PlayerInteractItemC2SPacket(Hand.MAIN_HAND, 0, mc.player.getYaw(), mc.player.getPitch()));
+                  .connection
+                  .send(new ServerboundUseItemPacket(InteractionHand.MAIN_HAND, 0, mc.player.getYRot(), mc.player.getXRot()));
                if (var2 != var3) {
-                  mc.player.networkHandler.sendPacket(new UpdateSelectedSlotC2SPacket(var3));
+                  mc.player.connection.send(new ServerboundSetCarriedItemPacket(var3));
                }
             } else {
-               mc.interactionManager.clickSlot(mc.player.currentScreenHandler.syncId, var2, var3, SlotActionType.SWAP, mc.player);
-               mc.player.networkHandler.sendPacket(new UpdateSelectedSlotC2SPacket(var3));
+               mc.gameMode.handleContainerInput(mc.player.containerMenu.containerId, var2, var3, ContainerInput.SWAP, mc.player);
+               mc.player.connection.send(new ServerboundSetCarriedItemPacket(var3));
                mc.player
-                  .networkHandler
-                  .sendPacket(new PlayerInteractItemC2SPacket(Hand.MAIN_HAND, 0, mc.player.getYaw(), mc.player.getPitch()));
-               mc.player.networkHandler.sendPacket(new UpdateSelectedSlotC2SPacket(var3));
-               mc.interactionManager.clickSlot(mc.player.currentScreenHandler.syncId, var2, var3, SlotActionType.SWAP, mc.player);
+                  .connection
+                  .send(new ServerboundUseItemPacket(InteractionHand.MAIN_HAND, 0, mc.player.getYRot(), mc.player.getXRot()));
+               mc.player.connection.send(new ServerboundSetCarriedItemPacket(var3));
+               mc.gameMode.handleContainerInput(mc.player.containerMenu.containerId, var2, var3, ContainerInput.SWAP, mc.player);
             }
          }
       }
@@ -117,7 +117,7 @@ public final class InventoryUtils implements MinecraftAccessor {
       int var1 = -1;
 
       for (int var2 = 0; var2 < 36; var2++) {
-         ItemStack var3 = mc.player.getInventory().getStack(var2);
+         ItemStack var3 = mc.player.getInventory().getItem(var2);
          if (!var3.isEmpty() && var3.getItem() == var0) {
             var1 = var2;
             break;
@@ -139,16 +139,16 @@ public final class InventoryUtils implements MinecraftAccessor {
       int var3 = -1;
       if (var2) {
          for (int var4 = 0; var4 < 36; var4++) {
-            ItemStack var5 = mc.player.getInventory().getStack(var4);
-            if (!var5.isEmpty() && var5.getItem() == var0 && var5.hasEnchantments()) {
+            ItemStack var5 = mc.player.getInventory().getItem(var4);
+            if (!var5.isEmpty() && var5.getItem() == var0 && var5.isEnchanted()) {
                var3 = var4;
                break;
             }
          }
       } else {
          for (int var6 = 0; var6 < 36; var6++) {
-            ItemStack var8 = mc.player.getInventory().getStack(var6);
-            if (!var8.isEmpty() && var8.getItem() == var0 && !var8.hasEnchantments()) {
+            ItemStack var8 = mc.player.getInventory().getItem(var6);
+            if (!var8.isEmpty() && var8.getItem() == var0 && !var8.isEnchanted()) {
                var3 = var6;
                break;
             }
@@ -156,7 +156,7 @@ public final class InventoryUtils implements MinecraftAccessor {
 
          if (var3 == -1 && !var1) {
             for (int var7 = 0; var7 < 36; var7++) {
-               ItemStack var9 = mc.player.getInventory().getStack(var7);
+               ItemStack var9 = mc.player.getInventory().getItem(var7);
                if (!var9.isEmpty() && var9.getItem() == var0) {
                   var3 = var7;
                   break;

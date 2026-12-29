@@ -10,7 +10,7 @@ import ru.white.utils.aura.GcdHelper;
 import java.util.Random;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.Mth;
 
 @Environment(EnvType.CLIENT)
 public class AimRotationController extends HudScreenAccessor {
@@ -115,14 +115,14 @@ public class AimRotationController extends HudScreenAccessor {
          return false;
       } else {
          RotationState var5 = new RotationState(mc.player);
-         float var6 = MathHelper.wrapDegrees(var0.yaw - var5.yaw);
+         float var6 = Mth.wrapDegrees(var0.yaw - var5.yaw);
          float var7 = var0.pitch - var5.pitch;
          float var8 = Math.min(Math.abs(var6), var1);
          float var9 = Math.min(Math.abs(var7), var2);
-         float var10 = GcdHelper.getSensitivity(MathHelper.clamp(var6, -var8, var8)) + var3;
-         float var11 = GcdHelper.getSensitivity(MathHelper.clamp(var7, -var9, var9)) + var4;
-         mc.player.setYaw(mc.player.headYaw += var10);
-         mc.player.setPitch(MathHelper.clamp(mc.player.getPitch() + var11, -90.0F, 90.0F));
+         float var10 = GcdHelper.getSensitivity(Mth.clamp(var6, -var8, var8)) + var3;
+         float var11 = GcdHelper.getSensitivity(Mth.clamp(var7, -var9, var9)) + var4;
+         mc.player.setYRot(mc.player.yHeadRot += var10);
+         mc.player.setXRot(Mth.clamp(mc.player.getXRot() + var11, -90.0F, 90.0F));
          idleTicks = 0;
          return new RotationState(mc.player).getDelta(var0) < 1.0F;
       }

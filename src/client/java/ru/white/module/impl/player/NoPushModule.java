@@ -10,10 +10,10 @@ import ru.white.module.api.settings.BoolSetting;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.BubbleColumnBlock;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.BubbleColumnBlock;
+import net.minecraft.world.level.block.state.BlockState;
 
 @ModuleInfoAnnotation(
    name = "No Push",
@@ -32,19 +32,19 @@ public class NoPushModule extends Module {
 
    @PriorityAnnotation
    public void onEvent(PositionRotation var1) {
-      if (mc.player != null && mc.world != null && mc.player.isSubmergedInWater() && this.xyiOblamova.getValue()) {
-         BlockPos var2 = mc.player.getBlockPos();
-         BlockState var3 = mc.world.getBlockState(var2);
-         boolean var4 = var3.getBlock() == Blocks.BUBBLE_COLUMN && !(Boolean)var3.get(BubbleColumnBlock.DRAG);
+      if (mc.player != null && mc.level != null && mc.player.isUnderWater() && this.xyiOblamova.getValue()) {
+         BlockPos var2 = mc.player.blockPosition();
+         BlockState var3 = mc.level.getBlockState(var2);
+         boolean var4 = var3.getBlock() == Blocks.BUBBLE_COLUMN && !(Boolean)var3.getValue(BubbleColumnBlock.DRAG_DOWN);
          if (var4) {
-            mc.player.setVelocity(mc.player.getVelocity().x, 0.0, mc.player.getVelocity().z);
-            boolean var5 = mc.options.sneakKey.isPressed();
-            boolean var6 = mc.options.jumpKey.isPressed();
+            mc.player.setDeltaMovement(mc.player.getDeltaMovement().x, 0.0, mc.player.getDeltaMovement().z);
+            boolean var5 = mc.options.keyShift.isDown();
+            boolean var6 = mc.options.keyJump.isDown();
             float var7 = 0.6F;
             if (var5) {
-               mc.player.setVelocity(mc.player.getVelocity().x, (double)(-var7), mc.player.getVelocity().z);
+               mc.player.setDeltaMovement(mc.player.getDeltaMovement().x, (double)(-var7), mc.player.getDeltaMovement().z);
             } else if (var6) {
-               mc.player.setVelocity(mc.player.getVelocity().x, (double)var7, mc.player.getVelocity().z);
+               mc.player.setDeltaMovement(mc.player.getDeltaMovement().x, (double)var7, mc.player.getDeltaMovement().z);
             }
          }
       }

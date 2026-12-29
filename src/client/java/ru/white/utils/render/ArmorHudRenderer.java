@@ -13,8 +13,8 @@ import java.util.ArrayList;
 import java.util.List;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.item.ItemStack;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
 
 @Environment(EnvType.CLIENT)
 public final class ArmorHudRenderer implements HudRenderer {
@@ -27,7 +27,7 @@ public final class ArmorHudRenderer implements HudRenderer {
          ArrayList var5 = new ArrayList();
 
          for (EquipmentSlot var9 : new EquipmentSlot[]{EquipmentSlot.FEET, EquipmentSlot.LEGS, EquipmentSlot.CHEST, EquipmentSlot.HEAD}) {
-            ItemStack var10 = mc.player.getEquippedStack(var9);
+            ItemStack var10 = mc.player.getItemBySlot(var9);
             if (!var10.isEmpty()) {
                var5.add(var10);
             }
@@ -35,7 +35,7 @@ public final class ArmorHudRenderer implements HudRenderer {
 
          if (!var5.isEmpty()) {
             this.displayedItems.clear();
-            var5.forEach(var1x -> this.displayedItems.add(((net.minecraft.item.ItemStack)var1x).copy()));
+            var5.forEach(var1x -> this.displayedItems.add(((net.minecraft.world.item.ItemStack)var1x).copy()));
          }
 
          boolean var22 = !var5.isEmpty();
@@ -56,7 +56,7 @@ public final class ArmorHudRenderer implements HudRenderer {
                ItemStack var14 = (ItemStack)var21.get(var13);
                float var15 = var11 + 3.0F * var4 + (float)var13 * var24;
                ItemRendererUtils.drawItemWithContext(var3.getDrawContext(), var14, var15, var12 + 1.0F * var4, var4, var23);
-               if (var14.isDamageable() && var14.getDamage() > 0) {
+               if (var14.isDamageableItem() && var14.getDamageValue() > 0) {
                   float var16 = this.durability(var14);
                   float var17 = 14.0F * var4;
                   float var18 = 1.5F * var4;
@@ -82,7 +82,7 @@ public final class ArmorHudRenderer implements HudRenderer {
    }
 
    private float durability(ItemStack var1) {
-      return var1.isDamageable() && var1.getMaxDamage() > 0 ? Math.max(0.0F, 1.0F - (float)var1.getDamage() / (float)var1.getMaxDamage()) : 1.0F;
+      return var1.isDamageableItem() && var1.getMaxDamage() > 0 ? Math.max(0.0F, 1.0F - (float)var1.getDamageValue() / (float)var1.getMaxDamage()) : 1.0F;
    }
 
    private int durabilityColor(float var1) {

@@ -1,5 +1,6 @@
 package ru.white.module.impl.render;
 
+import ru.white.utils.render.StagedImmediateRenderer;
 import ru.white.MoluchClient;
 import ru.white.manager.event_impl.WorldRenderEvent;
 import ru.white.manager.events.orbit.PriorityAnnotation;
@@ -10,11 +11,15 @@ import ru.white.module.api.settings.FloatSetting;
 import ru.white.module.impl.combat.AttackAura;
 import ru.white.utils.ChatMessageUtils;
 
-import com.mojang.blaze3d.pipeline.BlendFunction;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.pipeline.RenderPipeline.Snippet;
-import com.mojang.blaze3d.platform.DepthTestFunction;
-import com.mojang.blaze3d.vertex.VertexFormat.DrawMode;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline.Snippet;
+import com.mojang.renderpearl.api.pipeline.CompareOp;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import com.mojang.math.Axis;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
@@ -25,22 +30,15 @@ import java.util.Map;
 import java.util.Optional;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.RenderSetup;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.render.VertexConsumerProvider.Immediate;
-import net.minecraft.client.util.BufferAllocator;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.resource.Resource;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.RotationAxis;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.rendertype.RenderSetup;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -53,24 +51,24 @@ import org.slf4j.LoggerFactory;
 @Environment(EnvType.CLIENT)
 public class PenguinCompanion extends Module {
    private static final Logger LOGGER = LoggerFactory.getLogger("client/PenguinCompanion");
-   private static final Identifier MODEL_ID = Identifier.of("client", "model_new/companion_mesh.bin");
+   private static final Identifier MODEL_ID = Identifier.fromNamespaceAndPath("client", "model_new/companion_mesh.bin");
    private static final String TEXTURE_PREFIX = "model_new/textures/";
    public FloatSetting scale = new FloatSetting(this, "Scale", 2.45F, 0.35F, 4.0F, 0.05F);
-   private final BufferAllocator allocator = new BufferAllocator(1048576);
+   private final StagedImmediateRenderer allocator = new StagedImmediateRenderer(1048576);
    private PenguinCompanion.iiliilliliilliliilliliillilliililliililiililli mesh;
    private boolean loadAttempted;
-   private Vec3d companionPos;
+   private Vec3 companionPos;
    private float companionYaw;
    private float walkCycle;
    private float walkAmount;
    private long lastFrameNanos;
-   private static final Map<Identifier, RenderLayer> LAYERS = new HashMap<>();
+   private static final Map<Identifier, RenderType> LAYERS = new HashMap<>();
    private static final RenderPipeline MODEL_PIPELINE = RenderPipelines.register(
-      RenderPipeline.builder(new Snippet[]{RenderPipelines.POSITION_TEX_COLOR_SNIPPET})
-         .withLocation(Identifier.of("client", "nanaly_model"))
-         .withVertexFormat(VertexFormats.POSITION_TEXTURE_COLOR, DrawMode.TRIANGLES)
+      ru.white.utils.render.RenderPipelineFactory.builder(new Snippet[]{ru.white.utils.render.RenderPipelineFactory.GUI_TEXTURED_SNIPPET})
+         .withLocation(Identifier.fromNamespaceAndPath("client", "nanaly_model"))
+         .withVertexFormat(DefaultVertexFormat.POSITION_TEX_COLOR, PrimitiveTopology.TRIANGLES)
          .withCull(false)
-         .withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST)
+         .withDepthTestFunction(CompareOp.GREATER_THAN_OR_EQUAL)
          .withDepthWrite(true)
          .withBlend(BlendFunction.TRANSLUCENT)
          .build()
@@ -85,22 +83,22 @@ public class PenguinCompanion extends Module {
 
    @PriorityAnnotation
    public void onRender3D(WorldRenderEvent var1) {
-      if (mc.player != null && mc.world != null) {
+      if (mc.player != null && mc.level != null) {
          PenguinCompanion.iiliilliliilliliilliliillilliililliililiililli var2 = this.getMesh();
          if (var2 != null) {
-            MatrixStack var3 = var1.getMatrixStack();
-            Vec3d var4 = mc.gameRenderer.getCamera().getCameraPos();
+            PoseStack var3 = var1.getMatrixStack();
+            Vec3 var4 = mc.gameRenderer.mainCamera().position();
             LivingEntity var5 = this.getFollowTarget();
-            Vec3d var6 = this.getDesiredPosition(var5, var1.getTickDelta());
+            Vec3 var6 = this.getDesiredPosition(var5, var1.getTickDelta());
             this.updateCompanionPosition(var6, var5);
-            Vec3d var7 = this.companionPos;
-            Vec3d var8 = var7.subtract(var4);
-            var3.push();
+            Vec3 var7 = this.companionPos;
+            Vec3 var8 = var7.subtract(var4);
+            var3.pushPose();
             var3.translate(var8.x, var8.y, var8.z);
-            var3.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(90.0F - this.companionYaw));
+            var3.rotate(Axis.YP.rotationDegrees(90.0F - this.companionYaw));
             var3.scale(this.scale.getValue(), this.scale.getValue(), this.scale.getValue());
-            Matrix4f var9 = var3.peek().getPositionMatrix();
-            Immediate var10 = VertexConsumerProvider.immediate(this.allocator);
+            Matrix4f var9 = var3.last().pose();
+            StagedImmediateRenderer var10 = this.allocator;
 
             for (PenguinCompanion.MoluchClient var14 : var2.groups) {
                VertexConsumer var15 = var10.getBuffer(layer(var14.texture));
@@ -115,12 +113,12 @@ public class PenguinCompanion extends Module {
                   float var24 = -(var18 - var2.centerDepth);
                   float[] var25 = foldArms(var2, var14.texture, var17, var19, var17, var23, var24);
                   float[] var26 = animateWalk(var2, var14.texture, var17, var19, var25[0], var25[1], var25[2], this.walkCycle, this.walkAmount);
-                  var15.vertex(var9, var26[0], var26[1], var26[2]).color(255, 255, 255, 255).texture(var20, var21);
+                  var15.addVertex(var9, var26[0], var26[1], var26[2]).setColor(255, 255, 255, 255).setUv(var20, var21);
                }
             }
 
-            var10.draw();
-            var3.pop();
+            var10.endBatch();
+            var3.popPose();
          }
       }
    }
@@ -135,40 +133,40 @@ public class PenguinCompanion extends Module {
          : mc.player);
    }
 
-   private Vec3d getDesiredPosition(LivingEntity var1, float var2) {
-      Vec3d var3 = var1.getLerpedPos(var2);
+   private Vec3 getDesiredPosition(LivingEntity var1, float var2) {
+      Vec3 var3 = var1.getPosition(var2);
       if (var1 == mc.player) {
-         float var9 = mc.player.getYaw();
+         float var9 = mc.player.getYRot();
          double var5 = Math.toRadians((double)var9);
-         Vec3d var7 = new Vec3d(-Math.sin(var5), 0.0, Math.cos(var5));
-         return var3.add(var7.multiply(1.15));
+         Vec3 var7 = new Vec3(-Math.sin(var5), 0.0, Math.cos(var5));
+         return var3.add(var7.scale(1.15));
       } else {
-         Vec3d var4 = var3.subtract(mc.player.getLerpedPos(var2));
-         if (var4.horizontalLengthSquared() < 1.0E-4) {
-            var4 = new Vec3d(0.0, 0.0, 1.0);
+         Vec3 var4 = var3.subtract(mc.player.getPosition(var2));
+         if (var4.horizontalDistanceSqr() < 1.0E-4) {
+            var4 = new Vec3(0.0, 0.0, 1.0);
          } else {
             var4 = var4.normalize();
          }
 
-         return var3.add(var4.multiply(0.95));
+         return var3.add(var4.scale(0.95));
       }
    }
 
-   private void updateCompanionPosition(Vec3d var1, LivingEntity var2) {
+   private void updateCompanionPosition(Vec3 var1, LivingEntity var2) {
       long var3 = System.nanoTime();
-      float var5 = this.lastFrameNanos == 0L ? 0.05F : MathHelper.clamp((float)(var3 - this.lastFrameNanos) / 1.0E9F, 0.0F, 0.08F);
+      float var5 = this.lastFrameNanos == 0L ? 0.05F : Mth.clamp((float)(var3 - this.lastFrameNanos) / 1.0E9F, 0.0F, 0.08F);
       this.lastFrameNanos = var3;
-      Vec3d var6 = this.companionPos;
-      if (this.companionPos != null && !(this.companionPos.squaredDistanceTo(var1) > 256.0)) {
-         Vec3d var7 = var1.subtract(this.companionPos);
+      Vec3 var6 = this.companionPos;
+      if (this.companionPos != null && !(this.companionPos.distanceToSqr(var1) > 256.0)) {
+         Vec3 var7 = var1.subtract(this.companionPos);
          double var8 = Math.sqrt(var7.x * var7.x + var7.z * var7.z);
          if (var8 > 0.24) {
             double var10 = var2 == mc.player ? 4.6 : 6.2;
             double var12 = Math.min(var8, var10 * (double)var5);
-            this.companionPos = this.companionPos.add(new Vec3d(var7.x / var8 * var12, 0.0, var7.z / var8 * var12));
+            this.companionPos = this.companionPos.add(new Vec3(var7.x / var8 * var12, 0.0, var7.z / var8 * var12));
          }
 
-         this.companionPos = new Vec3d(this.companionPos.x, var1.y, this.companionPos.z);
+         this.companionPos = new Vec3(this.companionPos.x, var1.y, this.companionPos.z);
       } else {
          this.companionPos = var1;
       }
@@ -180,15 +178,15 @@ public class PenguinCompanion extends Module {
          var14 = Math.sqrt(var9 * var9 + var11 * var11);
       }
 
-      float var15 = var5 <= 0.0F ? 0.0F : MathHelper.clamp((float)(var14 / (double)var5) * 0.22F, 0.0F, 1.0F);
-      this.walkAmount = MathHelper.lerp(0.2F, this.walkAmount, var15);
+      float var15 = var5 <= 0.0F ? 0.0F : Mth.clamp((float)(var14 / (double)var5) * 0.22F, 0.0F, 1.0F);
+      this.walkAmount = Mth.lerp(0.2F, this.walkAmount, var15);
       if (this.walkAmount < 0.03F) {
          this.walkAmount = 0.0F;
       }
 
       this.walkCycle += (float)var14 * 9.0F;
-      Vec3d var16 = var2.getEntityPos().add(0.0, (double)var2.getHeight() * 0.45, 0.0);
-      Vec3d var17 = var16.subtract(this.companionPos);
+      Vec3 var16 = var2.position().add(0.0, (double)var2.getBbHeight() * 0.45, 0.0);
+      Vec3 var17 = var16.subtract(this.companionPos);
       float var18 = (float)Math.toDegrees(Math.atan2(var17.x, var17.z));
       this.companionYaw = lerpAngle(this.companionYaw, var18, 0.2F);
    }
@@ -213,7 +211,7 @@ public class PenguinCompanion extends Module {
          float var14 = var12 * var13 * 0.72F;
          float var15 = var11 * 0.15F;
          float var16 = var6 + 0.08F;
-         return new float[]{MathHelper.lerp(var14, var4, var15), var5 - 0.015F * var14, MathHelper.lerp(var14, var6, var16)};
+         return new float[]{Mth.lerp(var14, var4, var15), var5 - 0.015F * var14, Mth.lerp(var14, var6, var16)};
       } else {
          return new float[]{var4, var5, var6};
       }
@@ -236,7 +234,7 @@ public class PenguinCompanion extends Module {
          float var9 = (var3 - var0.minY) / Math.max(var0.maxY - var0.minY, 1.0E-4F);
          float var10 = Math.abs(var2);
          float var11 = var2 >= 0.0F ? 1.0F : -1.0F;
-         float var12 = MathHelper.sin((double)(var7 + (var11 > 0.0F ? 0.0F : (float) Math.PI)));
+         float var12 = Mth.sin((double)(var7 + (var11 > 0.0F ? 0.0F : (float) Math.PI)));
          float var13 = Math.max(var12, 0.0F);
          String var14 = var1.getPath();
          if (var14.contains("cloth") && var9 < 0.2F && var10 > 0.025F && var10 < 0.22F) {
@@ -255,12 +253,12 @@ public class PenguinCompanion extends Module {
    }
 
    private static float lerpAngle(float var0, float var1, float var2) {
-      float var3 = MathHelper.wrapDegrees(var1 - var0);
+      float var3 = Mth.wrapDegrees(var1 - var0);
       return var0 + var3 * var2;
    }
 
    private static float smoothStep(float var0, float var1, float var2) {
-      float var3 = MathHelper.clamp((var2 - var0) / Math.max(var1 - var0, 1.0E-4F), 0.0F, 1.0F);
+      float var3 = Mth.clamp((var2 - var0) / Math.max(var1 - var0, 1.0E-4F), 0.0F, 1.0F);
       return var3 * var3 * (3.0F - 2.0F * var3);
    }
 
@@ -273,7 +271,7 @@ public class PenguinCompanion extends Module {
          this.loadAttempted = true;
 
          try {
-            Optional var1 = MinecraftClient.getInstance().getResourceManager().getResource(MODEL_ID);
+            Optional var1 = Minecraft.getInstance().getResourceManager().getResource(MODEL_ID);
             if (var1.isEmpty()) {
                LOGGER.warn("Nanaly mesh not found: {}", MODEL_ID);
                if (mc.player != null) {
@@ -283,7 +281,7 @@ public class PenguinCompanion extends Module {
                return null;
             }
 
-            try (InputStream var2 = ((Resource)var1.get()).getInputStream()) {
+            try (InputStream var2 = ((Resource)var1.get()).open()) {
                this.mesh = PenguinCompanion.iiliilliliilliliilliliillilliililliililiililli.read(var2.readAllBytes());
                LOGGER.info("Loaded Nanaly mesh with {} groups", this.mesh.groups.length);
                if (mc.player != null) {
@@ -303,12 +301,12 @@ public class PenguinCompanion extends Module {
       }
    }
 
-   private static RenderLayer layer(Identifier var0) {
+   private static RenderType layer(Identifier var0) {
       return LAYERS.computeIfAbsent(
          var0,
-         var0x -> RenderLayer.of(
+         var0x -> RenderType.create(
                "nanaly_model_" + var0x.getPath().replace('/', '_').replace('.', '_'),
-               RenderSetup.builder(MODEL_PIPELINE).texture("Sampler0", var0x).translucent().expectedBufferSize(1048576).build()
+               RenderSetup.builder(MODEL_PIPELINE).withTexture("Sampler0", var0x).sortOnUpload().createRenderSetup()
             )
       );
    }
@@ -360,7 +358,7 @@ public class PenguinCompanion extends Module {
                   var6 = Math.max(var6, var14[var16 + 2]);
                }
 
-               Identifier var17 = Identifier.of("client", "model_new/textures/" + var12);
+               Identifier var17 = Identifier.fromNamespaceAndPath("client", "model_new/textures/" + var12);
                var4[var9] = new PenguinCompanion.MoluchClient(var17, var14);
             }
 

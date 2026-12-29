@@ -15,16 +15,16 @@ import java.util.UUID;
 import java.util.function.BiConsumer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.PotionContentsComponent;
-import net.minecraft.entity.effect.StatusEffect;
-import net.minecraft.entity.effect.StatusEffectInstance;
-import net.minecraft.entity.effect.StatusEffects;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.registry.entry.RegistryEntry;
+import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.PotionContents;
 
 @Environment(EnvType.CLIENT)
 public final class PotionUsageTracker implements MinecraftAccessor {
@@ -33,37 +33,37 @@ public final class PotionUsageTracker implements MinecraftAccessor {
    private static final PotionUsageTracker INSTANCE = new PotionUsageTracker();
    private static final Map<UUID, Map<PotionUsageTracker.iiliilliliilliliilliliillilliililliililiililli, Long>> COOLDOWNS = new HashMap<>();
    private static final Map<UUID, PotionUsageTracker.AccountData> USING = new HashMap<>();
-   private static final List<BiConsumer<PlayerEntity, PotionUsageTracker.iiliilliliilliliilliliillilliililliililiililli>> LISTENERS = new ArrayList<>();
+   private static final List<BiConsumer<Player, PotionUsageTracker.iiliilliliilliliilliliillilliililliililiililli>> LISTENERS = new ArrayList<>();
    private static TickEvent lastTick;
 
    private PotionUsageTracker() {
    }
 
-   public static void listen(BiConsumer<PlayerEntity, PotionUsageTracker.iiliilliliilliliilliliillilliililliililiililli> var0) {
+   public static void listen(BiConsumer<Player, PotionUsageTracker.iiliilliliilliliilliliillilliililliililiililli> var0) {
       LISTENERS.add(var0);
    }
 
    public static void tick(TickEvent var0) {
       if (var0 != lastTick) {
          lastTick = var0;
-         if (mc.player != null && mc.world != null) {
+         if (mc.player != null && mc.level != null) {
             HashSet<UUID> var1 = new HashSet<>();
 
-            for (PlayerEntity var3 : mc.world.getPlayers()) {
+            for (Player var3 : mc.level.players()) {
                if (var3 != mc.player) {
-                  var1.add(var3.getUuid());
+                  var1.add(var3.getUUID());
                   PotionUsageTracker.AccountData var4 = USING.computeIfAbsent(
-                          var3.getUuid(), var0x -> new PotionUsageTracker.AccountData()
+                          var3.getUUID(), var0x -> new PotionUsageTracker.AccountData()
                   );
                   boolean var5 = var3.isUsingItem();
                   if (var5 && !var4.active) {
-                     ItemStack var6 = var3.getActiveItem();
+                     ItemStack var6 = var3.getUseItem();
                      if (var6.isEmpty()) {
-                        var6 = var3.getMainHandStack();
+                        var6 = var3.getMainHandItem();
                      }
 
                      if (var6.isEmpty()) {
-                        var6 = var3.getOffHandStack();
+                        var6 = var3.getOffhandItem();
                      }
 
                      var4.stack = var6.copy();
@@ -75,10 +75,10 @@ public final class PotionUsageTracker implements MinecraftAccessor {
                   }
 
                   if (!var5 && var4.active) {
-                     int var7 = var4.stack.isEmpty() ? 0 : var4.stack.getMaxUseTime(var3);
+                     int var7 = var4.stack.isEmpty() ? 0 : var4.stack.getUseDuration(var3);
                      if (debug && var7 > 0) {
                         ToastManager.send(
-                                var3.getName().getString() + ": " + var4.stack.getItem().getName().getString() + " " + var4.ticks + "/" + var7,
+                                var3.getName().getString() + ": " + var4.stack.getHoverName().getString() + " " + var4.ticks + "/" + var7,
                                 ToastManager.iiliilliliilliliilliliillilliililliililiililli.INFO
                         );
                      }
@@ -101,29 +101,29 @@ public final class PotionUsageTracker implements MinecraftAccessor {
       }
    }
 
-   private static void consumed(PlayerEntity var0, ItemStack var1) {
-      if (var1.isOf(Items.ENCHANTED_GOLDEN_APPLE)) {
+   private static void consumed(Player var0, ItemStack var1) {
+      if (var1.is(Items.ENCHANTED_GOLDEN_APPLE)) {
          trigger(var0, PotionUsageTracker.iiliilliliilliliilliliillilliililliililiililli.NOTCH);
-      } else if (var1.isOf(Items.GOLDEN_APPLE)) {
+      } else if (var1.is(Items.GOLDEN_APPLE)) {
          trigger(var0, PotionUsageTracker.iiliilliliilliliilliliillilliililliililiililli.GAPPLE);
-      } else if (var1.isOf(Items.CHORUS_FRUIT)) {
+      } else if (var1.is(Items.CHORUS_FRUIT)) {
          trigger(var0, PotionUsageTracker.iiliilliliilliliilliliillilliililliililiililli.CHORUS);
-      } else if (var1.isOf(Items.DRIED_KELP) || matchesName(var1, "пласт")) {
+      } else if (var1.is(Items.DRIED_KELP) || matchesName(var1, "пласт")) {
          trigger(var0, PotionUsageTracker.iiliilliliilliliilliliillilliililliililiililli.KELP);
-      } else if (var1.isOf(Items.NETHERITE_SCRAP) || matchesName(var1, "трапк")) {
+      } else if (var1.is(Items.NETHERITE_SCRAP) || matchesName(var1, "трапк")) {
          trigger(var0, PotionUsageTracker.iiliilliliilliliilliliillilliililliililiililli.SCRAP);
-      } else if (var1.isOf(Items.POTION)) {
-         PotionContentsComponent var2 = (PotionContentsComponent)var1.get(DataComponentTypes.POTION_CONTENTS);
+      } else if (var1.is(Items.POTION)) {
+         PotionContents var2 = (PotionContents)var1.get(DataComponents.POTION_CONTENTS);
          if (var2 == null) {
             return;
          }
 
-         for (StatusEffectInstance var4 : var2.getEffects()) {
-            if (var4.getEffectType().value() == StatusEffects.INSTANT_HEALTH.value()) {
+         for (MobEffectInstance var4 : var2.getAllEffects()) {
+            if (var4.getEffect().value() == MobEffects.INSTANT_HEALTH.value()) {
                trigger(var0, PotionUsageTracker.iiliilliliilliliilliliillilliililliililiililli.HEAL);
             }
 
-            if (var4.getEffectType().value() == StatusEffects.NAUSEA.value()) {
+            if (var4.getEffect().value() == MobEffects.NAUSEA.value()) {
                trigger(var0, PotionUsageTracker.iiliilliliilliliilliliillilliililliililiililli.NAUSEA);
             }
          }
@@ -135,15 +135,15 @@ public final class PotionUsageTracker implements MinecraftAccessor {
       if (stack.isEmpty()) {
          return false;
       }
-      String name = stack.getName().getString();
+      String name = stack.getHoverName().getString();
       // Убираем цветовые коды § и приводим к нижнему регистру
       String clean = name.replaceAll("§[0-9a-fk-or]", "").toLowerCase();
       return clean.contains(keyword);
    }
 
-   public static void trigger(PlayerEntity var0, PotionUsageTracker.iiliilliliilliliilliliillilliililliililiililli var1) {
+   public static void trigger(Player var0, PotionUsageTracker.iiliilliliilliliilliliillilliililliililiililli var1) {
       COOLDOWNS.computeIfAbsent(
-                      var0.getUuid(), var0x -> new EnumMap<>(PotionUsageTracker.iiliilliliilliliilliliillilliililliililiililli.class)
+                      var0.getUUID(), var0x -> new EnumMap<>(PotionUsageTracker.iiliilliliilliliilliliillilliililliililiililli.class)
               )
               .put(var1, System.currentTimeMillis() + (long)var1.seconds * 1000L);
 
@@ -220,18 +220,18 @@ public final class PotionUsageTracker implements MinecraftAccessor {
 
    @Environment(EnvType.CLIENT)
    public static enum MoluchClient {
-      STRENGTH("Сила", StatusEffects.STRENGTH, -43691),
-      SPEED("Скорость", StatusEffects.SPEED, -11141121),
-      RESISTANCE("Резист", StatusEffects.RESISTANCE, -7829249),
-      REGENERATION("Регена", StatusEffects.REGENERATION, -43521),
-      FIRE_RESISTANCE("Огнеупор", StatusEffects.FIRE_RESISTANCE, -22016),
-      ABSORPTION("Абсорб", StatusEffects.ABSORPTION, -171);
+      STRENGTH("Сила", MobEffects.STRENGTH, -43691),
+      SPEED("Скорость", MobEffects.SPEED, -11141121),
+      RESISTANCE("Резист", MobEffects.RESISTANCE, -7829249),
+      REGENERATION("Регена", MobEffects.REGENERATION, -43521),
+      FIRE_RESISTANCE("Огнеупор", MobEffects.FIRE_RESISTANCE, -22016),
+      ABSORPTION("Абсорб", MobEffects.ABSORPTION, -171);
 
       public final String label;
-      public final RegistryEntry<StatusEffect> effect;
+      public final Holder<MobEffect> effect;
       public final int color;
 
-      private MoluchClient(String var3, RegistryEntry<StatusEffect> var4, int var5) {
+      private MoluchClient(String var3, Holder<MobEffect> var4, int var5) {
          this.label = var3;
          this.effect = var4;
          this.color = var5;

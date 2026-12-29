@@ -27,7 +27,7 @@ public class DiscordRPC implements MinecraftAccessor {
             rpc.Discord_Initialize("1539898332116291665", handlers, true, "");
 
             presence.startTimestamp = System.currentTimeMillis() / 1000L;
-            presence.largeImageText = "https://t.me/skuikdlc - 1.21.11";
+            presence.largeImageText = "https://t.me/skuikdlc - 26.3";
             rpc.Discord_UpdatePresence(presence);
 
             thread = new Thread(() -> {
@@ -45,7 +45,7 @@ public class DiscordRPC implements MinecraftAccessor {
                      presence.button_url_2 = "";
 
                      presence.largeImageKey = "https://i.ibb.co/prsLJpt7/1787209089274.jpg";
-                     presence.largeImageText = "SkuikDLC 1.21.11";
+                     presence.largeImageText = "SkuikDLC 26.3";
                      // presence.smallImageKey = Profile.getAvatarUrl();
                      // presence.smallImageText = Profile.getUsername() + " | " + Profile.getUid();
 

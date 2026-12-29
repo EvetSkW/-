@@ -2,7 +2,7 @@ package ru.white.mixin;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.render.entity.EntityRenderer;
+import net.minecraft.client.renderer.entity.EntityRenderer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -13,7 +13,7 @@ import ru.white.module.impl.render.OptimizationModule;
 @Mixin({EntityRenderer.class})
 public abstract class OptimizationEntityShadowMixin {
    @Inject(
-      method = {"updateShadow"},
+      method = {"extractShadow"},
       at = {@At("HEAD")},
       cancellable = true,
       require = 0

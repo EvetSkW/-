@@ -2,11 +2,12 @@ package ru.white.mixin;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.render.Camera;
-import net.minecraft.entity.Entity;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.util.math.BlockPos.Mutable;
-import net.minecraft.world.World;
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos.MutableBlockPos;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -32,21 +33,26 @@ public abstract class CameraMixin {
    @Unique
    private boolean night$inverseView;
    @Shadow
-   private Vec3d pos;
+   private Entity entity;
+   @Shadow
+   private boolean detached;
+   @Shadow
+   private Vec3 position;
    @Shadow
    @Final
-   private Mutable blockPos;
+   private MutableBlockPos blockPosition;
 
    @Inject(
-      method = {"update"},
+      method = {"alignWithEntity"},
       at = {@At("HEAD")}
    )
-   private void onUpdateHead(World var1, Entity var2, boolean var3, boolean var4, float var5, CallbackInfo var6) {
-      this.night$inverseView = var3 && var4;
-      if (var2 != null) {
-         this.night$originalYaw = var2.getYaw(var5);
-         this.night$originalPitch = var2.getPitch(var5);
-         this.night$rotationEvent = new CameraRotation(this.night$originalYaw, this.night$originalPitch, var5);
+   private void onUpdateHead(float partialTick, CallbackInfo ci) {
+      this.night$inverseView = !Minecraft.getInstance().options.getCameraType().isFirstPerson()
+         && Minecraft.getInstance().options.getCameraType().isMirrored();
+      if (this.entity != null) {
+         this.night$originalYaw = this.entity.getViewYRot(partialTick);
+         this.night$originalPitch = this.entity.getViewXRot(partialTick);
+         this.night$rotationEvent = new CameraRotation(this.night$originalYaw, this.night$originalPitch, partialTick);
          this.night$rotationEvent.hook();
       } else {
          this.night$rotationEvent = null;
@@ -54,7 +60,7 @@ public abstract class CameraMixin {
    }
 
    @Inject(
-      method = {"clipToSpace"},
+      method = {"getMaxZoom"},
       at = {@At("HEAD")},
       cancellable = true
    )
@@ -69,10 +75,10 @@ public abstract class CameraMixin {
    public abstract void setRotation(float var1, float var2);
 
    @Redirect(
-      method = {"update"},
+      method = {"alignWithEntity"},
       at = @At(
          value = "INVOKE",
-         target = "Lnet/minecraft/client/render/Camera;setRotation(FF)V"
+         target = "Lnet/minecraft/client/Camera;setRotation(FF)V"
       )
    )
    private void redirectSetRotation(Camera var1, float var2, float var3) {
@@ -89,15 +95,15 @@ public abstract class CameraMixin {
    }
 
    @Inject(
-      method = {"setPos(Lnet/minecraft/util/math/Vec3d;)V"},
+      method = {"setPosition(Lnet/minecraft/world/phys/Vec3;)V"},
       at = {@At("HEAD")},
       cancellable = true
    )
-   private void posHook(Vec3d var1, CallbackInfo var2) {
+   private void posHook(Vec3 var1, CallbackInfo var2) {
       CameraPositionEvent var3 = new CameraPositionEvent(var1);
       var3.hook();
-      this.pos = var1 = var3.getPos();
-      this.blockPos.set(var1.x, var1.y, var1.z);
+      this.position = var1 = var3.getPos();
+      this.blockPosition.set(var1.x, var1.y, var1.z);
       var2.cancel();
    }
 }

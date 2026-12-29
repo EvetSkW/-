@@ -61,26 +61,26 @@ public class NeuroAimModel {
     }
 
     public float[] predict(float var1, float var2) {
-        MoluchClient var3 = this.predictDetailed(var1, var2);
+        ru.white.utils.NeuroAimModel.MoluchClient var3 = this.predictDetailed(var1, var2);
         return new float[]{var3.yawSpeed, var3.pitchSpeed};
     }
 
-    public MoluchClient predictDetailed(float var1, float var2) {
+    public ru.white.utils.NeuroAimModel.MoluchClient predictDetailed(float var1, float var2) {
         double[] var3 = NeuroAimModel.defaultFeatures(var1, var2);
         return this.predictDetailed(var3);
     }
 
-    public MoluchClient predictDetailed(double[] var1) {
-        MoluchClient var2 = this.predictFromNetwork(var1);
-        MoluchClient var3 = this.predictFromMemory(var1);
+    public ru.white.utils.NeuroAimModel.MoluchClient predictDetailed(double[] var1) {
+        ru.white.utils.NeuroAimModel.MoluchClient var2 = this.predictFromNetwork(var1);
+        ru.white.utils.NeuroAimModel.MoluchClient var3 = this.predictFromMemory(var1);
         return var3 != null ? var3.withSpeed(var2.yawSpeed, var2.pitchSpeed) : var2;
     }
 
-    private MoluchClient predictFromNetwork(double[] var1) {
+    private ru.white.utils.NeuroAimModel.MoluchClient predictFromNetwork(double[] var1) {
         double[] var2 = this.net.forward(var1);
         float var3 = (float)(var2[0] * 180.0);
         float var4 = (float)(var2[1] * 120.0);
-        return var2.length < 13 ? new MoluchClient(Math.max(var3, 12.0f), Math.max(var4, 10.0f), 0.5f, 0.5f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, false) : new MoluchClient(Math.max(var3, 12.0f), Math.max(var4, 10.0f), NeuroAimModel.clamp01((float)var2[2]), NeuroAimModel.clamp01((float)var2[3]), NeuroAimModel.clamp01((float)var2[4]), NeuroAimModel.unitToSigned((float)var2[5]) * 8.0f, NeuroAimModel.unitToSigned((float)var2[6]) * 5.0f, NeuroAimModel.unitToSigned((float)var2[7]) * 35.0f, NeuroAimModel.unitToSigned((float)var2[8]) * 22.0f, NeuroAimModel.unitToSigned((float)var2[9]) * 35.0f, NeuroAimModel.unitToSigned((float)var2[10]) * 22.0f, NeuroAimModel.clamp01((float)var2[11]), NeuroAimModel.clamp01((float)var2[12]), false);
+        return var2.length < 13 ? new ru.white.utils.NeuroAimModel.MoluchClient(Math.max(var3, 12.0f), Math.max(var4, 10.0f), 0.5f, 0.5f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, false) : new ru.white.utils.NeuroAimModel.MoluchClient(Math.max(var3, 12.0f), Math.max(var4, 10.0f), NeuroAimModel.clamp01((float)var2[2]), NeuroAimModel.clamp01((float)var2[3]), NeuroAimModel.clamp01((float)var2[4]), NeuroAimModel.unitToSigned((float)var2[5]) * 8.0f, NeuroAimModel.unitToSigned((float)var2[6]) * 5.0f, NeuroAimModel.unitToSigned((float)var2[7]) * 35.0f, NeuroAimModel.unitToSigned((float)var2[8]) * 22.0f, NeuroAimModel.unitToSigned((float)var2[9]) * 35.0f, NeuroAimModel.unitToSigned((float)var2[10]) * 22.0f, NeuroAimModel.clamp01((float)var2[11]), NeuroAimModel.clamp01((float)var2[12]), false);
     }
 
     public void remember(double[][] var1, double[][] var2) {
@@ -95,7 +95,7 @@ public class NeuroAimModel {
         }
     }
 
-    private MoluchClient predictFromMemory(double[] var1) {
+    private ru.white.utils.NeuroAimModel.MoluchClient predictFromMemory(double[] var1) {
         if (!this.memoryX.isEmpty() && var1.length == 14) {
             double var2;
             if (this.replayIndex >= 0 && this.replayIndex < this.memoryX.size() && (var2 = NeuroAimModel.sampleDistance(var1, this.memoryX.get(this.replayIndex))) < 8.0) {
@@ -133,8 +133,8 @@ public class NeuroAimModel {
         return var2;
     }
 
-    private static MoluchClient predictionFromOutput(double[] var0) {
-        return new MoluchClient(Math.max((float)var0[0] * 180.0f, 12.0f), Math.max((float)var0[1] * 120.0f, 10.0f), NeuroAimModel.clamp01((float)var0[2]), NeuroAimModel.clamp01((float)var0[3]), NeuroAimModel.clamp01((float)var0[4]), NeuroAimModel.unitToSigned((float)var0[5]) * 8.0f, NeuroAimModel.unitToSigned((float)var0[6]) * 5.0f, NeuroAimModel.unitToSigned((float)var0[7]) * 35.0f, NeuroAimModel.unitToSigned((float)var0[8]) * 22.0f, NeuroAimModel.unitToSigned((float)var0[9]) * 35.0f, NeuroAimModel.unitToSigned((float)var0[10]) * 22.0f, var0.length > 11 ? NeuroAimModel.clamp01((float)var0[11]) : 1.0f, var0.length > 12 ? NeuroAimModel.clamp01((float)var0[12]) : 0.0f, true);
+    private static ru.white.utils.NeuroAimModel.MoluchClient predictionFromOutput(double[] var0) {
+        return new ru.white.utils.NeuroAimModel.MoluchClient(Math.max((float)var0[0] * 180.0f, 12.0f), Math.max((float)var0[1] * 120.0f, 10.0f), NeuroAimModel.clamp01((float)var0[2]), NeuroAimModel.clamp01((float)var0[3]), NeuroAimModel.clamp01((float)var0[4]), NeuroAimModel.unitToSigned((float)var0[5]) * 8.0f, NeuroAimModel.unitToSigned((float)var0[6]) * 5.0f, NeuroAimModel.unitToSigned((float)var0[7]) * 35.0f, NeuroAimModel.unitToSigned((float)var0[8]) * 22.0f, NeuroAimModel.unitToSigned((float)var0[9]) * 35.0f, NeuroAimModel.unitToSigned((float)var0[10]) * 22.0f, var0.length > 11 ? NeuroAimModel.clamp01((float)var0[11]) : 1.0f, var0.length > 12 ? NeuroAimModel.clamp01((float)var0[12]) : 0.0f, true);
     }
 
     public static double[] defaultFeatures(float var0, float var1) {
@@ -521,8 +521,8 @@ public class NeuroAimModel {
             this.remembered = var14;
         }
 
-        public MoluchClient withSpeed(float var1, float var2) {
-            return new MoluchClient(var1, var2, this.hitX, this.hitY, this.hitZ, this.yawShake, this.pitchShake, this.yawLead, this.pitchLead, this.yawAccel, this.pitchAccel, this.smoothness, this.peak, this.remembered);
+        public ru.white.utils.NeuroAimModel.MoluchClient withSpeed(float var1, float var2) {
+            return new ru.white.utils.NeuroAimModel.MoluchClient(var1, var2, this.hitX, this.hitY, this.hitZ, this.yawShake, this.pitchShake, this.yawLead, this.pitchLead, this.yawAccel, this.pitchAccel, this.smoothness, this.peak, this.remembered);
         }
     }
 }

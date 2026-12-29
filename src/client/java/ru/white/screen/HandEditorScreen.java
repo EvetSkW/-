@@ -17,15 +17,16 @@ import ru.white.utils.render.GlassHandsRenderer;
 import ru.white.utils.render.font.FontRegistry;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.PoseStack;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.util.Arm;
-import net.minecraft.util.Hand;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.client.Minecraft;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.component.SwingAnimation;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
 
@@ -34,8 +35,8 @@ public final class HandEditorScreen implements GuiEditor {
    private static final HandEditorScreen INSTANCE = new HandEditorScreen();
    private static final long BOUNDS_TTL_MS = 250L;
    private static final long AUTO_SWING_INTERVAL_MS = 500L;
-   private static final ItemStack RIGHT_PREVIEW_STACK = new ItemStack(Items.NETHERITE_SWORD);
-   private static final ItemStack LEFT_PREVIEW_STACK = new ItemStack(Items.TOTEM_OF_UNDYING);
+   private ItemStack rightPreviewStack;
+   private ItemStack leftPreviewStack;
    private static final float[][] HAND_SAMPLE_POINTS = new float[][]{
       {-0.55F, -0.55F, -0.35F},
       {-0.55F, -0.55F, 0.35F},
@@ -56,8 +57,8 @@ public final class HandEditorScreen implements GuiEditor {
    private final ClickButton resetLeftButton = new ClickButton("Сбросить левую", false);
    private final ClickButton resetRightButton = new ClickButton("Сбросить правую", false);
    private boolean active;
-   private Arm hoveredArm;
-   private Arm draggingArm;
+   private HumanoidArm hoveredArm;
+   private HumanoidArm draggingArm;
    private int draggingButton = -1;
    private boolean autoSwingPreview;
    private long nextAutoSwingAt;
@@ -84,8 +85,20 @@ public final class HandEditorScreen implements GuiEditor {
       return this.active;
    }
 
-   public ItemStack previewStackFor(Arm var1) {
-      return var1 == Arm.RIGHT ? RIGHT_PREVIEW_STACK : LEFT_PREVIEW_STACK;
+   public ItemStack previewStackFor(HumanoidArm var1) {
+      if (var1 == HumanoidArm.RIGHT) {
+         if (this.rightPreviewStack == null) {
+            this.rightPreviewStack = new ItemStack(Items.NETHERITE_SWORD);
+         }
+
+         return this.rightPreviewStack;
+      } else {
+         if (this.leftPreviewStack == null) {
+            this.leftPreviewStack = new ItemStack(Items.TOTEM_OF_UNDYING);
+         }
+
+         return this.leftPreviewStack;
+      }
    }
 
    public void open() {
@@ -173,8 +186,8 @@ public final class HandEditorScreen implements GuiEditor {
          this.visibility.update();
          float var6 = this.visibility.get() * var5;
          this.hoveredArm = this.draggingArm != null ? this.draggingArm : this.findHoveredArm(var3, var4);
-         this.updateHover(this.leftHover, this.hoveredArm == Arm.LEFT);
-         this.updateHover(this.rightHover, this.hoveredArm == Arm.RIGHT);
+         this.updateHover(this.leftHover, this.hoveredArm == HumanoidArm.LEFT);
+         this.updateHover(this.rightHover, this.hoveredArm == HumanoidArm.RIGHT);
          this.saveButton.update(var3, var4);
          this.resetAllButton.update(var3, var4);
          this.resetLeftButton.update(var3, var4);
@@ -254,7 +267,7 @@ public final class HandEditorScreen implements GuiEditor {
                   this.resetRightButton.press();
                   var6.resetRight();
                } else {
-                  Arm var5 = this.findDragArm(var1, var2);
+                  HumanoidArm var5 = this.findDragArm(var1, var2);
                   if (var5 != null) {
                      this.beginDrag(var5, var1, var2, var3);
                   }
@@ -267,7 +280,7 @@ public final class HandEditorScreen implements GuiEditor {
          } else if (this.isOverControls(var1, var2)) {
             return true;
          } else {
-            Arm var4 = this.findDragArm(var1, var2);
+            HumanoidArm var4 = this.findDragArm(var1, var2);
             if (var4 != null) {
                this.beginDrag(var4, var1, var2, var3);
             }
@@ -312,10 +325,10 @@ public final class HandEditorScreen implements GuiEditor {
       } else if (this.autoSwingBounds.contains(var1, var2)) {
          return true;
       } else {
-         Arm var5 = this.findHoveredArm(var1, var2);
+         HumanoidArm var5 = this.findHoveredArm(var1, var2);
          HandsModule var6 = HandsModule.get();
          if (var5 != null && var6 != null && var3 != 0.0) {
-            FloatSetting var7 = var5 == Arm.RIGHT ? var6.rScale : var6.lScale;
+            FloatSetting var7 = var5 == HumanoidArm.RIGHT ? var6.rScale : var6.lScale;
             float var8 = var3 > 0.0 ? 1.0F : -1.0F;
             float var9 = var7.getValue();
             float var10 = this.clampAndRound(var9 + var8 * var7.increment, var7);
@@ -327,11 +340,11 @@ public final class HandEditorScreen implements GuiEditor {
                float var13 = var10 / var9;
                float var14 = (1.0F - var13) * (var1 - var12.centerX());
                float var15 = (1.0F - var13) * (var2 - var12.centerY());
-               FloatSetting var16 = var5 == Arm.RIGHT ? var6.rx : var6.lx;
-               FloatSetting var17 = var5 == Arm.RIGHT ? var6.ry : var6.ly;
+               FloatSetting var16 = var5 == HumanoidArm.RIGHT ? var6.rx : var6.lx;
+               FloatSetting var17 = var5 == HumanoidArm.RIGHT ? var6.ry : var6.ly;
                float var18 = this.dragPixelsPerUnit();
-               var16.set(MathHelper.clamp(var16.getValue() + var14 / var18, var16.min, var16.max));
-               var17.set(MathHelper.clamp(var17.getValue() - var15 / var18, var17.min, var17.max));
+               var16.set(Mth.clamp(var16.getValue() + var14 / var18, var16.min, var16.max));
+               var17.set(Mth.clamp(var17.getValue() - var15 / var18, var17.min, var17.max));
                var7.set(var10);
                return true;
             }
@@ -356,7 +369,7 @@ public final class HandEditorScreen implements GuiEditor {
                   this.draggingButton = -1;
                }
             } else if (!this.isOverControls(var1, var2)) {
-               Arm var5 = this.findDragArm(var1, var2);
+               HumanoidArm var5 = this.findDragArm(var1, var2);
                if (var5 != null) {
                   this.beginDrag(var5, var1, var2, var3);
                }
@@ -374,15 +387,15 @@ public final class HandEditorScreen implements GuiEditor {
       }
    }
 
-   private void beginDrag(Arm var1, float var2, float var3, int var4) {
+   private void beginDrag(HumanoidArm var1, float var2, float var3, int var4) {
       HandsModule var5 = HandsModule.get();
       if (var5 != null) {
          this.draggingArm = var1;
          this.draggingButton = var4;
          this.dragStartMouseX = var2;
          this.dragStartMouseY = var3;
-         this.dragStartValueX = var1 == Arm.RIGHT ? var5.rx.getValue() : var5.lx.getValue();
-         this.dragStartValueY = var1 == Arm.RIGHT ? var5.ry.getValue() : var5.ly.getValue();
+         this.dragStartValueX = var1 == HumanoidArm.RIGHT ? var5.rx.getValue() : var5.lx.getValue();
+         this.dragStartValueY = var1 == HumanoidArm.RIGHT ? var5.ry.getValue() : var5.ly.getValue();
       }
    }
 
@@ -393,25 +406,25 @@ public final class HandEditorScreen implements GuiEditor {
             float var4 = 1.0F / this.dragPixelsPerUnit();
             float var5 = this.dragStartValueX + (var1 - this.dragStartMouseX) * var4;
             float var6 = this.dragStartValueY - (var2 - this.dragStartMouseY) * var4;
-            FloatSetting var7 = this.draggingArm == Arm.RIGHT ? var3.rx : var3.lx;
-            FloatSetting var8 = this.draggingArm == Arm.RIGHT ? var3.ry : var3.ly;
-            var7.set(MathHelper.clamp(var5, var7.min, var7.max));
-            var8.set(MathHelper.clamp(var6, var8.min, var8.max));
+            FloatSetting var7 = this.draggingArm == HumanoidArm.RIGHT ? var3.rx : var3.lx;
+            FloatSetting var8 = this.draggingArm == HumanoidArm.RIGHT ? var3.ry : var3.ly;
+            var7.set(Mth.clamp(var5, var7.min, var7.max));
+            var8.set(Mth.clamp(var6, var8.min, var8.max));
          }
       }
    }
 
-   private Arm findDragArm(float var1, float var2) {
-      Arm var3 = this.findHoveredArm(var1, var2);
+   private HumanoidArm findDragArm(float var1, float var2) {
+      HumanoidArm var3 = this.findHoveredArm(var1, var2);
       if (var3 == null && var2 >= this.screenHeight * 0.32F) {
-         var3 = var1 < this.screenWidth / 2.0F ? Arm.LEFT : Arm.RIGHT;
+         var3 = var1 < this.screenWidth / 2.0F ? HumanoidArm.LEFT : HumanoidArm.RIGHT;
       }
 
       return var3;
    }
 
    private float clampAndRound(float var1, FloatSetting var2) {
-      return MathHelper.clamp(RenderMathUtils.round(var1, var2.increment), var2.min, var2.max);
+      return Mth.clamp(RenderMathUtils.round(var1, var2.increment), var2.min, var2.max);
    }
 
    public boolean isAutoSwingPreview() {
@@ -420,34 +433,34 @@ public final class HandEditorScreen implements GuiEditor {
 
    private void updateAutoSwingPreview() {
       if (this.autoSwingPreview) {
-         MinecraftClient var1 = MinecraftClient.getInstance();
-         if (var1 != null && var1.player != null && !var1.player.handSwinging) {
+         Minecraft var1 = Minecraft.getInstance();
+         if (var1 != null && var1.player != null && !var1.player.isSwinging()) {
             long var2 = System.currentTimeMillis();
             if (var2 >= this.nextAutoSwingAt) {
-               Hand var4 = var1.player.getMainArm() == Arm.RIGHT ? Hand.MAIN_HAND : Hand.OFF_HAND;
-               var1.player.swingHand(var4, false);
+               InteractionHand var4 = var1.player.getMainArm() == HumanoidArm.RIGHT ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
+               var1.player.swing(var4, SwingAnimation.DEFAULT, false);
                this.nextAutoSwingAt = var2 + 500L;
             }
          }
       }
    }
 
-   private Arm findHoveredArm(float var1, float var2) {
+   private HumanoidArm findHoveredArm(float var1, float var2) {
       if (!this.isOverControls(var1, var2) && !(this.screenWidth <= 0.0F) && !(this.screenHeight <= 0.0F)) {
-         Rect var3 = this.controlRect(Arm.LEFT);
-         Rect var4 = this.controlRect(Arm.RIGHT);
+         Rect var3 = this.controlRect(HumanoidArm.LEFT);
+         Rect var4 = this.controlRect(HumanoidArm.RIGHT);
          boolean var5 = var3.contains(var1, var2);
          boolean var6 = var4.contains(var1, var2);
          if (var5 && var6) {
             float var7 = var3.distanceSquaredToCenter(var1, var2);
             float var8 = var4.distanceSquaredToCenter(var1, var2);
-            return var7 <= var8 ? Arm.LEFT : Arm.RIGHT;
+            return var7 <= var8 ? HumanoidArm.LEFT : HumanoidArm.RIGHT;
          } else if (var5) {
-            return Arm.LEFT;
+            return HumanoidArm.LEFT;
          } else if (var6) {
-            return Arm.RIGHT;
+            return HumanoidArm.RIGHT;
          } else if (var2 >= this.screenHeight * 0.32F) {
-            return var1 < this.screenWidth / 2.0F ? Arm.LEFT : Arm.RIGHT;
+            return var1 < this.screenWidth / 2.0F ? HumanoidArm.LEFT : HumanoidArm.RIGHT;
          } else {
             return null;
          }
@@ -456,26 +469,26 @@ public final class HandEditorScreen implements GuiEditor {
       }
    }
 
-   private Rect controlRect(Arm var1) {
+   private Rect controlRect(HumanoidArm var1) {
       HandsModule var2 = HandsModule.get();
       float var3 = 0.0F;
       float var4 = 0.0F;
       float var5 = 1.0F;
       if (var2 != null) {
-         var3 = var1 == Arm.RIGHT ? var2.rx.getValue() : var2.lx.getValue();
-         var4 = var1 == Arm.RIGHT ? var2.ry.getValue() : var2.ly.getValue();
-         var5 = var1 == Arm.RIGHT ? var2.rScale.getValue() : var2.lScale.getValue();
+         var3 = var1 == HumanoidArm.RIGHT ? var2.rx.getValue() : var2.lx.getValue();
+         var4 = var1 == HumanoidArm.RIGHT ? var2.ry.getValue() : var2.ly.getValue();
+         var5 = var1 == HumanoidArm.RIGHT ? var2.rScale.getValue() : var2.lScale.getValue();
       }
 
       float var6 = this.dragPixelsPerUnit();
-      float var7 = this.screenWidth * (var1 == Arm.LEFT ? 0.16F : 0.84F);
+      float var7 = this.screenWidth * (var1 == HumanoidArm.LEFT ? 0.16F : 0.84F);
       float var8 = this.screenHeight * 0.78F;
-      float var9 = MathHelper.clamp(Math.min(this.screenWidth, this.screenHeight) * 0.38F, 150.0F, 240.0F);
-      float var10 = MathHelper.clamp(var9 * (0.88F + var5 * 0.12F), 145.0F, 275.0F);
+      float var9 = Mth.clamp(Math.min(this.screenWidth, this.screenHeight) * 0.38F, 150.0F, 240.0F);
+      float var10 = Mth.clamp(var9 * (0.88F + var5 * 0.12F), 145.0F, 275.0F);
       float var11 = var7 + var3 * var6;
       float var12 = var8 - var4 * var6;
-      var11 = MathHelper.clamp(var11, var10 / 2.0F + 8.0F, this.screenWidth - var10 / 2.0F - 8.0F);
-      var12 = MathHelper.clamp(var12, var10 / 2.0F + 52.0F, this.screenHeight - var10 / 2.0F - 54.0F);
+      var11 = Mth.clamp(var11, var10 / 2.0F + 8.0F, this.screenWidth - var10 / 2.0F - 8.0F);
+      var12 = Mth.clamp(var12, var10 / 2.0F + 52.0F, this.screenHeight - var10 / 2.0F - 54.0F);
       return new Rect(var11 - var10 / 2.0F, var12 - var10 / 2.0F, var10, var10);
    }
 
@@ -498,15 +511,15 @@ public final class HandEditorScreen implements GuiEditor {
       var1.run(var2 ? 1.0 : 0.0, 0.18F, EasingFunctions.QUAD_OUT, true);
    }
 
-   public void updateHandBounds(Arm var1, MatrixStack var2) {
+   public void updateHandBounds(HumanoidArm var1, PoseStack var2) {
       if (this.active && var2 != null) {
-         MinecraftClient var3 = MinecraftClient.getInstance();
+         Minecraft var3 = Minecraft.getInstance();
          if (var3 != null && var3.gameRenderer != null && var3.getWindow() != null) {
-            Matrix4f var4 = new Matrix4f(var2.peek().getPositionMatrix());
-            Matrix4f var5 = new Matrix4f(RenderSystem.getModelViewMatrix());
-            Matrix4f var6 = var3.gameRenderer.getBasicProjectionMatrix(70.0F);
-            float var7 = (float)var3.getWindow().getFramebufferWidth() / 2.0F;
-            float var8 = (float)var3.getWindow().getFramebufferHeight() / 2.0F;
+            Matrix4f var4 = new Matrix4f(var2.last().pose());
+            Matrix4f var5 = new Matrix4f(RenderSystem.getModelViewMatrixCopy());
+            Matrix4f var6 = ru.white.utils.math.ProjectionUtils.getProjectionMatrix(70.0F);
+            float var7 = (float)var3.getWindow().getWidth() / 2.0F;
+            float var8 = (float)var3.getWindow().getHeight() / 2.0F;
             float var9 = Float.POSITIVE_INFINITY;
             float var10 = Float.POSITIVE_INFINITY;
             float var11 = Float.NEGATIVE_INFINITY;
@@ -537,8 +550,8 @@ public final class HandEditorScreen implements GuiEditor {
             if (var13 >= 2) {
                float var23 = (var9 + var11) / 2.0F;
                float var24 = (var10 + var12) / 2.0F;
-               float var25 = MathHelper.clamp(var11 - var9 + 34.0F, 76.0F, 260.0F);
-               float var26 = MathHelper.clamp(var12 - var10 + 42.0F, 90.0F, 280.0F);
+               float var25 = Mth.clamp(var11 - var9 + 34.0F, 76.0F, 260.0F);
+               float var26 = Mth.clamp(var12 - var10 + 42.0F, 90.0F, 280.0F);
                if (Float.isFinite(var23) && Float.isFinite(var24)) {
                   this.boundsFor(var1).set(var23, var24, var25, var26);
                }
@@ -603,8 +616,8 @@ public final class HandEditorScreen implements GuiEditor {
       }
    }
 
-   private HandEditorScreen.MoluchClient boundsFor(Arm var1) {
-      return var1 == Arm.RIGHT ? this.rightBounds : this.leftBounds;
+   private HandEditorScreen.MoluchClient boundsFor(HumanoidArm var1) {
+      return var1 == HumanoidArm.RIGHT ? this.rightBounds : this.leftBounds;
    }
 
    @Environment(EnvType.CLIENT)

@@ -4,8 +4,8 @@ import ru.white.MoluchClient;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.sound.SoundInstance;
-import net.minecraft.client.sound.SoundSystem;
+import net.minecraft.client.resources.sounds.SoundInstance;
+import net.minecraft.client.sounds.SoundEngine;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -15,10 +15,10 @@ import ru.white.MoluchClient;
 import ru.white.manager.event_impl.SoundPlayEvent;
 
 @Environment(EnvType.CLIENT)
-@Mixin({SoundSystem.class})
+@Mixin({SoundEngine.class})
 public class SoundSystemMixin {
    @Inject(
-      method = {"play(Lnet/minecraft/client/sound/SoundInstance;)Lnet/minecraft/client/sound/SoundSystem$PlayResult;"},
+      method = {"play(Lnet/minecraft/client/resources/sounds/SoundInstance;)Lnet/minecraft/client/sounds/SoundEngine$PlayResult;"},
       at = {@At("HEAD")},
       require = 0
    )
@@ -29,7 +29,7 @@ public class SoundSystemMixin {
    }
 
    @Inject(
-      method = {"play(Lnet/minecraft/client/sound/SoundInstance;I)V"},
+      method = {"playDelayed(Lnet/minecraft/client/resources/sounds/SoundInstance;I)V"},
       at = {@At("HEAD")},
       require = 0
    )

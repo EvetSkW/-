@@ -1,20 +1,19 @@
 package ru.white.utils.render.shader;
 
 import ru.white.MoluchClient;
-
-import com.mojang.blaze3d.systems.CommandEncoder;
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.renderpearl.api.commands.CommandEncoder;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.GpuTexture;
-import com.mojang.blaze3d.textures.GpuTextureView;
-import com.mojang.blaze3d.textures.TextureFormat;
+import com.mojang.renderpearl.api.textures.GpuTexture;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
+import com.mojang.renderpearl.api.GpuFormat;
 import java.awt.Color;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.Framebuffer;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 import ru.white.utils.render.shader.ScanWorldCompositePipeline;
@@ -22,14 +21,14 @@ import ru.white.utils.render.shader.ScanWorldCompositePipeline;
 @Environment(value=EnvType.CLIENT)
 public final class ScanWorldRenderer {
     private static ScanWorldRenderer instance;
-    private final MinecraftClient mc = MinecraftClient.getInstance();
+    private final Minecraft mc = Minecraft.getInstance();
     private final ScanWorldCompositePipeline pipeline = new ScanWorldCompositePipeline();
     private GpuTexture depthTexture;
     private GpuTextureView depthTextureView;
     private int lastWidth;
     private int lastHeight;
     private static final int MAX_SCANS = 12;
-    private final List<MoluchClient> scans = new CopyOnWriteArrayList<MoluchClient>();
+    private final List<ru.white.utils.render.shader.ScanWorldRenderer.MoluchClient> scans = new CopyOnWriteArrayList<ru.white.utils.render.shader.ScanWorldRenderer.MoluchClient>();
     private float duration = 2.5f;
     private float width = 10.0f;
     private float maxRadius = 80.0f;
@@ -49,11 +48,11 @@ public final class ScanWorldRenderer {
         return instance;
     }
 
-    public void startScan(Vec3d vec3d) {
+    public void startScan(Vec3 vec3d) {
         if (this.scans.size() >= 12) {
             this.scans.remove(0);
         }
-        this.scans.add(new MoluchClient(vec3d, System.currentTimeMillis()));
+        this.scans.add(new ru.white.utils.render.shader.ScanWorldRenderer.MoluchClient(vec3d, System.currentTimeMillis()));
     }
 
     public void stopScan() {
@@ -102,20 +101,20 @@ public final class ScanWorldRenderer {
         if (this.scans.isEmpty()) {
             return;
         }
-        Framebuffer framebuffer = this.mc.getFramebuffer();
-        if (framebuffer == null || framebuffer.getDepthAttachment() == null || framebuffer.getColorAttachmentView() == null) {
+        RenderTarget framebuffer = this.mc.gameRenderer.mainRenderTarget();
+        if (framebuffer == null || framebuffer.getDepthTexture() == null || framebuffer.getColorTextureView() == null) {
             return;
         }
-        int n = framebuffer.textureWidth;
-        int n2 = framebuffer.textureHeight;
+        int n = framebuffer.width;
+        int n2 = framebuffer.height;
         this.ensureDepthTexture(n, n2);
         CommandEncoder commandEncoder = RenderSystem.getDevice().createCommandEncoder();
-        commandEncoder.copyTextureToTexture(framebuffer.getDepthAttachment(), this.depthTexture, 0, 0, 0, 0, 0, n, n2);
+        commandEncoder.copyTextureToTexture(framebuffer.getDepthTexture(), this.depthTexture, 0, 0, 0, 0, 0, n, n2);
         Matrix4f matrix4f3 = new Matrix4f((Matrix4fc)matrix4f).invert();
         Matrix4f matrix4f4 = new Matrix4f((Matrix4fc)matrix4f2).invert();
-        Vec3d vec3d = this.mc.gameRenderer.getCamera().getCameraPos();
+        Vec3 vec3d = this.mc.gameRenderer.mainCamera().position();
         float f2 = 1.0f - Math.max(0.01f, Math.min(this.fadeOutPortion, 0.95f));
-        for (MoluchClient MoluchClient3 : this.scans) {
+        for (ru.white.utils.render.shader.ScanWorldRenderer.MoluchClient MoluchClient3 : this.scans) {
             float f3 = (float)(l - MoluchClient3.startTime()) / 1000.0f;
             float f4 = f3 / f;
             float f5 = f4 * this.maxRadius;
@@ -126,7 +125,7 @@ public final class ScanWorldRenderer {
                 f6 = 1.0f - f7;
                 f6 *= f6;
             }
-            this.pipeline.render(framebuffer.getColorAttachmentView(), this.depthTextureView, n, n2, vec3d, MoluchClient3.center(), matrix4f3, matrix4f4, f5, this.width, f6, this.outerColor, this.midColor, this.innerColor, this.scanlineColor);
+            this.pipeline.render(framebuffer.getColorTextureView(), this.depthTextureView, n, n2, vec3d, MoluchClient3.center(), matrix4f3, matrix4f4, f5, this.width, f6, this.outerColor, this.midColor, this.innerColor, this.scanlineColor);
         }
     }
 
@@ -135,7 +134,7 @@ public final class ScanWorldRenderer {
             return;
         }
         this.cleanupDepthTexture();
-        this.depthTexture = RenderSystem.getDevice().createTexture(() -> "client:scanworld_depth_copy", 5, TextureFormat.DEPTH32, n, n2, 1, 1);
+        this.depthTexture = RenderSystem.getDevice().createTexture(() -> "client:scanworld_depth_copy", 5, GpuFormat.D32_FLOAT, n, n2, 1, 1);
         this.depthTextureView = RenderSystem.getDevice().createTextureView(this.depthTexture);
         this.lastWidth = n;
         this.lastHeight = n2;
@@ -159,7 +158,7 @@ public final class ScanWorldRenderer {
     }
 
     @Environment(value=EnvType.CLIENT)
-    record MoluchClient(Vec3d center, long startTime) {}
+    record MoluchClient(Vec3 center, long startTime) {}
 }
 
 

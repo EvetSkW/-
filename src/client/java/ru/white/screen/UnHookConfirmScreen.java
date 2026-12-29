@@ -1,19 +1,21 @@
 package ru.white.screen;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.Click;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.input.KeyInput;
-import net.minecraft.text.Text;
-import net.minecraft.util.math.MathHelper;
-import org.lwjgl.glfw.GLFW;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import ru.white.module.impl.utils.UnHookModule;
 import ru.white.utils.animation.Animator;
 import ru.white.utils.animation.EasingFunctions;
+import ru.white.utils.MouseButtonConverter;
 import ru.white.utils.math.RenderMathUtils;
 import ru.white.utils.render.DrawUtils;
+import ru.white.utils.render.Render2D;
 import ru.white.utils.render.font.FontRegistry;
 
 public class UnHookConfirmScreen extends Screen {
@@ -42,7 +44,7 @@ public class UnHookConfirmScreen extends Screen {
     private float cancelX, cancelY, cancelW, cancelH;
 
     public UnHookConfirmScreen(Screen parent) {
-        super(Text.literal("UnHookConfirm"));
+        super(Component.literal("UnHookConfirm"));
         this.parent = parent;
     }
 
@@ -54,24 +56,29 @@ public class UnHookConfirmScreen extends Screen {
     }
 
     @Override
-    public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
+    public void extractBackground(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        MinecraftClient mc = MinecraftClient.getInstance();
-        float currentScale = (float) mc.getWindow().getScaleFactor();
+    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+        scaleFix = 2F / (float) Minecraft.getInstance().getWindow().getGuiScale();
+    }
+
+    public void renderOverlay(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+        Minecraft mc = Minecraft.getInstance();
+        float currentScale = (float) mc.getWindow().getGuiScale();
         scaleFix = 2F / currentScale;
 
-        int sw = (int) (mc.getWindow().getScaledWidth() / scaleFix);
-        int sh = (int) (mc.getWindow().getScaledHeight() / scaleFix);
+        int sw = (int) (mc.getWindow().getGuiScaledWidth() / scaleFix);
+        int sh = (int) (mc.getWindow().getGuiScaledHeight() / scaleFix);
         float mx = (float) (mouseX / scaleFix);
         float my = (float) (mouseY / scaleFix);
 
         alpha.update();
         float a = alpha.get();
 
-        context.getMatrices().pushMatrix();
+        Render2D.beginOverlay();
+        context.pose().pushMatrix();
 
         DrawUtils.Shape.rect(0, 0, sw, sh, argb(0, 0, 0, 150 * a));
 
@@ -161,15 +168,16 @@ public class UnHookConfirmScreen extends Screen {
         DrawUtils.Shape.outline(cancelX, cancelY, cancelW, cancelH, 1F, argb(255, 255, 255, (30 + ch * 60) * a), 7F);
         FontRegistry.sf_medium.drawCentered("Отмена", cancelX + cancelW / 2F, cancelY + 6.5F, 8.5F, argb(235, 238, 245, 240 * a));
 
-        context.getMatrices().popMatrix();
+        context.pose().popMatrix();
+        Render2D.endOverlay();
     }
 
     @Override
-    public boolean mouseClicked(Click click, boolean doubled) {
+    public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
         float mx = (float) (click.x() / scaleFix);
         float my = (float) (click.y() / scaleFix);
 
-        if (click.button() == 0) {
+        if (MouseButtonConverter.fromSdl(click.button()) == 0) {
             if (RenderMathUtils.isHovered(mx, my, toggleX, toggleY, toggleW, toggleH)) {
                 deep = !deep;
                 return true;
@@ -187,13 +195,13 @@ public class UnHookConfirmScreen extends Screen {
     }
 
     @Override
-    public boolean keyPressed(KeyInput input) {
-        int key = input.getKeycode();
-        if (key == GLFW.GLFW_KEY_ESCAPE) {
+    public boolean keyPressed(KeyEvent input) {
+        int key = input.input();
+        if (key == InputConstants.KEY_ESCAPE) {
             back();
             return true;
         }
-        if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+        if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) {
             UnHookModule.confirmEnable(deep);
             return true;
         }
@@ -201,11 +209,11 @@ public class UnHookConfirmScreen extends Screen {
     }
 
     private void back() {
-        MinecraftClient.getInstance().setScreen(parent);
+        Minecraft.getInstance().gui.setScreen(parent);
     }
 
     @Override
-    public boolean shouldPause() {
+    public boolean isPauseScreen() {
         return false;
     }
 
@@ -215,12 +223,12 @@ public class UnHookConfirmScreen extends Screen {
     }
 
     private int argb(int r, int g, int b, float a) {
-        int alpha = (int) MathHelper.clamp(a, 0, 255);
+        int alpha = (int) Mth.clamp(a, 0, 255);
         return (alpha << 24) | ((r & 0xFF) << 16) | ((g & 0xFF) << 8) | (b & 0xFF);
     }
 
     private int withAlpha(int rgb, float a) {
-        int alpha = (int) MathHelper.clamp(a, 0, 255);
+        int alpha = (int) Mth.clamp(a, 0, 255);
         return (alpha << 24) | (rgb & 0x00FFFFFF);
     }
 }

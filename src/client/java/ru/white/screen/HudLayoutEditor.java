@@ -17,15 +17,14 @@ import ru.white.utils.math.ColorUtils;
 import ru.white.utils.render.DrawUtils;
 import ru.white.utils.render.font.FontRegistry;
 import ru.white.utils.taskript.ScriptSequencer;
-
+import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.platform.Window;
+import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gui.screen.ChatScreen;
-import net.minecraft.client.util.InputUtil;
-import net.minecraft.client.util.Window;
-import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.client.gui.screens.ChatScreen;
 import org.joml.Matrix3x2f;
 import org.joml.Vector2f;
 
@@ -53,11 +52,11 @@ public class HudLayoutEditor extends HudScreenAccessor implements MinecraftAcces
       this.script.update();
       Window var2 = mc.getWindow();
       float var3 = 2.0F;
-      float var4 = (float)mc.getWindow().getScaleFactor();
+      float var4 = (float)mc.getWindow().getGuiScale();
       float var5 = var3 / var4;
-      int var6 = (int)((float)mc.getWindow().getScaledWidth() / var5);
-      int var7 = (int)((float)mc.getWindow().getScaledHeight() / var5);
-      boolean var8 = mc.currentScreen instanceof ChatScreen;
+      int var6 = (int)((float)mc.getWindow().getGuiScaledWidth() / var5);
+      int var7 = (int)((float)mc.getWindow().getGuiScaledHeight() / var5);
+      boolean var8 = mc.gui.screen() instanceof ChatScreen;
       if (!var8) {
          this.selected = null;
       }
@@ -73,10 +72,10 @@ public class HudLayoutEditor extends HudScreenAccessor implements MinecraftAcces
 
       this.guidesV.clear();
       this.guidesH.clear();
-      boolean var10 = InputUtil.isKeyPressed(mc.getWindow(), 342) || InputUtil.isKeyPressed(mc.getWindow(), 346);
+      boolean var10 = InputConstants.isKeyDown(InputConstants.KEY_LALT) || InputConstants.isKeyDown(InputConstants.KEY_RALT);
       if (this.selected != null && this.selected.active) {
-         float var11 = (float)(mc.mouse.getX() / 2.0);
-         float var12 = (float)(mc.mouse.getY() / 2.0);
+         float var11 = (float)(mc.mouseHandler.xpos() / 2.0);
+         float var12 = (float)(mc.mouseHandler.ypos() / 2.0);
          if (this.resizing) {
             this.selected.size.x = Math.max(24.0F, this.resizeStartSize.x + var11 - this.resizeStartMouse.x);
             this.selected.size.y = Math.max(14.0F, this.resizeStartSize.y + var12 - this.resizeStartMouse.y);
@@ -270,7 +269,7 @@ public class HudLayoutEditor extends HudScreenAccessor implements MinecraftAcces
       }
    }
 
-   private void handleSnaps(MatrixStack var1, int var2) {
+   private void handleSnaps(PoseStack var1, int var2) {
       for (HudLayoutEditor.iiliilliliilliliilliliillilliililliililiililli var6 : lines) {
          switch (var6.direction) {
             case VERTICAL:
@@ -389,7 +388,7 @@ public class HudLayoutEditor extends HudScreenAccessor implements MinecraftAcces
    }
 
    public Vector2f getMouse(double var1, double var3) {
-      return new Vector2f((float)(var1 * (double)mc.getWindow().getScaleFactor() / 2.0), (float)(var3 * (double)mc.getWindow().getScaleFactor() / 2.0));
+      return new Vector2f((float)(var1 * (double)mc.getWindow().getGuiScale() / 2.0), (float)(var3 * (double)mc.getWindow().getGuiScale() / 2.0));
    }
 
       public HudElementSetting getSelected() {

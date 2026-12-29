@@ -18,28 +18,28 @@ import java.util.Random;
 import java.util.Map.Entry;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.block.ShulkerBoxBlock;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.ingame.GenericContainerScreen;
-import net.minecraft.client.gui.screen.ingame.ShulkerBoxScreen;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.ItemEnchantmentsComponent;
-import net.minecraft.component.type.PotionContentsComponent;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.BowItem;
-import net.minecraft.item.CrossbowItem;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.item.TridentItem;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.screen.slot.Slot;
-import net.minecraft.screen.slot.SlotActionType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.ContainerScreen;
+import net.minecraft.client.gui.screens.inventory.ShulkerBoxScreen;
+import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.BowItem;
+import net.minecraft.world.item.CrossbowItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.TridentItem;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
+import net.minecraft.world.level.block.ShulkerBoxBlock;
 
 @Environment(EnvType.CLIENT)
 public final class ChestSortManager {
-   private final MinecraftClient mc = MinecraftClient.getInstance();
+   private final Minecraft mc = Minecraft.getInstance();
    private final ArrayDeque<ru.white.manager.ChestSortManager.AltManager> steps = new ArrayDeque<>();
    private final Random random = new Random();
    private boolean sorting;
@@ -72,7 +72,7 @@ public final class ChestSortManager {
    }
 
    public boolean supportsCurrentScreen() {
-      return this.mc.currentScreen instanceof GenericContainerScreen || this.mc.currentScreen instanceof ShulkerBoxScreen;
+      return this.mc.gui.screen() instanceof ContainerScreen || this.mc.gui.screen() instanceof ShulkerBoxScreen;
    }
 
    public boolean isButtonActive(ru.white.manager.ChestSortManager.MoluchClient var1) {
@@ -111,9 +111,9 @@ public final class ChestSortManager {
    }
 
    public boolean startSort() {
-      if (this.mc.player != null && this.mc.interactionManager != null && this.supportsCurrentScreen()) {
-         ScreenHandler var1 = this.mc.player.currentScreenHandler;
-         if (!var1.getCursorStack().isEmpty()) {
+      if (this.mc.player != null && this.mc.gameMode != null && this.supportsCurrentScreen()) {
+         AbstractContainerMenu var1 = this.mc.player.containerMenu;
+         if (!var1.getCarried().isEmpty()) {
             ChatMessageUtils.addChatMessage("Сначала положите предмет с курсора в слот");
             return false;
          } else {
@@ -122,7 +122,7 @@ public final class ChestSortManager {
              ArrayList<ru.white.manager.ChestSortManager.sortSnapshot> var4 = new ArrayList<>();
 
             for (int var5 = 0; var5 < var2; var5++) {
-               ItemStack var6 = var1.getSlot(var5).getStack();
+               ItemStack var6 = var1.getSlot(var5).getItem();
                if (!var6.isEmpty()) {
                   var3.add(var5);
                   var4.add(
@@ -184,7 +184,7 @@ public final class ChestSortManager {
                   return false;
                } else {
                   this.sorting = true;
-                  this.sortSyncId = var1.syncId;
+                  this.sortSyncId = var1.containerId;
                   this.nextClickAt = 0L;
                   ChatMessageUtils.addChatMessage(
                      "Сортировка сундука: " + var4.size() + " стеков, перестановок: " + this.plannedSwaps
@@ -201,10 +201,10 @@ public final class ChestSortManager {
    public boolean startBulk(ru.white.manager.ChestSortManager.MoluchClient var1) {
       if (var1 != ru.white.manager.ChestSortManager.MoluchClient.SORT
          && this.mc.player != null
-         && this.mc.interactionManager != null
+         && this.mc.gameMode != null
          && this.supportsCurrentScreen()) {
-         ScreenHandler var2 = this.mc.player.currentScreenHandler;
-         if (!var2.getCursorStack().isEmpty()) {
+         AbstractContainerMenu var2 = this.mc.player.containerMenu;
+         if (!var2.getCarried().isEmpty()) {
             ChatMessageUtils.addChatMessage("Сначала положите предмет с курсора в слот");
             return false;
          } else {
@@ -214,7 +214,7 @@ public final class ChestSortManager {
                case TAKE:
                case DROP:
                   for (int var7 = 0; var7 < var3; var7++) {
-                     if (var2.getSlot(var7).hasStack()) {
+                     if (var2.getSlot(var7).hasItem()) {
                         var4.add(var7);
                      }
                   }
@@ -222,7 +222,7 @@ public final class ChestSortManager {
                case STASH:
                   for (int var5 = var3; var5 < var2.slots.size(); var5++) {
                      Slot var6 = var2.getSlot(var5);
-                     if (var6.hasStack() && var6.inventory == this.mc.player.getInventory()) {
+                     if (var6.hasItem() && var6.container == this.mc.player.getInventory()) {
                         var4.add(var5);
                      }
                   }
@@ -242,7 +242,7 @@ public final class ChestSortManager {
                this.stopAll(false);
                this.bulkAction = var1;
                this.bulkSlots.addAll(var4);
-               this.bulkSyncId = var2.syncId;
+               this.bulkSyncId = var2.containerId;
                this.bulkStacks = 0;
                this.bulkItems = 0;
                this.pendingSlot = -1;
@@ -302,8 +302,8 @@ public final class ChestSortManager {
       if (this.sorting) {
          this.sorting = false;
          this.steps.clear();
-         if (var1 && this.mc.player != null && this.mc.interactionManager != null && this.mc.player.currentScreenHandler.syncId == this.sortSyncId) {
-            this.recoverCursorNow(this.mc.player.currentScreenHandler);
+         if (var1 && this.mc.player != null && this.mc.gameMode != null && this.mc.player.containerMenu.containerId == this.sortSyncId) {
+            this.recoverCursorNow(this.mc.player.containerMenu);
          }
       }
 
@@ -319,23 +319,23 @@ public final class ChestSortManager {
 
    private void tickSort() {
       if (this.mc.player != null
-         && this.mc.interactionManager != null
+         && this.mc.gameMode != null
          && this.supportsCurrentScreen()
-         && this.mc.player.currentScreenHandler.syncId == this.sortSyncId) {
+         && this.mc.player.containerMenu.containerId == this.sortSyncId) {
          if (System.currentTimeMillis() >= this.nextClickAt) {
-            ScreenHandler var1 = this.mc.player.currentScreenHandler;
+            AbstractContainerMenu var1 = this.mc.player.containerMenu;
             if (!this.steps.isEmpty()) {
                ru.white.manager.ChestSortManager.AltManager var3 = this.steps.peekFirst();
                if (var3.slot() < 0 || var3.slot() >= var1.slots.size()) {
                   this.abort("Сортировка прервана");
-               } else if (!var3.matches(var1.getCursorStack(), var1.getSlot(var3.slot()).getStack())) {
+               } else if (!var3.matches(var1.getCarried(), var1.getSlot(var3.slot()).getItem())) {
                   this.abort("Сортировка прервана: состояние слотов не совпало");
                } else {
                   this.steps.pollFirst();
-                  this.mc.interactionManager.clickSlot(this.sortSyncId, var3.slot(), 0, SlotActionType.PICKUP, this.mc.player);
+                  this.mc.gameMode.handleContainerInput(this.sortSyncId, var3.slot(), 0, ContainerInput.PICKUP, this.mc.player);
                   this.nextClickAt = System.currentTimeMillis() + 55L + (long)this.random.nextInt(35);
                }
-            } else if (!var1.getCursorStack().isEmpty()) {
+            } else if (!var1.getCarried().isEmpty()) {
                if (!this.queueCursorRecovery(var1)) {
                   this.nextClickAt = System.currentTimeMillis() + 150L;
                }
@@ -357,12 +357,12 @@ public final class ChestSortManager {
 
    private void tickBulk() {
       if (this.mc.player != null
-         && this.mc.interactionManager != null
+         && this.mc.gameMode != null
          && this.supportsCurrentScreen()
-         && this.mc.player.currentScreenHandler.syncId == this.bulkSyncId) {
-         ScreenHandler var1 = this.mc.player.currentScreenHandler;
+         && this.mc.player.containerMenu.containerId == this.bulkSyncId) {
+         AbstractContainerMenu var1 = this.mc.player.containerMenu;
          if (this.pendingSlot >= 0) {
-            ItemStack var2 = var1.getSlot(this.pendingSlot).getStack();
+            ItemStack var2 = var1.getSlot(this.pendingSlot).getItem();
             int var3 = this.pendingCount - (var2.isEmpty() ? 0 : var2.getCount());
             if (var3 > 0) {
                this.bulkStacks++;
@@ -378,16 +378,16 @@ public final class ChestSortManager {
             } else {
                int var6 = this.bulkSlots.pollFirst();
                Slot var7 = var1.getSlot(var6);
-               if (var7 != null && var7.hasStack()) {
+               if (var7 != null && var7.hasItem()) {
                   this.pendingSlot = var6;
-                  this.pendingCount = var7.getStack().getCount();
+                  this.pendingCount = var7.getItem().getCount();
                   switch (this.bulkAction) {
                      case TAKE:
                      case STASH:
-                        this.mc.interactionManager.clickSlot(this.bulkSyncId, var6, 0, SlotActionType.QUICK_MOVE, this.mc.player);
+                        this.mc.gameMode.handleContainerInput(this.bulkSyncId, var6, 0, ContainerInput.QUICK_MOVE, this.mc.player);
                         break;
                      default:
-                        this.mc.interactionManager.clickSlot(this.bulkSyncId, var6, 1, SlotActionType.THROW, this.mc.player);
+                        this.mc.gameMode.handleContainerInput(this.bulkSyncId, var6, 1, ContainerInput.THROW, this.mc.player);
                   }
 
                   if (this.bulkAction == ru.white.manager.ChestSortManager.MoluchClient.DROP) {
@@ -420,9 +420,9 @@ public final class ChestSortManager {
       ChatMessageUtils.addChatMessage(var2);
    }
 
-   private void recoverCursorNow(ScreenHandler var1) {
-      ItemStack var2 = var1.getCursorStack();
-      if (!var2.isEmpty() && this.mc.interactionManager != null) {
+   private void recoverCursorNow(AbstractContainerMenu var1) {
+      ItemStack var2 = var1.getCarried();
+      if (!var2.isEmpty() && this.mc.gameMode != null) {
          int var3 = this.containerSize(var1);
          int var4 = this.findFreeSlot(var1, var2, 0, var3);
          if (var4 < 0) {
@@ -430,7 +430,7 @@ public final class ChestSortManager {
          }
 
          if (var4 >= 0) {
-            this.mc.interactionManager.clickSlot(var1.syncId, var4, 0, SlotActionType.PICKUP, this.mc.player);
+            this.mc.gameMode.handleContainerInput(var1.containerId, var4, 0, ContainerInput.PICKUP, this.mc.player);
          }
       }
    }
@@ -469,8 +469,8 @@ public final class ChestSortManager {
       return -1;
    }
 
-   private boolean queueCursorRecovery(ScreenHandler var1) {
-      ItemStack var2 = var1.getCursorStack();
+   private boolean queueCursorRecovery(AbstractContainerMenu var1) {
+      ItemStack var2 = var1.getCarried();
       if (var2.isEmpty()) {
          return true;
       } else {
@@ -488,7 +488,7 @@ public final class ChestSortManager {
                   new ru.white.manager.ChestSortManager.AltManager(
                      var4,
                      ru.white.manager.ChestSortManager.iiliilliliilliliilliliillilliililliililiililli.of(var2),
-                     ru.white.manager.ChestSortManager.iiliilliliilliliilliliillilliililliililiililli.of(var1.getSlot(var4).getStack())
+                     ru.white.manager.ChestSortManager.iiliilliliilliliilliliillilliililliililiililli.of(var1.getSlot(var4).getItem())
                   )
                );
             return true;
@@ -496,17 +496,17 @@ public final class ChestSortManager {
       }
    }
 
-   private int findFreeSlot(ScreenHandler var1, ItemStack var2, int var3, int var4) {
+   private int findFreeSlot(AbstractContainerMenu var1, ItemStack var2, int var3, int var4) {
       for (int var5 = var3; var5 < var4; var5++) {
          Slot var6 = var1.getSlot(var5);
-         if (var6.canInsert(var2)) {
-            ItemStack var7 = var6.getStack();
+         if (var6.mayPlace(var2)) {
+            ItemStack var7 = var6.getItem();
             if (var7.isEmpty()) {
                return var5;
             }
 
             if (ru.white.manager.ChestSortManager.iiliilliliilliliilliliillilliililliililiililli.of(var7).matches(var2)
-               && var7.getCount() + var2.getCount() <= var7.getMaxCount()) {
+               && var7.getCount() + var2.getCount() <= var7.getMaxStackSize()) {
                return var5;
             }
          }
@@ -515,10 +515,10 @@ public final class ChestSortManager {
       return -1;
    }
 
-   private int containerSize(ScreenHandler var1) {
+   private int containerSize(AbstractContainerMenu var1) {
       int var2 = 0;
 
-      for (int var3 = 0; var3 < var1.slots.size() && var1.getSlot(var3).inventory != this.mc.player.getInventory(); var3++) {
+      for (int var3 = 0; var3 < var1.slots.size() && var1.getSlot(var3).container != this.mc.player.getInventory(); var3++) {
          var2++;
       }
 
@@ -534,7 +534,7 @@ public final class ChestSortManager {
       static ru.white.manager.ChestSortManager.iiliilliliilliliilliliillilliililliililiililli of(ItemStack var0) {
          return var0 != null && !var0.isEmpty()
             ? new ru.white.manager.ChestSortManager.iiliilliliilliliilliliillilliililliililiililli(
-               Registries.ITEM.getId(var0.getItem()).toString(), var0.getCount(), var0.getComponents().toString()
+               BuiltInRegistries.ITEM.getKey(var0.getItem()).toString(), var0.getCount(), var0.getComponents().toString()
             )
             : EMPTY;
       }
@@ -548,7 +548,7 @@ public final class ChestSortManager {
             return var1 == null || var1.isEmpty();
          } else {
             return var1 != null && !var1.isEmpty() && var1.getCount() == this.count
-               ? this.itemId.equals(Registries.ITEM.getId(var1.getItem()).toString())
+               ? this.itemId.equals(BuiltInRegistries.ITEM.getKey(var1.getItem()).toString())
                   && this.components.equals(var1.getComponents().toString())
                : false;
          }
@@ -559,12 +559,12 @@ public final class ChestSortManager {
    static record AccountData(int category, String itemId, int enchPower, int enchCount, String enchIds, int durabilityLeft) implements Comparable<ru.white.manager.ChestSortManager.AccountData> {
 
       static ru.white.manager.ChestSortManager.AccountData of(ItemStack var0) {
-         Integer var1 = (Integer)var0.get(DataComponentTypes.DAMAGE);
-         Integer var2 = (Integer)var0.get(DataComponentTypes.MAX_DAMAGE);
+         Integer var1 = (Integer)var0.get(DataComponents.DAMAGE);
+         Integer var2 = (Integer)var0.get(DataComponents.MAX_DAMAGE);
          int var3 = var1 != null && var2 != null && var2 != 0 ? var2 - var1 : -1;
          return new ru.white.manager.ChestSortManager.AccountData(
             categoryOf(var0),
-            Registries.ITEM.getId(var0.getItem()).toString(),
+            BuiltInRegistries.ITEM.getKey(var0.getItem()).toString(),
             enchantPower(var0),
             enchantCount(var0),
             enchantIds(var0),
@@ -607,7 +607,7 @@ public final class ChestSortManager {
             return 3;
          } else if (isTool(var0)) {
             return 2;
-         } else if (var0.isOf(Items.TOTEM_OF_UNDYING)) {
+         } else if (var0.is(Items.TOTEM_OF_UNDYING)) {
             return 4;
          } else if (var0.getItem() instanceof BlockItem) {
             return 7;
@@ -617,42 +617,42 @@ public final class ChestSortManager {
       }
 
       private static boolean isArmor(ItemStack var0) {
-         return var0.contains(DataComponentTypes.EQUIPPABLE) && !(var0.getItem() instanceof BlockItem);
+         return var0.has(DataComponents.EQUIPPABLE) && !(var0.getItem() instanceof BlockItem);
       }
 
       private static boolean isWeapon(ItemStack var0) {
-         return var0.contains(DataComponentTypes.WEAPON)
+         return var0.has(DataComponents.WEAPON)
             ? true
             : var0.getItem() instanceof BowItem || var0.getItem() instanceof CrossbowItem || var0.getItem() instanceof TridentItem;
       }
 
       private static boolean isTool(ItemStack var0) {
-         return var0.contains(DataComponentTypes.TOOL) && !var0.contains(DataComponentTypes.WEAPON);
+         return var0.has(DataComponents.TOOL) && !var0.has(DataComponents.WEAPON);
       }
 
       private static boolean isPotion(ItemStack var0) {
-         PotionContentsComponent var1 = (PotionContentsComponent)var0.get(DataComponentTypes.POTION_CONTENTS);
-         return var1 == null || !var1.potion().isPresent() && !var1.getEffects().iterator().hasNext() ? plainName(var0).contains("зелье") : true;
+         PotionContents var1 = (PotionContents)var0.get(DataComponents.POTION_CONTENTS);
+         return var1 == null || !var1.potion().isPresent() && !var1.getAllEffects().iterator().hasNext() ? plainName(var0).contains("зелье") : true;
       }
 
       private static String plainName(ItemStack var0) {
-         String var1 = var0.getName().getString();
+         String var1 = var0.getHoverName().getString();
          return var1 == null ? "" : var1.replaceAll("(?i)§[0-9A-FK-OR]", "").toLowerCase(Locale.ROOT);
       }
 
       private static int enchantPower(ItemStack var0) {
          int var1 = 0;
-         ItemEnchantmentsComponent var2 = (ItemEnchantmentsComponent)var0.get(DataComponentTypes.ENCHANTMENTS);
+         ItemEnchantments var2 = (ItemEnchantments)var0.get(DataComponents.ENCHANTMENTS);
          if (var2 != null) {
-            for (RegistryEntry var4 : var2.getEnchantments()) {
+            for (Holder var4 : var2.keySet()) {
                var1 += var2.getLevel(var4);
             }
          }
 
-         if (var0.isOf(Items.ENCHANTED_BOOK)) {
-            ItemEnchantmentsComponent var6 = (ItemEnchantmentsComponent)var0.get(DataComponentTypes.STORED_ENCHANTMENTS);
+         if (var0.is(Items.ENCHANTED_BOOK)) {
+            ItemEnchantments var6 = (ItemEnchantments)var0.get(DataComponents.STORED_ENCHANTMENTS);
             if (var6 != null) {
-               for (RegistryEntry var5 : var6.getEnchantments()) {
+               for (Holder var5 : var6.keySet()) {
                   var1 += var6.getLevel(var5);
                }
             }
@@ -663,15 +663,15 @@ public final class ChestSortManager {
 
       private static int enchantCount(ItemStack var0) {
          int var1 = 0;
-         ItemEnchantmentsComponent var2 = (ItemEnchantmentsComponent)var0.get(DataComponentTypes.ENCHANTMENTS);
+         ItemEnchantments var2 = (ItemEnchantments)var0.get(DataComponents.ENCHANTMENTS);
          if (var2 != null) {
-            var1 += var2.getEnchantments().size();
+            var1 += var2.keySet().size();
          }
 
-         if (var0.isOf(Items.ENCHANTED_BOOK)) {
-            ItemEnchantmentsComponent var3 = (ItemEnchantmentsComponent)var0.get(DataComponentTypes.STORED_ENCHANTMENTS);
+         if (var0.is(Items.ENCHANTED_BOOK)) {
+            ItemEnchantments var3 = (ItemEnchantments)var0.get(DataComponents.STORED_ENCHANTMENTS);
             if (var3 != null) {
-               var1 += var3.getEnchantments().size();
+               var1 += var3.keySet().size();
             }
          }
 
@@ -680,18 +680,18 @@ public final class ChestSortManager {
 
       private static String enchantIds(ItemStack var0) {
          ArrayList<String> var1 = new ArrayList<>();
-         ItemEnchantmentsComponent var2 = (ItemEnchantmentsComponent)var0.get(DataComponentTypes.ENCHANTMENTS);
+         ItemEnchantments var2 = (ItemEnchantments)var0.get(DataComponents.ENCHANTMENTS);
          if (var2 != null) {
-            for (RegistryEntry var4 : var2.getEnchantments()) {
-               var1.add(var4.getIdAsString());
+            for (Holder var4 : var2.keySet()) {
+               var1.add(var4.getRegisteredName());
             }
          }
 
-         if (var0.isOf(Items.ENCHANTED_BOOK)) {
-            ItemEnchantmentsComponent var6 = (ItemEnchantmentsComponent)var0.get(DataComponentTypes.STORED_ENCHANTMENTS);
+         if (var0.is(Items.ENCHANTED_BOOK)) {
+            ItemEnchantments var6 = (ItemEnchantments)var0.get(DataComponents.STORED_ENCHANTMENTS);
             if (var6 != null) {
-               for (RegistryEntry var5 : var6.getEnchantments()) {
-                  var1.add(var5.getIdAsString());
+               for (Holder var5 : var6.keySet()) {
+                  var1.add(var5.getRegisteredName());
                }
             }
          }

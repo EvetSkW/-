@@ -3,34 +3,34 @@ package ru.white.mixin;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.sound.BiomeEffectSoundPlayer;
-import net.minecraft.entity.Entity;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.resources.sounds.BiomeAmbientSoundsHandler;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import ru.white.manager.rotation.CameraTarget;
 
 @Environment(EnvType.CLIENT)
-@Mixin({BiomeEffectSoundPlayer.class})
+@Mixin({BiomeAmbientSoundsHandler.class})
 public class BiomeEffectSoundPlayerMixin {
    @ModifyExpressionValue(
       method = {"tick"},
       at = {@At(
          value = "INVOKE",
-         target = "Lnet/minecraft/entity/player/PlayerEntity;getEntityPos()Lnet/minecraft/util/math/Vec3d;"
+         target = "Lnet/minecraft/world/entity/player/Player;position()Lnet/minecraft/world/phys/Vec3;"
       )},
       require = 0
    )
-   private Vec3d spectator$ambientPos(Vec3d var1) {
+   private Vec3 spectator$ambientPos(Vec3 var1) {
       Entity var2 = CameraTarget.getTarget();
-      return var2 != null ? var2.getEntityPos() : var1;
+      return var2 != null ? var2.position() : var1;
    }
 
    @ModifyExpressionValue(
-      method = {"method_75840"},
+      method = {"lambda$tick$1"},
       at = {@At(
          value = "INVOKE",
-         target = "Lnet/minecraft/entity/player/PlayerEntity;getX()D"
+         target = "Lnet/minecraft/world/entity/player/Player;getX()D"
       )},
       require = 0
    )
@@ -40,10 +40,10 @@ public class BiomeEffectSoundPlayerMixin {
    }
 
    @ModifyExpressionValue(
-      method = {"method_75840"},
+      method = {"lambda$tick$1"},
       at = {@At(
          value = "INVOKE",
-         target = "Lnet/minecraft/entity/player/PlayerEntity;getEyeY()D"
+         target = "Lnet/minecraft/world/entity/player/Player;getEyeY()D"
       )},
       require = 0
    )
@@ -53,10 +53,10 @@ public class BiomeEffectSoundPlayerMixin {
    }
 
    @ModifyExpressionValue(
-      method = {"method_75840"},
+      method = {"lambda$tick$1"},
       at = {@At(
          value = "INVOKE",
-         target = "Lnet/minecraft/entity/player/PlayerEntity;getZ()D"
+         target = "Lnet/minecraft/world/entity/player/Player;getZ()D"
       )},
       require = 0
    )

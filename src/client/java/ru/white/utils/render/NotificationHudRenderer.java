@@ -24,16 +24,16 @@ import java.util.Map;
 import java.util.Set;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.gui.screen.ChatScreen;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.effect.StatusEffect;
-import net.minecraft.entity.effect.StatusEffectInstance;
-import net.minecraft.item.ItemStack;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.core.Holder;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.util.Mth;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
 import org.joml.Matrix3x2fStack;
 
 @Environment(EnvType.CLIENT)
@@ -62,7 +62,7 @@ public class NotificationHudRenderer implements HudRenderer {
    }
 
    public void onTick(BoolSetting var1, BoolSetting var2, BoolSetting var3) {
-      if (mc.player != null && mc.world != null) {
+      if (mc.player != null && mc.level != null) {
          Collection<Module> var4 = MoluchClient.get().moduleManager().values();
          if (!this.moduleStatesInitialized) {
             for (Module var6 : var4) {
@@ -117,9 +117,9 @@ public class NotificationHudRenderer implements HudRenderer {
             EquipmentSlot[] var15 = new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
 
             for (EquipmentSlot var9 : var15) {
-               ItemStack var10 = mc.player.getEquippedStack(var9);
+               ItemStack var10 = mc.player.getItemBySlot(var9);
                if (!var10.isEmpty() && var10.getMaxDamage() != 0) {
-                  float var11 = 1.0F - (float)var10.getDamage() / (float)var10.getMaxDamage();
+                  float var11 = 1.0F - (float)var10.getDamageValue() / (float)var10.getMaxDamage();
                   if (var11 < 0.1F && !this.armorNotified.contains(var9)) {
                      this.armorNotified.add(var9);
 
@@ -143,15 +143,15 @@ public class NotificationHudRenderer implements HudRenderer {
          }
 
          if (var3.getValue()) {
-            for (StatusEffectInstance var20 : mc.player.getStatusEffects()) {
-               String var22 = ((StatusEffect)var20.getEffectType().value()).getName().getString();
+            for (MobEffectInstance var20 : mc.player.getActiveEffects()) {
+               String var22 = ((MobEffect)var20.getEffect().value()).getDisplayName().getString();
                int var24 = var20.getDuration();
                if (var24 > 0) {
                   if (var24 > 200) {
                      this.notifiedEffectExpiry.remove(var22);
                   } else if (!this.notifiedEffectExpiry.contains(var22)) {
                      this.notifiedEffectExpiry.add(var22);
-                     Identifier var25 = getEffectTexture(var20.getEffectType());
+                     Identifier var25 = getEffectTexture(var20.getEffect());
                      ToastManager.send(
                         var22 + " заканчивается!", ToastManager.iiliilliliilliliilliliillilliililliililiililli.EFFECT, var25, 4000L
                      );
@@ -175,9 +175,9 @@ public class NotificationHudRenderer implements HudRenderer {
       STACK_BASE_W = 24.0F * S;
       ITEM_BASE_W = 12.0F * S;
       float var4 = 2.0F;
-      float var5 = (float)mc.getWindow().getScaleFactor();
+      float var5 = (float)mc.getWindow().getGuiScale();
       float var6 = var4 / var5;
-      int var7 = (int)((float)mc.getWindow().getScaledWidth() / var6);
+      int var7 = (int)((float)mc.getWindow().getGuiScaledWidth() / var6);
       float var8 = getAlpha();
       synchronized (ToastManager.entries()) {
          List<ToastManager.MoluchClient> var10 = ToastManager.entries();
@@ -214,13 +214,13 @@ public class NotificationHudRenderer implements HudRenderer {
          float var29 = var1.position.y;
          boolean var30 = var10.stream().anyMatch(var0 -> var0.anim.get() > 0.01F);
          boolean var31 = !var30 && !var1.hideWhenEmpty;
-         if (var31 && mc.currentScreen instanceof ChatScreen) {
+         if (var31 && mc.gui.screen() instanceof ChatScreen) {
             var1.active = false;
          } else {
             var1.active = var30 || var31;
             this.notifyGhostAnim.update();
             this.notifyGhostAnim.run(var31 ? 1.0 : 0.0, 0.2, EasingFunctions.BACK_OUT, true);
-            float var32 = MathHelper.clamp(this.notifyGhostAnim.get(), 0.0F, 1.0F);
+            float var32 = Mth.clamp(this.notifyGhostAnim.get(), 0.0F, 1.0F);
             if (var32 > 0.01F) {
                float var17 = GHOST_W * (0.6F + 0.4F * this.notifyGhostAnim.get());
                float var18 = GHOST_H * (0.6F + 0.4F * this.notifyGhostAnim.get());
@@ -272,18 +272,18 @@ public class NotificationHudRenderer implements HudRenderer {
       float var6
    ) {
       if (var2.itemStack != null) {
-         Matrix3x2fStack var7 = var1.getDrawContext().getMatrices();
+         Matrix3x2fStack var7 = var1.getDrawContext().pose();
          var7.pushMatrix();
          var7.translate((var3 + 8.5F * S) * var6, (var4 + 7.0F * S) * var6);
          var7.scale(0.6F * S, 0.6F * S);
          ItemRendererUtils.drawItemWithContext(var1.getDrawContext(), var2.itemStack, -8.0F, -8.0F, var5, var5);
          var7.popMatrix();
       } else if (var2.effectTexture != null) {
-         Matrix3x2fStack var8 = var1.getDrawContext().getMatrices();
+         Matrix3x2fStack var8 = var1.getDrawContext().pose();
          var8.pushMatrix();
          var8.translate((var3 + 5.0F * S) * var6, (var4 + 2.25F * S) * var6);
          var1.getDrawContext()
-            .drawGuiTexture(
+            .blitSprite(
                RenderPipelines.GUI_TEXTURED, var2.effectTexture, 0, 0, (int)(8.0F * S * var6), (int)(8.0F * S * var6), ColorUtils.getColor(255, var5)
             );
          var8.popMatrix();
@@ -317,11 +317,11 @@ public class NotificationHudRenderer implements HudRenderer {
       return ThemeColors.getOpacity() < 0.98F ? ThemeColors.getOpacity() : 0.98F;
    }
 
-   private static Identifier getEffectTexture(RegistryEntry<StatusEffect> var0) {
-      return var0.getKey()
-         .<Identifier>map(RegistryKey::getValue)
-         .map(var0x -> var0x.withPrefixedPath("mob_effect/"))
-         .orElse(Identifier.ofVanilla("mob_effect/speed"));
+   private static Identifier getEffectTexture(Holder<MobEffect> var0) {
+      return var0.unwrapKey()
+         .<Identifier>map(ResourceKey::identifier)
+         .map(var0x -> var0x.withPrefix("mob_effect/"))
+         .orElse(Identifier.withDefaultNamespace("mob_effect/speed"));
    }
 
    @Override

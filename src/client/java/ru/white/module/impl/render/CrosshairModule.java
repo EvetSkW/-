@@ -22,7 +22,7 @@ import ru.white.utils.render.DrawUtils;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.util.hit.HitResult.Type;
+import net.minecraft.world.phys.HitResult.Type;
 
 @ModuleInfoAnnotation(
    name = "Cross Hair",
@@ -33,7 +33,7 @@ import net.minecraft.util.hit.HitResult.Type;
 public class CrosshairModule extends Module {
    public static final int GRID_SIZE = 21;
    public ButtonSetting openEditor = new ButtonSetting(this, "Редактор прицела", () -> {
-      if (mc.currentScreen instanceof ClickGuiScreen var0) {
+      if (mc.gui.screen() instanceof ClickGuiScreen var0) {
          var0.openCrosshairEditor();
       }
    }).setVisible(() -> this.isDrawing() && !this.isEditorOpen());
@@ -106,7 +106,7 @@ public class CrosshairModule extends Module {
       if (!this.isDrawing()) {
          return false;
       } else {
-         boolean var1 = mc.currentScreen instanceof ClickGuiScreen && !this.isEditorOpen();
+         boolean var1 = mc.gui.screen() instanceof ClickGuiScreen && !this.isEditorOpen();
          return !var1;
       }
    }
@@ -118,21 +118,21 @@ public class CrosshairModule extends Module {
    @PriorityAnnotation
    public void onRender(RenderContextEvent var1) {
       float var2 = 2.0F;
-      float var3 = (float)mc.getWindow().getScaleFactor();
+      float var3 = (float)mc.getWindow().getGuiScale();
       float var4 = var2 / var3;
-      int var5 = (int)((float)mc.getWindow().getScaledWidth() / var4);
-      int var6 = (int)((float)mc.getWindow().getScaledHeight() / var4);
+      int var5 = (int)((float)mc.getWindow().getGuiScaledWidth() / var4);
+      int var6 = (int)((float)mc.getWindow().getGuiScaledHeight() / var4);
       float var7 = (float)(var5 / 2);
       float var8 = (float)(var6 / 2);
       if (this.type.is("Кастомный")) {
          this.animation.update();
-         float var10 = 1.0F - mc.player.getAttackCooldownProgress(0.0F);
+         float var10 = 1.0F - mc.player.getAttackStrengthScale(0.0F);
          this.animation.run((double)var10, 0.001F);
          this.drawPixelCrosshair(var7, var8, this.expandFor(this.animation.get()), 1.0F);
       } else {
          if (this.type.is("Кружочек")) {
             this.animation.update();
-            float var9 = 1.0F - mc.player.getAttackCooldownProgress(0.0F);
+            float var9 = 1.0F - mc.player.getAttackStrengthScale(0.0F);
             this.animation.run((double)var9, 0.01F);
             DrawUtils.Shape.roundedCircleProgress(
                var1.getDrawContext(),
@@ -203,7 +203,7 @@ public class CrosshairModule extends Module {
    }
 
    public int resolvePixelColor(int var1, int var2, float var3) {
-      boolean var4 = this.targetColorToggle.getValue() && mc.crosshairTarget != null && mc.crosshairTarget.getType() == Type.ENTITY;
+      boolean var4 = this.targetColorToggle.getValue() && mc.hitResult != null && mc.hitResult.getType() == Type.ENTITY;
       String var5 = var4 ? this.targetColorMode.getValue() : this.pixelColorMode.getValue();
 
       int var6 = switch (var5) {

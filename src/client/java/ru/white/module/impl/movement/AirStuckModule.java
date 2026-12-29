@@ -11,7 +11,7 @@ import ru.white.module.api.ModuleRegistry;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 
 @ModuleInfoAnnotation(
    name = "Air Stuck",
@@ -26,21 +26,21 @@ public class AirStuckModule extends Module {
 
    @PriorityAnnotation
    public void onUpdate(TickEvent var1) {
-      if (!mc.player.isOnGround()) {
-         mc.player.setVelocity(0.0, 0.0, 0.0);
+      if (!mc.player.onGround()) {
+         mc.player.setDeltaMovement(0.0, 0.0, 0.0);
       }
    }
 
    @PriorityAnnotation
    public void onMotion(PositionRotation var1) {
-      if (!mc.player.isOnGround()) {
+      if (!mc.player.onGround()) {
          var1.ground(false);
       }
    }
 
    @PriorityAnnotation
    public void onPacket(PacketEvent var1) {
-      if (!mc.player.isOnGround() && var1.getPacket() instanceof PlayerMoveC2SPacket) {
+      if (!mc.player.onGround() && var1.getPacket() instanceof ServerboundMovePlayerPacket) {
          var1.cancel();
       }
    }

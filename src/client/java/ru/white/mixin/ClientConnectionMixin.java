@@ -4,11 +4,11 @@ import ru.white.MoluchClient;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.network.ClientConnection;
-import net.minecraft.network.listener.PacketListener;
-import net.minecraft.network.packet.Packet;
-import net.minecraft.network.packet.c2s.play.CloseHandledScreenC2SPacket;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.Connection;
+import net.minecraft.network.PacketListener;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -19,13 +19,13 @@ import ru.white.manager.event_impl.ScreenCloseEvent;
 import ru.white.utils.MinecraftAccessor;
 
 @Environment(EnvType.CLIENT)
-@Mixin({ClientConnection.class})
+@Mixin({Connection.class})
 public class ClientConnectionMixin {
    @Unique
    private static boolean stackOverflowFix;
 
    @Inject(
-      method = {"handlePacket"},
+      method = {"genericsFtw"},
       at = {@At("HEAD")},
       cancellable = true
    )
@@ -54,13 +54,13 @@ public class ClientConnectionMixin {
          if (var4 != var1) {
             var2.cancel();
             stackOverflowFix = true;
-            MinecraftAccessor.mc.getNetworkHandler().sendPacket(var4);
+            MinecraftAccessor.mc.getConnection().send(var4);
             stackOverflowFix = false;
          }
 
-         if (var1 instanceof CloseHandledScreenC2SPacket var5) {
-            MinecraftClient var6 = MinecraftClient.getInstance();
-            ScreenCloseEvent var7 = new ScreenCloseEvent(var6.currentScreen, var5.getSyncId());
+         if (var1 instanceof ServerboundContainerClosePacket var5) {
+            Minecraft var6 = Minecraft.getInstance();
+            ScreenCloseEvent var7 = new ScreenCloseEvent(var6.gui.screen(), var5.getContainerId());
             var7.hook();
             if (var7.isCancelled()) {
                var2.cancel();

@@ -8,10 +8,11 @@ import ru.white.module.api.settings.FloatSetting;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.render.entity.state.LivingEntityRenderState;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 
 @ModuleInfoAnnotation(
         name = "See Invisibles",
@@ -32,15 +33,15 @@ public class SeeInvisibles extends Module {
             return false;
         }
 
-        return entity instanceof PlayerEntity;
+        return entity instanceof Player;
     }
 
     public boolean shouldMakeVisible(LivingEntityRenderState state) {
-        if (!this.isEnabled() || state == null || !state.invisible) {
+        if (!this.isEnabled() || state == null || !state.isInvisible) {
             return false;
         }
 
-        return state.entityType == EntityType.PLAYER;
+        return state.entityType == EntityTypes.PLAYER;
     }
 
     public int modifyColorAlpha(int color) {

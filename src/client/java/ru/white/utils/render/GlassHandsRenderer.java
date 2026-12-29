@@ -1,16 +1,17 @@
 package ru.white.utils.render;
 
-import com.mojang.blaze3d.systems.CommandEncoder;
-import com.mojang.blaze3d.systems.RenderPass;
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.renderpearl.api.commands.CommandEncoder;
+import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.GpuTexture;
-import com.mojang.blaze3d.textures.GpuTextureView;
-import com.mojang.blaze3d.textures.TextureFormat;
+import com.mojang.renderpearl.api.textures.GpuTexture;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
+import com.mojang.renderpearl.api.GpuFormat;
+import java.util.Optional;
 import java.util.OptionalInt;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.Framebuffer;
+import net.minecraft.client.Minecraft;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -18,7 +19,7 @@ import org.slf4j.LoggerFactory;
 public class GlassHandsRenderer {
    private static final Logger LOGGER = LoggerFactory.getLogger("client/GlassHandsRenderer");
    private static GlassHandsRenderer instance;
-   private final MinecraftClient client;
+   private final Minecraft client;
    private KawaseBlurPipeline kawaseBlur;
    private GlassCompositeRenderer glassComposite;
    private MaskDiffRenderer maskDiff;
@@ -82,7 +83,7 @@ public class GlassHandsRenderer {
    private boolean outlineUseItemColor = false;
 
    public GlassHandsRenderer() {
-      this.client = MinecraftClient.getInstance();
+      this.client = Minecraft.getInstance();
       instance = this;
    }
 
@@ -302,26 +303,26 @@ public class GlassHandsRenderer {
          int var4 = this.lastHeight;
          LOGGER.info("[GlassHands] ensureTextures {}x{} (prev {}x{})", new Object[]{var1, var2, var3, var4});
          this.cleanupTextures();
-         this.sceneBeforeTexture = RenderSystem.getDevice().createTexture(() -> "minecraft:glass_scene_before", 13, TextureFormat.RGBA8, var1, var2, 1, 1);
+         this.sceneBeforeTexture = RenderSystem.getDevice().createTexture(() -> "minecraft:glass_scene_before", 13, GpuFormat.RGBA8_UNORM, var1, var2, 1, 1);
          this.sceneBeforeTextureView = RenderSystem.getDevice().createTextureView(this.sceneBeforeTexture);
-         this.sceneAfterTexture = RenderSystem.getDevice().createTexture(() -> "minecraft:glass_scene_after", 13, TextureFormat.RGBA8, var1, var2, 1, 1);
+         this.sceneAfterTexture = RenderSystem.getDevice().createTexture(() -> "minecraft:glass_scene_after", 13, GpuFormat.RGBA8_UNORM, var1, var2, 1, 1);
          this.sceneAfterTextureView = RenderSystem.getDevice().createTextureView(this.sceneAfterTexture);
-         this.depthBeforeTexture = RenderSystem.getDevice().createTexture(() -> "minecraft:glass_depth_before", 13, TextureFormat.DEPTH32, var1, var2, 1, 1);
+         this.depthBeforeTexture = RenderSystem.getDevice().createTexture(() -> "minecraft:glass_depth_before", 13, GpuFormat.D32_FLOAT, var1, var2, 1, 1);
          this.depthBeforeTextureView = RenderSystem.getDevice().createTextureView(this.depthBeforeTexture);
-         this.depthAfterTexture = RenderSystem.getDevice().createTexture(() -> "minecraft:glass_depth_after", 13, TextureFormat.DEPTH32, var1, var2, 1, 1);
+         this.depthAfterTexture = RenderSystem.getDevice().createTexture(() -> "minecraft:glass_depth_after", 13, GpuFormat.D32_FLOAT, var1, var2, 1, 1);
          this.depthAfterTextureView = RenderSystem.getDevice().createTextureView(this.depthAfterTexture);
-         this.maskTexture = RenderSystem.getDevice().createTexture(() -> "minecraft:glass_mask", 13, TextureFormat.RGBA8, var1, var2, 1, 1);
+         this.maskTexture = RenderSystem.getDevice().createTexture(() -> "minecraft:glass_mask", 13, GpuFormat.RGBA8_UNORM, var1, var2, 1, 1);
          this.maskTextureView = RenderSystem.getDevice().createTextureView(this.maskTexture);
-         this.burnGlowTexture = RenderSystem.getDevice().createTexture(() -> "minecraft:burn_glow", 13, TextureFormat.RGBA8, var1, var2, 1, 1);
+         this.burnGlowTexture = RenderSystem.getDevice().createTexture(() -> "minecraft:burn_glow", 13, GpuFormat.RGBA8_UNORM, var1, var2, 1, 1);
          this.burnGlowTextureView = RenderSystem.getDevice().createTextureView(this.burnGlowTexture);
 
          for (int var5 = 0; var5 < 2; var5++) {
             int var6 = var5;
             this.burnTrailTextures[var5] = RenderSystem.getDevice()
-               .createTexture(() -> "minecraft:burn_trail_" + var6, 13, TextureFormat.RGBA8, var1, var2, 1, 1);
+               .createTexture(() -> "minecraft:burn_trail_" + var6, 13, GpuFormat.RGBA8_UNORM, var1, var2, 1, 1);
             this.burnTrailTextureViews[var5] = RenderSystem.getDevice().createTextureView(this.burnTrailTextures[var5]);
             CommandEncoder var7 = RenderSystem.getDevice().createCommandEncoder();
-            RenderPass var8 = var7.createRenderPass(() -> "minecraft:burn_trail_clear", this.burnTrailTextureViews[var5], OptionalInt.of(0));
+            RenderPass var8 = var7.createRenderPass(() -> "minecraft:burn_trail_clear", this.burnTrailTextureViews[var5], Optional.of(new org.joml.Vector4f(0.0F, 0.0F, 0.0F, 0.0F)));
             if (var8 != null) {
                var8.close();
             }
@@ -413,35 +414,35 @@ public class GlassHandsRenderer {
          LOGGER.warn("[GlassHands] captureSceneBeforeHands skipped: renderer disabled | enabled={}", this.enabled);
       } else {
          this.ensureInitialized();
-         Framebuffer var1 = this.client.getFramebuffer();
-         if (var1 != null && var1.getColorAttachment() != null) {
-            int var2 = var1.textureWidth;
-            int var3 = var1.textureHeight;
+         RenderTarget var1 = this.client.gameRenderer.mainRenderTarget();
+         if (var1 != null && var1.getColorTexture() != null) {
+            int var2 = var1.width;
+            int var3 = var1.height;
             this.ensureTextures(var2, var3);
             CommandEncoder var4 = RenderSystem.getDevice().createCommandEncoder();
-            var4.copyTextureToTexture(var1.getColorAttachment(), this.sceneBeforeTexture, 0, 0, 0, 0, 0, var2, var3);
-            if (var1.getDepthAttachment() != null) {
-               var4.copyTextureToTexture(var1.getDepthAttachment(), this.depthBeforeTexture, 0, 0, 0, 0, 0, var2, var3);
+            var4.copyTextureToTexture(var1.getColorTexture(), this.sceneBeforeTexture, 0, 0, 0, 0, 0, var2, var3);
+            if (var1.getDepthTexture() != null) {
+               var4.copyTextureToTexture(var1.getDepthTexture(), this.depthBeforeTexture, 0, 0, 0, 0, 0, var2, var3);
             }
 
             this.capturing = true;
          } else {
-            LOGGER.warn("[GlassHands] captureSceneBeforeHands skipped: fb={} color={}", var1 != null, var1 != null && var1.getColorAttachment() != null);
+            LOGGER.warn("[GlassHands] captureSceneBeforeHands skipped: fb={} color={}", var1 != null, var1 != null && var1.getColorTexture() != null);
          }
       }
    }
 
    public void captureSceneAfterHands() {
       if (this.enabled && this.capturing) {
-         Framebuffer var1 = this.client.getFramebuffer();
-         if (var1 != null && var1.getColorAttachment() != null) {
+         RenderTarget var1 = this.client.gameRenderer.mainRenderTarget();
+         if (var1 != null && var1.getColorTexture() != null) {
             CommandEncoder var2 = RenderSystem.getDevice().createCommandEncoder();
-            var2.copyTextureToTexture(var1.getColorAttachment(), this.sceneAfterTexture, 0, 0, 0, 0, 0, this.lastWidth, this.lastHeight);
-            if (var1.getDepthAttachment() != null) {
-               var2.copyTextureToTexture(var1.getDepthAttachment(), this.depthAfterTexture, 0, 0, 0, 0, 0, this.lastWidth, this.lastHeight);
+            var2.copyTextureToTexture(var1.getColorTexture(), this.sceneAfterTexture, 0, 0, 0, 0, 0, this.lastWidth, this.lastHeight);
+            if (var1.getDepthTexture() != null) {
+               var2.copyTextureToTexture(var1.getDepthTexture(), this.depthAfterTexture, 0, 0, 0, 0, 0, this.lastWidth, this.lastHeight);
             }
          } else {
-            LOGGER.warn("[GlassHands] captureSceneAfterHands skipped: fb={} color={}", var1 != null, var1 != null && var1.getColorAttachment() != null);
+            LOGGER.warn("[GlassHands] captureSceneAfterHands skipped: fb={} color={}", var1 != null, var1 != null && var1.getColorTexture() != null);
          }
       } else {
          LOGGER.warn("[GlassHands] captureSceneAfterHands skipped: enabled={} capturing={}", this.enabled, this.capturing);
@@ -450,8 +451,8 @@ public class GlassHandsRenderer {
 
    public void renderGlassEffect() {
       if (this.enabled && this.capturing) {
-         Framebuffer var1 = this.client.getFramebuffer();
-         if (var1 != null && var1.getColorAttachment() != null) {
+         RenderTarget var1 = this.client.gameRenderer.mainRenderTarget();
+         if (var1 != null && var1.getColorTexture() != null) {
             this.maskDiff
                .createMask(
                   this.maskTextureView,
@@ -467,7 +468,7 @@ public class GlassHandsRenderer {
             if (this.sceneAfterTexture != null) {
                RenderSystem.getDevice()
                   .createCommandEncoder()
-                  .copyTextureToTexture(var1.getColorAttachment(), this.sceneAfterTexture, 0, 0, 0, 0, 0, this.lastWidth, this.lastHeight);
+                  .copyTextureToTexture(var1.getColorTexture(), this.sceneAfterTexture, 0, 0, 0, 0, 0, this.lastWidth, this.lastHeight);
             }
 
             this.capturing = false;
@@ -481,9 +482,9 @@ public class GlassHandsRenderer {
    public void reapplyGlassEffect() {
       if (this.enabled && this.effectDrawnThisFrame) {
          this.effectDrawnThisFrame = false;
-         Framebuffer var1 = this.client.getFramebuffer();
+         RenderTarget var1 = this.client.gameRenderer.mainRenderTarget();
          if (var1 != null
-            && var1.getColorAttachment() != null
+            && var1.getColorTexture() != null
             && this.sceneBeforeTextureView != null
             && this.sceneAfterTextureView != null
             && this.maskTextureView != null) {
@@ -502,7 +503,7 @@ public class GlassHandsRenderer {
       }
    }
 
-   private void applyEffectLayers(Framebuffer var1) {
+   private void applyEffectLayers(RenderTarget var1) {
       boolean var2 = this.iceIntensity > 0.001F;
       boolean var3 = this.smokeAmount > 0.001F;
       if (!this.blurEnabled && !var2 && !var3) {
@@ -533,7 +534,7 @@ public class GlassHandsRenderer {
          float var7 = this.blurEnabled ? this.tintIntensity : 0.0F;
          this.glassComposite
             .composite(
-               var1.getColorAttachmentView(),
+               var1.getColorTextureView(),
                this.sceneBeforeTextureView,
                var4,
                this.maskTextureView,
@@ -559,7 +560,7 @@ public class GlassHandsRenderer {
          this.glassOutline
             .renderOutline(
                this.maskTextureView,
-               var1.getColorAttachmentView(),
+               var1.getColorTextureView(),
                this.lastWidth,
                this.lastHeight,
                this.outlineGlowStrength,
@@ -597,7 +598,7 @@ public class GlassHandsRenderer {
                this.burnTrailTextureViews[var9], this.burnTrailTextureViews[var8], this.burnGlowTextureView, this.sceneAfterTextureView, this.maskTextureView
             );
          this.burnTrailIndex = var9;
-         this.burningHands.composite(var1.getColorAttachmentView(), this.maskTextureView, this.burnGlowTextureView, this.burnTrailTextureViews[var9]);
+         this.burningHands.composite(var1.getColorTextureView(), this.maskTextureView, this.burnGlowTextureView, this.burnTrailTextureViews[var9]);
       }
    }
 
@@ -608,14 +609,14 @@ public class GlassHandsRenderer {
          && this.sceneAfterTextureView != null
          && this.maskTextureView != null
          && this.glassComposite != null) {
-         Framebuffer var1 = this.client.getFramebuffer();
-         if (var1 != null && var1.getColorAttachment() != null && var1.getColorAttachmentView() != null) {
+         RenderTarget var1 = this.client.gameRenderer.mainRenderTarget();
+         if (var1 != null && var1.getColorTexture() != null && var1.getColorTextureView() != null) {
             RenderBatchManager.flushPending();
             CommandEncoder var2 = RenderSystem.getDevice().createCommandEncoder();
-            var2.copyTextureToTexture(var1.getColorAttachment(), this.sceneBeforeTexture, 0, 0, 0, 0, 0, this.lastWidth, this.lastHeight);
+            var2.copyTextureToTexture(var1.getColorTexture(), this.sceneBeforeTexture, 0, 0, 0, 0, 0, this.lastWidth, this.lastHeight);
             this.glassComposite
                .composite(
-                  var1.getColorAttachmentView(),
+                  var1.getColorTextureView(),
                   this.sceneBeforeTextureView,
                   this.sceneAfterTextureView,
                   this.maskTextureView,
@@ -639,7 +640,7 @@ public class GlassHandsRenderer {
                this.glassOutline
                   .renderOutline(
                      this.maskTextureView,
-                     var1.getColorAttachmentView(),
+                     var1.getColorTextureView(),
                      this.lastWidth,
                      this.lastHeight,
                      this.outlineGlowStrength,

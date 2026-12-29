@@ -8,7 +8,7 @@ import ru.white.module.api.ModuleInfoAnnotation;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.network.packet.s2c.play.UpdateSelectedSlotS2CPacket;
+import net.minecraft.network.protocol.game.ClientboundSetHeldSlotPacket;
 
 @ModuleInfoAnnotation(
    name = "No Slot Change",
@@ -19,7 +19,7 @@ import net.minecraft.network.packet.s2c.play.UpdateSelectedSlotS2CPacket;
 public class NoSlotChangeModule extends Module {
    @PriorityAnnotation
    public void onEvent(PacketEvent var1) {
-      if (var1.getPacket() instanceof UpdateSelectedSlotS2CPacket) {
+      if (var1.getPacket() instanceof ClientboundSetHeldSlotPacket) {
          var1.setCancelled(true);
       }
    }

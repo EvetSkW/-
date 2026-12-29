@@ -22,9 +22,9 @@ import java.util.Map;
 import java.util.Map.Entry;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gui.screen.ChatScreen;
-import net.minecraft.entity.effect.StatusEffectInstance;
-import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.player.Player;
 
 @Environment(EnvType.CLIENT)
 public class TargetTrackerHud implements HudRenderer {
@@ -95,11 +95,11 @@ public class TargetTrackerHud implements HudRenderer {
             }
          }
 
-         PlayerEntity var25 = var3.getTargetPlayer();
+         Player var25 = var3.getTargetPlayer();
          if (var25 != null) {
             for (PotionUsageTracker.MoluchClient var33 : PotionUsageTracker.MoluchClient.values()) {
                if (var3.buffs.getValue(var33.label)) {
-                  StatusEffectInstance var35 = var25.getStatusEffect(var33.effect);
+                  MobEffectInstance var35 = var25.getEffect(var33.effect);
                   if (var35 != null) {
                      TargetTrackerHud.MoluchClient var11 = this.rows
                         .computeIfAbsent(var33.name(), var0 -> new TargetTrackerHud.MoluchClient());
@@ -122,7 +122,7 @@ public class TargetTrackerHud implements HudRenderer {
       this.headAnimation.run(var26.isEmpty() ? 0.0 : 1.0, 0.12F, EasingFunctions.QUAD_OUT);
       float var28 = this.headAnimation.get();
       boolean var30 = var28 <= 0.01F && this.rows.values().stream().noneMatch(var0 -> var0.active);
-      if (var30 && !var1.hideWhenEmpty && mc.currentScreen instanceof ChatScreen) {
+      if (var30 && !var1.hideWhenEmpty && mc.gui.screen() instanceof ChatScreen) {
          var1.active = false;
       } else {
          float var32 = var1.position.x;

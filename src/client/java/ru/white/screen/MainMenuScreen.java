@@ -5,6 +5,7 @@ import ru.white.alt.AccountData;
 import ru.white.alt.AltManager;
 import ru.white.lang.LanguageManager;
 import ru.white.utils.MinecraftAccessor;
+import ru.white.utils.MouseButtonConverter;
 import ru.white.utils.animation.Animator;
 import ru.white.utils.animation.EasingFunctions;
 import ru.white.utils.math.ColorUtils;
@@ -23,14 +24,14 @@ import java.util.Random;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.client.gui.Click;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.screen.multiplayer.MultiplayerScreen;
-import net.minecraft.client.gui.screen.option.OptionsScreen;
-import net.minecraft.client.gui.screen.world.SelectWorldScreen;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
+import net.minecraft.client.gui.screens.options.OptionsScreen;
+import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Util;
 
 @Environment(EnvType.CLIENT)
@@ -121,7 +122,7 @@ public class MainMenuScreen extends Screen implements MinecraftAccessor {
    };
 
    public MainMenuScreen() {
-      super(Text.literal("MainMenuScreen"));
+      super(Component.literal("MainMenuScreen"));
    }
 
    private static String[][] greetingsForNow() {
@@ -158,14 +159,14 @@ public class MainMenuScreen extends Screen implements MinecraftAccessor {
          "Singleplayer",
          "Играть в кампанию и оффлайн-миры",
          "Play the campaign and offline worlds",
-         () -> mc.setScreen(new SelectWorldScreen(this))
+         () -> mc.gui.setScreen(new SelectWorldScreen(this))
       );
       this.multiplayerButton = new MainMenuScreen.MoluchClient(
          "Сетевая игра",
          "Multiplayer",
          "Подключиться к мультиплеер-серверам",
          "Join and play on multiplayer servers",
-         () -> mc.setScreen(new MultiplayerScreen(this))
+         () -> mc.gui.setScreen(new JoinMultiplayerScreen(this))
       );
       this.buttons.add(this.singleplayerButton);
       this.buttons.add(this.multiplayerButton);
@@ -175,7 +176,7 @@ public class MainMenuScreen extends Screen implements MinecraftAccessor {
                try {
                   Class var1 = Class.forName("com.terraformersmc.modmenu.gui.ModsScreen");
                   Screen var2 = (Screen)var1.getConstructor(Screen.class).newInstance(this);
-                  mc.setScreen(var2);
+                  mc.gui.setScreen(var2);
                } catch (Exception var3) {
                   var3.printStackTrace();
                }
@@ -191,40 +192,39 @@ public class MainMenuScreen extends Screen implements MinecraftAccessor {
          "Accounts",
          "Переключение и управление аккаунтами",
          "Switch and manage your accounts",
-         () -> mc.setScreen(new AltManagerScreen(this))
+         () -> mc.gui.setScreen(new AltManagerScreen(this))
       );
       this.settingsButton = new MainMenuScreen.MoluchClient(
-         "Настройки", "Settings", "Настройки игры и видео", "Adjust game and video options", () -> mc.setScreen(new OptionsScreen(this, mc.options))
+         "Настройки", "Settings", "Настройки игры и видео", "Adjust game and video options", () -> mc.gui.setScreen(new OptionsScreen(this, mc.options))
       );
       this.exitButton = new MainMenuScreen.MoluchClient(
-         "Выход", "Exit", "Закрыть игру и выйти на рабочий стол", "Close the game and return to desktop", true, () -> mc.scheduleStop()
+         "Выход", "Exit", "Закрыть игру и выйти на рабочий стол", "Close the game and return to desktop", true, () -> mc.stop()
       );
       this.buttons.add(this.settingsButton);
       this.buttons.add(this.accountsButton);
       this.buttons.add(this.exitButton);
    }
 
-   public void renderBackground(DrawContext var1, int var2, int var3, float var4) {
+   public void extractBackground(GuiGraphicsExtractor var1, int var2, int var3, float var4) {
    }
 
-   public void render(DrawContext var1, int var2, int var3, float var4) {
+   public void extractRenderState(GuiGraphicsExtractor var1, int var2, int var3, float var4) {
       this.closeCheck();
       var2 = (int)((float)var2 / this.scaleFix);
       var3 = (int)((float)var3 / this.scaleFix);
       this.lastMouseX = (double)var2;
       this.lastMouseY = (double)var3;
       this.alpha.update();
-      this.renderOverlay(var1);
    }
 
-   public void renderOverlay(DrawContext var1) {
+   public void renderOverlay(GuiGraphicsExtractor var1) {
       float var2 = 2.0F;
-      float var3 = (float)mc.getWindow().getScaleFactor();
+      float var3 = (float)mc.getWindow().getGuiScale();
       this.scaleFix = var2 / var3;
-      int var4 = (int)((float)mc.getWindow().getScaledWidth() / this.scaleFix);
-      int var5 = (int)((float)mc.getWindow().getScaledHeight() / this.scaleFix);
+      int var4 = (int)((float)mc.getWindow().getGuiScaledWidth() / this.scaleFix);
+      int var5 = (int)((float)mc.getWindow().getGuiScaledHeight() / this.scaleFix);
       if (var1 != null) {
-         var1.getMatrices().pushMatrix();
+         var1.pose().pushMatrix();
       }
 
       Render2D.beginOverlay();
@@ -238,7 +238,7 @@ public class MainMenuScreen extends Screen implements MinecraftAccessor {
       float var13 = ((float)var4 - var11) / 2.0F + var8;
       float var14 = ((float)var5 - var12) / 2.0F + var9;
       DrawUtils.Texture.texture(
-         Identifier.of("client", "textures/frame/menu.png"), var13, var14, var11, var12, ColorUtils.getColor(255, var6)
+         Identifier.fromNamespaceAndPath("client", "textures/frame/menu.png"), var13, var14, var11, var12, ColorUtils.getColor(255, var6)
       );
       ScreenBlur.capture(2);
       DrawUtils.Blur.blur(0.0F, 0.0F, (float)var4, (float)var5, var6, ColorUtils.getColor(0, var6 * 0.2F));
@@ -260,11 +260,11 @@ public class MainMenuScreen extends Screen implements MinecraftAccessor {
       this.drawCornerButtons((float)var4, (float)var5, var6);
       Render2D.endOverlay();
       if (var1 != null) {
-         var1.getMatrices().popMatrix();
+         var1.pose().popMatrix();
       }
    }
 
-   private void drawBrand(DrawContext var1, String var2, float var3, float var4, float var5, float var6) {
+   private void drawBrand(GuiGraphicsExtractor var1, String var2, float var3, float var4, float var5, float var6) {
       this.drawGradientText(var2, var3 - MENU_FONT.getWidth(var2, var5) / 2.0F, var4, var5, var6);
    }
 
@@ -363,12 +363,12 @@ public class MainMenuScreen extends Screen implements MinecraftAccessor {
       boolean var10 = RenderMathUtils.isHovered((float)this.lastMouseX, (float)this.lastMouseY, var7, var9, var4, var4);
       this.tgHover.update();
       this.tgHover.run(var10 ? 1.0 : 0.0, 0.18F, EasingFunctions.QUAD_OUT);
-      this.drawIconButton(Identifier.of("client", "textures/telegram.png"), var7, var9, var4, this.tgHover.get(), var3, "@skuikdlc");
+      this.drawIconButton(Identifier.fromNamespaceAndPath("client", "textures/telegram.png"), var7, var9, var4, this.tgHover.get(), var3, "@skuikdlc");
       boolean var11 = RenderMathUtils.isHovered((float)this.lastMouseX, (float)this.lastMouseY, var8, var9, var4, var4);
       this.langHover.update();
       this.langHover.run(var11 ? 1.0 : 0.0, 0.18F, EasingFunctions.QUAD_OUT);
       this.drawIconButton(
-         Identifier.of("client", "textures/lauge.png"),
+         Identifier.fromNamespaceAndPath("client", "textures/lauge.png"),
          var8,
          var9,
          var4,
@@ -425,10 +425,12 @@ public class MainMenuScreen extends Screen implements MinecraftAccessor {
       return var0 + (var1 - MENU_FONT.getHeight(var2)) / 2.0F;
    }
 
-   public boolean mouseClicked(Click var1, boolean var2) {
+   public boolean mouseClicked(MouseButtonEvent var1, boolean var2) {
       float var3 = (float)(var1.x() / (double)this.scaleFix);
       float var4 = (float)(var1.y() / (double)this.scaleFix);
-      int var5 = var1.button();
+      this.lastMouseX = var3;
+      this.lastMouseY = var4;
+      int var5 = MouseButtonConverter.fromSdl(var1.button());
       if (var5 == 0) {
          if (RenderMathUtils.isHovered(var3, var4, this.langBtnX, this.langBtnY, this.langBtnW, this.langBtnH)) {
             LanguageManager.toggle();
@@ -436,12 +438,12 @@ public class MainMenuScreen extends Screen implements MinecraftAccessor {
          }
 
          if (RenderMathUtils.isHovered(var3, var4, this.tgBtnX, this.tgBtnY, this.tgBtnW, this.tgBtnH)) {
-            Util.getOperatingSystem().open("");
+            com.mojang.blaze3d.Blaze3D.openUri(java.net.URI.create(""));
             return true;
          }
 
          for (MainMenuScreen.MoluchClient var7 : this.buttons) {
-            if (var7.isHovered()) {
+            if (var7.isHoveredAt(var3, var4)) {
                if (var7 == this.exitButton) {
                   this.exitSlideDragging = true;
                   this.updateExitSlideProgress();
@@ -457,7 +459,7 @@ public class MainMenuScreen extends Screen implements MinecraftAccessor {
       return super.mouseClicked(var1, var2);
    }
 
-   public boolean mouseDragged(Click var1, double var2, double var4) {
+   public boolean mouseDragged(MouseButtonEvent var1, double var2, double var4) {
       if (this.exitSlideDragging) {
          this.lastMouseX = var1.x() / (double)this.scaleFix;
          this.lastMouseY = var1.y() / (double)this.scaleFix;
@@ -468,7 +470,7 @@ public class MainMenuScreen extends Screen implements MinecraftAccessor {
       }
    }
 
-   public boolean mouseReleased(Click var1) {
+   public boolean mouseReleased(MouseButtonEvent var1) {
       if (this.exitSlideDragging) {
          this.lastMouseX = var1.x() / (double)this.scaleFix;
          this.lastMouseY = var1.y() / (double)this.scaleFix;
@@ -487,7 +489,7 @@ public class MainMenuScreen extends Screen implements MinecraftAccessor {
       }
    }
 
-   public boolean shouldPause() {
+   public boolean isPauseScreen() {
       return false;
    }
 
@@ -501,7 +503,7 @@ public class MainMenuScreen extends Screen implements MinecraftAccessor {
 
    private void closeCheck() {
       if (this.exit && this.alpha.isFinished()) {
-         this.close();
+         this.onClose();
          this.alpha.run(0.0, 0.5, EasingFunctions.SINE_OUT);
          this.exit = false;
       }
@@ -653,6 +655,10 @@ public class MainMenuScreen extends Screen implements MinecraftAccessor {
          float var13 = var1 + var3 / 2.0F - MainMenuScreen.MENU_FONT.getWidth(var12, 7.5F) / 2.0F;
          MainMenuScreen.MENU_FONT
             .draw(var12, var13, MainMenuScreen.centeredTextY(var2, var4, 7.5F), 7.5F, var11);
+      }
+
+      public boolean isHoveredAt(double var1, double var3) {
+         return RenderMathUtils.isHovered((float)var1, (float)var3, this.lastX, this.lastY, this.lastW, this.lastH);
       }
 
       public boolean isHovered() {

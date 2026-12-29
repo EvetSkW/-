@@ -10,11 +10,12 @@ import ru.white.module.api.settings.KeybindSetting;
 import ru.white.module.api.settings.impl.ModeSetting;
 import ru.white.module.impl.combat.AttackAura;
 import ru.white.utils.FreeLookController;
+import ru.white.utils.KeyCodeConverter;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.option.Perspective;
-import org.lwjgl.glfw.GLFW;
+import net.minecraft.client.CameraType;
+import com.mojang.blaze3d.platform.InputConstants;
 
 @ModuleInfoAnnotation(
    name = "Free Look",
@@ -59,7 +60,8 @@ public class FreeLookModule extends Module {
          }
       } else {
          if (this.type.is("Зажать")) {
-            boolean var3 = mc.getWindow() != null && GLFW.glfwGetKey(mc.getWindow().getHandle(), var2) == 1;
+            int sdlKey = KeyCodeConverter.toSdl(var2);
+            boolean var3 = mc.getWindow() != null && sdlKey >= 0 && InputConstants.isKeyDown(sdlKey);
             if (var3 && !this.looking) {
                this.startLook();
             } else if (!var3 && this.looking) {
@@ -76,11 +78,11 @@ public class FreeLookModule extends Module {
    private void startLook() {
       if (mc.player != null) {
          this.looking = true;
-         FreeLookController.freeYaw = mc.player.getYaw();
-         FreeLookController.freePitch = mc.player.getPitch();
+         FreeLookController.freeYaw = mc.player.getYRot();
+         FreeLookController.freePitch = mc.player.getXRot();
          FreeLookController.forced = true;
          FreeLookController.active = true;
-         mc.options.setPerspective(Perspective.THIRD_PERSON_BACK);
+         mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
       }
    }
 
@@ -93,7 +95,7 @@ public class FreeLookModule extends Module {
       }
 
       if (mc.options != null) {
-         mc.options.setPerspective(Perspective.FIRST_PERSON);
+         mc.options.setCameraType(CameraType.FIRST_PERSON);
       }
    }
 }

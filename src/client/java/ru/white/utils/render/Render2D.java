@@ -5,7 +5,7 @@ import ru.white.utils.render.font.FontRegistry;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.texture.Sprite;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL14;
 
@@ -113,11 +113,11 @@ public class Render2D {
       inOverlayMode = false;
    }
 
-   public static void drawSprite(Sprite var0, float var1, float var2, float var3, float var4, int var5, boolean var6) {
+   public static void drawSprite(TextureAtlasSprite var0, float var1, float var2, float var3, float var4, int var5, boolean var6) {
       if (var0 != null && var3 != 0.0F && var4 != 0.0F) {
          float var7 = var6 ? 1.0F : 0.0F;
          DrawUtils.Texture.texture(
-            var0.getAtlasId(), var1, var2, var3, var4, var0.getMinU(), var0.getMinV(), var0.getMaxU(), var0.getMaxV(), var5, var7, 0.0F
+            var0.atlasLocation(), var1, var2, var3, var4, var0.getU0(), var0.getV0(), var0.getU1(), var0.getV1(), var5, var7, 0.0F
          );
       }
    }

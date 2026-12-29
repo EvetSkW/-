@@ -14,21 +14,20 @@ import ru.white.utils.InventoryUtils;
 import ru.white.utils.math.StopwatchTimer;
 import ru.white.utils.math.Timer;
 import ru.white.utils.player.ServerInfoTracker;
-
+import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.util.InputUtil;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.network.packet.c2s.play.CloseHandledScreenC2SPacket;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
-import net.minecraft.util.Hand;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 @ModuleInfoAnnotation(
    name = "Elytra Helper",
@@ -73,8 +72,8 @@ public class ElytraHelper extends Module {
    private void onEventKey(KeyPressEvent var1) {
       if (this.swapChestKey.get() != -1
          && var1.getKey() == this.swapChestKey.get()
-         && (!mc.player.isUsingItem() || mc.player.getOffHandStack().getItem() == Items.SHIELD)) {
-         ItemStack var2 = mc.player.getEquippedStack(EquipmentSlot.CHEST);
+         && (!mc.player.isUsingItem() || mc.player.getOffhandItem().getItem() == Items.SHIELD)) {
+         ItemStack var2 = mc.player.getItemBySlot(EquipmentSlot.CHEST);
          int var3 = var2.getItem() == Items.ELYTRA ? this.getChestPlateSlot() : this.getItemSlot(Items.ELYTRA);
          if (var3 >= 0 && this.chestSwapState == ElytraHelper.MoluchClient.IDLE) {
             this.chestSwapState = ElytraHelper.MoluchClient.SWAPPING;
@@ -84,7 +83,7 @@ public class ElytraHelper extends Module {
          }
       } else if (this.use.get() != -1
          && var1.getKey() == this.use.get()
-         && !mc.player.isOnGround()
+         && !mc.player.onGround()
          && this.currentState == ElytraHelper.iiliilliliilliliilliliillilliililliililiililli.IDLE) {
          this.startPearlSwap();
       }
@@ -92,7 +91,7 @@ public class ElytraHelper extends Module {
 
    @PriorityAnnotation
    private void onUpdate(TickEvent var1) {
-      ItemStack var2 = mc.player.getEquippedStack(EquipmentSlot.CHEST);
+      ItemStack var2 = mc.player.getItemBySlot(EquipmentSlot.CHEST);
       Item var3 = var2.getItem();
       if (var3 == Items.ELYTRA && this.prevChestItem != Items.ELYTRA && this.autoFly.getValue()) {
          this.pendingFly = true;
@@ -109,14 +108,14 @@ public class ElytraHelper extends Module {
       this.wasPvp = var4;
       if (this.autoPvpSwap.getValue()
          && this.chestSwapState == ElytraHelper.MoluchClient.IDLE
-         && mc.player.getEquippedStack(EquipmentSlot.CHEST).getItem() == Items.ELYTRA) {
+         && mc.player.getItemBySlot(EquipmentSlot.CHEST).getItem() == Items.ELYTRA) {
          boolean var5 = false;
          if (ServerInfoTracker.isPvp()) {
             var5 = true;
          }
 
          if (!var5) {
-            for (PlayerEntity var7 : mc.world.getPlayers()) {
+            for (Player var7 : mc.level.players()) {
                if (var7 != mc.player
                   && var7.isAlive()
                   && !ru.white.MoluchClient.get().friendManager().isFriend(var7.getName().getString())) {
@@ -131,9 +130,9 @@ public class ElytraHelper extends Module {
 
          if (var5) {
             int var10 = this.getChestPlateSlot();
-            if (var10 >= 0 && (!mc.player.isUsingItem() || mc.player.getOffHandStack().getItem() == Items.SHIELD)) {
+            if (var10 >= 0 && (!mc.player.isUsingItem() || mc.player.getOffhandItem().getItem() == Items.SHIELD)) {
                this.chestSwapState = ElytraHelper.MoluchClient.SWAPPING;
-               this.currentStack = mc.player.getEquippedStack(EquipmentSlot.CHEST);
+               this.currentStack = mc.player.getItemBySlot(EquipmentSlot.CHEST);
                this.chestTimer.reset();
                stopWatch.reset();
             }
@@ -143,13 +142,13 @@ public class ElytraHelper extends Module {
       this.handleChestSwap();
       if (this.pendingFly && this.flyTimer.hasTimePassed(400L)) {
          if (this.autoFly.getValue()) {
-            mc.player.networkHandler.sendChatCommand("fly");
+            mc.player.connection.sendCommand("fly");
          }
 
          this.pendingFly = false;
       }
 
-      if (mc.interactionManager != null && this.currentState != ElytraHelper.iiliilliliilliliilliliillilliililliililiililli.IDLE) {
+      if (mc.gameMode != null && this.currentState != ElytraHelper.iiliilliliilliliilliliillilliililliililiililli.IDLE) {
          this.setKey(false);
          switch (this.currentState) {
             case PREPARE:
@@ -161,9 +160,9 @@ public class ElytraHelper extends Module {
             case SWAP:
                if (this.pearlSlot < 9) {
                   mc.player.getInventory().setSelectedSlot(this.pearlSlot);
-                  mc.interactionManager.syncSelectedSlot();
+                  mc.gameMode.ensureHasSentCarriedItem();
                } else if (!mc.player.isSprinting()) {
-                  mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId, this.pearlSlot, this.oldSlot, SlotActionType.SWAP, mc.player);
+                  mc.gameMode.handleContainerInput(mc.player.inventoryMenu.containerId, this.pearlSlot, this.oldSlot, ContainerInput.SWAP, mc.player);
                }
 
                if (this.timer.hasTimePassed(30L)) {
@@ -172,7 +171,7 @@ public class ElytraHelper extends Module {
                }
                break;
             case THROW:
-               SwingAnimationModule.interactItem(Hand.MAIN_HAND);
+               SwingAnimationModule.interactItem(InteractionHand.MAIN_HAND);
                if (this.timer.hasTimePassed(30L)) {
                   this.timer.reset();
                   this.currentState = ElytraHelper.iiliilliliilliliilliliillilliililliililiililli.RESTORE;
@@ -181,13 +180,13 @@ public class ElytraHelper extends Module {
             case RESTORE:
                if (this.pearlSlot < 9) {
                   mc.player.getInventory().setSelectedSlot(this.oldSlot);
-                  mc.interactionManager.syncSelectedSlot();
+                  mc.gameMode.ensureHasSentCarriedItem();
                } else {
                   if (!mc.player.isSprinting()) {
-                     mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId, this.pearlSlot, this.oldSlot, SlotActionType.SWAP, mc.player);
+                     mc.gameMode.handleContainerInput(mc.player.inventoryMenu.containerId, this.pearlSlot, this.oldSlot, ContainerInput.SWAP, mc.player);
                   }
 
-                  mc.player.networkHandler.sendPacket(new CloseHandledScreenC2SPacket(mc.player.playerScreenHandler.syncId));
+                  mc.player.connection.send(new ServerboundContainerClosePacket(mc.player.inventoryMenu.containerId));
                }
 
                this.timer.reset();
@@ -207,7 +206,7 @@ public class ElytraHelper extends Module {
          this.pearlSlot = -1;
 
          for (int var1 = 0; var1 < 36; var1++) {
-            ItemStack var2 = mc.player.getInventory().getStack(var1);
+            ItemStack var2 = mc.player.getInventory().getItem(var1);
             if (var2.getItem() == Items.FIREWORK_ROCKET) {
                this.pearlSlot = var1;
                break;
@@ -215,7 +214,7 @@ public class ElytraHelper extends Module {
          }
 
          if (this.pearlSlot == -1) {
-            mc.player.sendMessage(Text.literal("Фейерверк не найден!").formatted(Formatting.RED), true);
+            mc.player.sendOverlayMessage(Component.literal("Фейерверк не найден!").withStyle(ChatFormatting.RED));
          } else {
             this.oldSlot = mc.player.getInventory().getSelectedSlot();
             this.timer.reset();
@@ -226,7 +225,7 @@ public class ElytraHelper extends Module {
 
    private void handleChestSwap() {
       if (this.chestSwapState != ElytraHelper.MoluchClient.IDLE) {
-         if (mc.currentScreen != null) {
+         if (mc.gui.screen() != null) {
             this.chestSwapState = ElytraHelper.MoluchClient.IDLE;
             this.setKey(true);
          } else {
@@ -237,7 +236,7 @@ public class ElytraHelper extends Module {
                      return;
                   }
 
-                  ItemStack var1 = mc.player.getEquippedStack(EquipmentSlot.CHEST);
+                  ItemStack var1 = mc.player.getItemBySlot(EquipmentSlot.CHEST);
                   int var2 = this.getItemSlot(Items.ELYTRA);
                   int var3 = this.getChestPlateSlot();
                   if (var1.getItem() != Items.ELYTRA && var2 >= 0) {
@@ -258,8 +257,8 @@ public class ElytraHelper extends Module {
                      return;
                   }
 
-                  mc.player.networkHandler.sendPacket(new CloseHandledScreenC2SPacket(mc.player.playerScreenHandler.syncId));
-                  if (mc.player.getEquippedStack(EquipmentSlot.CHEST).getItem() == Items.ELYTRA) {
+                  mc.player.connection.send(new ServerboundContainerClosePacket(mc.player.inventoryMenu.containerId));
+                  if (mc.player.getItemBySlot(EquipmentSlot.CHEST).getItem() == Items.ELYTRA) {
                      this.pendingFly = true;
                      this.flyTimer.reset();
                   }
@@ -272,14 +271,14 @@ public class ElytraHelper extends Module {
    }
 
    private void swapToChestSlot(int var1, int var2) {
-      if (mc.currentScreen == null) {
+      if (mc.gui.screen() == null) {
          int var3 = mc.player.getInventory().getSelectedSlot();
          if (var1 >= 36 && var1 <= 44) {
-            mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId, var2, var1 % 9, SlotActionType.SWAP, mc.player);
+            mc.gameMode.handleContainerInput(mc.player.inventoryMenu.containerId, var2, var1 % 9, ContainerInput.SWAP, mc.player);
          } else {
-            mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId, var1, var3, SlotActionType.SWAP, mc.player);
-            mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId, var2, var3, SlotActionType.SWAP, mc.player);
-            mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId, var1, var3, SlotActionType.SWAP, mc.player);
+            mc.gameMode.handleContainerInput(mc.player.inventoryMenu.containerId, var1, var3, ContainerInput.SWAP, mc.player);
+            mc.gameMode.handleContainerInput(mc.player.inventoryMenu.containerId, var2, var3, ContainerInput.SWAP, mc.player);
+            mc.gameMode.handleContainerInput(mc.player.inventoryMenu.containerId, var1, var3, ContainerInput.SWAP, mc.player);
          }
       }
    }
@@ -292,7 +291,7 @@ public class ElytraHelper extends Module {
 
          for (Item var5 : var1) {
             for (int var6 = 0; var6 < 36; var6++) {
-               Item var7 = mc.player.getInventory().getStack(var6).getItem();
+               Item var7 = mc.player.getInventory().getItem(var6).getItem();
                if (var7 == var5) {
                   return var6 < 9 ? var6 + 36 : var6;
                }
@@ -308,14 +307,14 @@ public class ElytraHelper extends Module {
    }
 
    private void setKey(boolean var1) {
-      KeyBinding[] var2 = new KeyBinding[]{
-         mc.options.forwardKey, mc.options.backKey, mc.options.leftKey, mc.options.rightKey, mc.options.jumpKey
+      KeyMapping[] var2 = new KeyMapping[]{
+         mc.options.keyUp, mc.options.keyDown, mc.options.keyLeft, mc.options.keyRight, mc.options.keyJump
       };
-      long var3 = mc.getWindow().getHandle();
+      long var3 = mc.getWindow().handle();
 
-      for (KeyBinding var8 : var2) {
-         boolean var9 = var1 && InputUtil.isKeyPressed(mc.getWindow(), var8.getDefaultKey().getCode());
-         var8.setPressed(var9);
+      for (KeyMapping var8 : var2) {
+         boolean var9 = var1 && InputConstants.isKeyDown(var8.getDefaultKey().getValue());
+         var8.setDown(var9);
       }
    }
 

@@ -1,5 +1,6 @@
 package ru.white.utils;
 
+import ru.white.utils.render.StagedImmediateRenderer;
 import ru.white.MoluchClient;
 import ru.white.alt.AccountData;
 import ru.white.manager.event_impl.CooldownTickEvent;
@@ -20,32 +21,29 @@ import ru.white.utils.player.MovementStrafe;
 import ru.white.utils.player.MovementUtils;
 import ru.white.utils.player.ServerInfoTracker;
 
-import com.mojang.blaze3d.pipeline.BlendFunction;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.pipeline.RenderPipeline.Snippet;
-import com.mojang.blaze3d.platform.DepthTestFunction;
-import com.mojang.blaze3d.vertex.VertexFormat.DrawMode;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline.Snippet;
+import com.mojang.renderpearl.api.pipeline.CompareOp;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import com.mojang.math.Axis;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Function;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.RenderSetup;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.render.VertexConsumerProvider.Immediate;
-import net.minecraft.client.util.BufferAllocator;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Camera;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.rendertype.RenderSetup;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.Mth;
 import net.minecraft.util.Util;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.RotationAxis;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -61,53 +59,53 @@ public class TargetESP extends HudScreenAccessor {
    public static int currentTimeout;
    public static int idleTicks;
    public static RotationState targetRotation;
-   private final BufferAllocator boxAllocator = new BufferAllocator(262144);
+   private final StagedImmediateRenderer boxAllocator = new StagedImmediateRenderer(262144);
    private float animationNurik = 0.0F;
    private long currentTimeSpirits = 0L;
    public LivingEntity target = null;
    public Animator alpha = new Animator();
    public Animator alpha_2 = new Animator();
    public static final RenderPipeline ROMB_ESP_PIPELINE = RenderPipelines.register(
-      RenderPipeline.builder(new Snippet[]{RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET})
+      ru.white.utils.render.RenderPipelineFactory.builder(new Snippet[]{ru.white.utils.render.RenderPipelineFactory.MATRICES_PROJECTION_SNIPPET})
          .withLocation("pipeline/wtex")
          .withVertexShader("core/position_tex_color")
          .withFragmentShader("core/position_tex_color")
          .withSampler("Sampler0")
          .withBlend(BlendFunction.LIGHTNING)
-         .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+         .withDepthTestFunction(CompareOp.ALWAYS_PASS)
          .withCull(false)
-         .withVertexFormat(VertexFormats.POSITION_TEXTURE_COLOR, DrawMode.QUADS)
+         .withVertexFormat(DefaultVertexFormat.POSITION_TEX_COLOR, PrimitiveTopology.QUADS)
          .build()
    );
-   public static final Function<Identifier, RenderLayer> ROMB_ESP = Util.memoize(var0 -> {
-      RenderSetup var1 = RenderSetup.builder(ROMB_ESP_PIPELINE).texture("Sampler0", var0).translucent().expectedBufferSize(1536).build();
-      return RenderLayer.of("wtex", var1);
+   public static final Function<Identifier, RenderType> ROMB_ESP = Util.memoize(var0 -> {
+      RenderSetup var1 = RenderSetup.builder(ROMB_ESP_PIPELINE).withTexture("Sampler0", var0).sortOnUpload().createRenderSetup();
+      return RenderType.create("wtex", var1);
    });
    private static final RenderPipeline RING_FILL_PIPELINE = RenderPipelines.register(
-      RenderPipeline.builder(new Snippet[]{RenderPipelines.POSITION_COLOR_SNIPPET})
-         .withLocation(Identifier.of("client", "ring_esp_fill"))
-         .withVertexFormat(VertexFormats.POSITION_COLOR, DrawMode.QUADS)
+      ru.white.utils.render.RenderPipelineFactory.builder(new Snippet[]{ru.white.utils.render.RenderPipelineFactory.DEBUG_FILLED_SNIPPET})
+         .withLocation(Identifier.fromNamespaceAndPath("client", "ring_esp_fill"))
+         .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, PrimitiveTopology.QUADS)
          .withCull(false)
-         .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+         .withDepthTestFunction(CompareOp.ALWAYS_PASS)
          .withDepthWrite(false)
          .withBlend(BlendFunction.LIGHTNING)
          .build()
    );
    private static final RenderPipeline RING_LINE_PIPELINE = RenderPipelines.register(
-      RenderPipeline.builder(new Snippet[]{RenderPipelines.POSITION_COLOR_SNIPPET})
-         .withLocation(Identifier.of("client", "ring_esp_line"))
-         .withVertexFormat(VertexFormats.POSITION_COLOR, DrawMode.DEBUG_LINES)
+      ru.white.utils.render.RenderPipelineFactory.builder(new Snippet[]{ru.white.utils.render.RenderPipelineFactory.DEBUG_FILLED_SNIPPET})
+         .withLocation(Identifier.fromNamespaceAndPath("client", "ring_esp_line"))
+         .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, PrimitiveTopology.DEBUG_LINES)
          .withCull(false)
-         .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+         .withDepthTestFunction(CompareOp.ALWAYS_PASS)
          .withDepthWrite(false)
          .withBlend(BlendFunction.LIGHTNING)
          .build()
    );
-   private static final RenderLayer RING_FILL_LAYER = RenderLayer.of(
-      "ring_esp_fill", RenderSetup.builder(RING_FILL_PIPELINE).expectedBufferSize(65536).build()
+   private static final RenderType RING_FILL_LAYER = RenderType.create(
+      "ring_esp_fill", RenderSetup.builder(RING_FILL_PIPELINE).createRenderSetup()
    );
-   private static final RenderLayer RING_LINE_LAYER = RenderLayer.of(
-      "ring_esp_line", RenderSetup.builder(RING_LINE_PIPELINE).expectedBufferSize(16384).build()
+   private static final RenderType RING_LINE_LAYER = RenderType.create(
+      "ring_esp_line", RenderSetup.builder(RING_LINE_PIPELINE).createRenderSetup()
    );
    private final TargetESP.MoluchClient[] jitterPresets = new TargetESP.MoluchClient[]{
       new TargetESP.MoluchClient() {
@@ -457,7 +455,7 @@ public class TargetESP extends HudScreenAccessor {
    @PriorityAnnotation
    public void onEventMovement(MovementStrafe var1) {
       if (currentTask.equals(TargetESP.iiliilliliilliliilliliillilliililliililiililli.RESET)) {
-         MovementUtils.fixMovement(var1, mc.player.getYaw(), mc.gameRenderer.getCamera().getYaw());
+         MovementUtils.fixMovement(var1, mc.player.getYRot(), mc.gameRenderer.mainCamera().yRot());
       }
    }
 
@@ -506,17 +504,17 @@ public class TargetESP extends HudScreenAccessor {
       } else {
          RotationState var3 = new RotationState(mc.player);
          float var4 = var0.pitch - var3.pitch;
-         float var5 = MathHelper.wrapDegrees(var0.yaw - var3.yaw);
+         float var5 = Mth.wrapDegrees(var0.yaw - var3.yaw);
          float var6 = Math.min(Math.abs(var5), var1);
          float var7 = Math.min(Math.abs(var4), var2);
          mc.player
-            .setYaw(
-               mc.player.headYaw = mc.player.headYaw + GcdHelper.getSensitivity(MathHelper.clamp(var5, -var6, var6))
+            .setYRot(
+               mc.player.yHeadRot = mc.player.yHeadRot + GcdHelper.getSensitivity(Mth.clamp(var5, -var6, var6))
             );
          mc.player
-            .setPitch(
-               MathHelper.clamp(
-                  mc.player.getPitch() + GcdHelper.getSensitivity(MathHelper.clamp(var4, -var7, var7)), -90.0F, 90.0F
+            .setXRot(
+               Mth.clamp(
+                  mc.player.getXRot() + GcdHelper.getSensitivity(Mth.clamp(var4, -var7, var7)), -90.0F, 90.0F
                )
             );
          idleTicks = 0;
@@ -536,15 +534,15 @@ public class TargetESP extends HudScreenAccessor {
    }
 
    private void renderCorner(
-      MatrixStack var1, VertexConsumer var2, float var3, float var4, float var5, float var6, int var7, int var8, int var9, int var10, float var11
+      PoseStack var1, VertexConsumer var2, float var3, float var4, float var5, float var6, int var7, int var8, int var9, int var10, float var11
    ) {
-      var1.push();
+      var1.pushPose();
       var1.translate(var3, var4, 0.0F);
-      var1.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(var5));
+      var1.rotate(Axis.ZP.rotationDegrees(var5));
       var1.scale(var6 * 0.6F, var6 * 0.6F, 1.0F);
-      Matrix4f var12 = var1.peek().getPositionMatrix();
+      Matrix4f var12 = var1.last().pose();
       drawGradientQuad(var2, var12, var7, var8, var9, var10, (int)(255.0F * var11));
-      var1.pop();
+      var1.popPose();
    }
 
    @PriorityAnnotation(
@@ -558,11 +556,11 @@ public class TargetESP extends HudScreenAccessor {
          this.target = var3;
       }
 
-      if (mc.world != null && mc.player != null) {
+      if (mc.level != null && mc.player != null) {
          this.alpha.run(var3 != null ? 1.0 : 0.0, 0.2F, EasingFunctions.SINE_OUT);
          float var4 = this.alpha.get();
          var2.renderTargetEffects(var1, var3);
-         Immediate var5 = VertexConsumerProvider.immediate(this.boxAllocator);
+         StagedImmediateRenderer var5 = this.boxAllocator;
          if (var4 > 0.001F && this.target != null && var2.typeiiliilliliiliil.is("Картинка")) {
             int var6 = this.target.hurtTime;
             float var7 = (float)Math.sin((double)var6 * (Math.PI / 20));
@@ -573,21 +571,21 @@ public class TargetESP extends HudScreenAccessor {
             int var10 = ColorUtils.overCol(ColorUtils.multAlpha(ColorUtils.fade(90), var4), var8, this.alpha_2.get());
             int var11 = ColorUtils.overCol(ColorUtils.multAlpha(ColorUtils.fade(180), var4), var8, this.alpha_2.get());
             int var12 = ColorUtils.overCol(ColorUtils.multAlpha(ColorUtils.fade(360), var4), var8, this.alpha_2.get());
-            MatrixStack var13 = var1.getMatrixStack();
-            VertexConsumer var14 = var5.getBuffer(ROMB_ESP.apply(Identifier.of("client", "textures/visuals/union.png")));
-            Vec3d var15 = this.target.getLerpedPos(var1.getTickDelta());
+            PoseStack var13 = var1.getMatrixStack();
+            VertexConsumer var14 = var5.getBuffer(ROMB_ESP.apply(Identifier.fromNamespaceAndPath("client", "textures/visuals/union.png")));
+            Vec3 var15 = this.target.getPosition(var1.getTickDelta());
             double var16 = var15.x;
             double var18 = var15.y;
             double var20 = var15.z;
-            Vec3d var22 = mc.gameRenderer.getCamera().getCameraPos();
-            var13.push();
-            var13.translate(var16 - var22.x, var18 - var22.y + (double)(this.target.getHeight() / 1.75F), var20 - var22.z);
-            var13.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(-mc.gameRenderer.getCamera().getYaw()));
-            var13.multiply(RotationAxis.POSITIVE_X.rotationDegrees(mc.gameRenderer.getCamera().getPitch()));
+            Vec3 var22 = mc.gameRenderer.mainCamera().position();
+            var13.pushPose();
+            var13.translate(var16 - var22.x, var18 - var22.y + (double)(this.target.getBbHeight() / 1.75F), var20 - var22.z);
+            var13.rotate(Axis.YP.rotationDegrees(-mc.gameRenderer.mainCamera().yRot()));
+            var13.rotate(Axis.XP.rotationDegrees(mc.gameRenderer.mainCamera().xRot()));
             long var23 = System.currentTimeMillis();
             float var25 = (float)RenderMathUtils.clamps(0.0, 720.0, (Math.sin((double)var23 / 1000.0) + 1.0) / 2.0 * 360.0 * 2.0);
-            var13.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(var25));
-            Matrix4f var26 = var13.peek().getPositionMatrix();
+            var13.rotate(Axis.ZP.rotationDegrees(var25));
+            Matrix4f var26 = var13.last().pose();
             float var27 = 0.7F;
             float var28 = 0.3F * var27;
             float var29 = this.alpha_2.get();
@@ -599,7 +597,7 @@ public class TargetESP extends HudScreenAccessor {
             this.renderCorner(var13, var14, -var28 - var33 * var29 - var34, var28 + var33 * var29 + var34, -135.0F, var27, var9, var10, var11, var12, var4);
             this.renderCorner(var13, var14, -var28 - var33 * var29 - var34, -var28 - var33 * var29 - var34, -45.0F, var27, var9, var10, var11, var12, var4);
             this.renderCorner(var13, var14, var28 + var33 * var29 + var34, -var28 - var33 * var29 - var34, 45.0F, var27, var9, var10, var11, var12, var4);
-            var13.pop();
+            var13.popPose();
          }
 
          if (var4 > 0.001F && this.target != null && var2.typeiiliilliliiliil.is("Кольцо")) {
@@ -612,15 +610,15 @@ public class TargetESP extends HudScreenAccessor {
             double var52 = var47 / (var44 / 2.0);
             var52 = var50 ? var52 - 1.0 : 1.0 - var52;
             double var55 = var52 < 0.5 ? 2.0 * var52 * var52 : 1.0 - Math.pow(-2.0 * var52 + 2.0, 2.0) / 2.0;
-            float var56 = this.target.getHeight();
+            float var56 = this.target.getBbHeight();
             double var19 = (double)var56 / 1.7 * (var55 > 0.5 ? 1.0 - var55 : var55) * (double)(var50 ? -1 : 1) / 0.7;
-            MatrixStack var21 = var1.getMatrixStack();
-            Vec3d var60 = this.target.getLerpedPos(var1.getTickDelta());
-            Vec3d var62 = mc.gameRenderer.getCamera().getCameraPos();
-            var21.push();
+            PoseStack var21 = var1.getMatrixStack();
+            Vec3 var60 = this.target.getPosition(var1.getTickDelta());
+            Vec3 var62 = mc.gameRenderer.mainCamera().position();
+            var21.pushPose();
             var21.translate(var60.x - var62.x, var60.y - var62.y, var60.z - var62.z);
-            Matrix4f var24 = var21.peek().getPositionMatrix();
-            float var67 = this.target.getWidth() - 0.1F + 0.35F - 0.35F * var4;
+            Matrix4f var24 = var21.last().pose();
+            float var67 = this.target.getBbWidth() - 0.1F + 0.35F - 0.35F * var4;
             float var71 = (float)((double)var56 * var55);
             float var75 = (float)((double)var56 * var55 + var19);
             VertexConsumer var79 = var5.getBuffer(RING_FILL_LAYER);
@@ -634,10 +632,10 @@ public class TargetESP extends HudScreenAccessor {
                float var35 = (float)(Math.sin((double)var85) * (double)var67);
                float var36 = (float)(Math.cos((double)var31) * (double)var67);
                float var37 = (float)(Math.sin((double)var31) * (double)var67);
-               var79.vertex(var24, var98, var71, var35).color(ColorUtils.replAlpha(var91, (int)(120.0F * var4)));
-               var79.vertex(var24, var36, var71, var37).color(ColorUtils.replAlpha(var96, (int)(120.0F * var4)));
-               var79.vertex(var24, var36, var75, var37).color(ColorUtils.replAlpha(var96, 0));
-               var79.vertex(var24, var98, var75, var35).color(ColorUtils.replAlpha(var91, 0));
+               var79.addVertex(var24, var98, var71, var35).setColor(ColorUtils.replAlpha(var91, (int)(120.0F * var4)));
+               var79.addVertex(var24, var36, var71, var37).setColor(ColorUtils.replAlpha(var96, (int)(120.0F * var4)));
+               var79.addVertex(var24, var36, var75, var37).setColor(ColorUtils.replAlpha(var96, 0));
+               var79.addVertex(var24, var98, var75, var35).setColor(ColorUtils.replAlpha(var91, 0));
             }
 
             VertexConsumer var84 = var5.getBuffer(RING_LINE_LAYER);
@@ -648,13 +646,13 @@ public class TargetESP extends HudScreenAccessor {
                int var97 = ColorUtils.multAlpha(
                   ColorUtils.overCol(ColorUtils.multBright(ColorUtils.fade(1), 0.7F), var42, var40), var4
                );
-               var84.vertex(var24, (float)(Math.cos((double)var90) * (double)var67), var71, (float)(Math.sin((double)var90) * (double)var67))
-                  .color(ColorUtils.replAlpha(var97, (int)(150.0F * var4)));
-               var84.vertex(var24, (float)(Math.cos((double)var92) * (double)var67), var71, (float)(Math.sin((double)var92) * (double)var67))
-                  .color(ColorUtils.replAlpha(var97, (int)(150.0F * var4)));
+               var84.addVertex(var24, (float)(Math.cos((double)var90) * (double)var67), var71, (float)(Math.sin((double)var90) * (double)var67))
+                  .setColor(ColorUtils.replAlpha(var97, (int)(150.0F * var4)));
+               var84.addVertex(var24, (float)(Math.cos((double)var92) * (double)var67), var71, (float)(Math.sin((double)var92) * (double)var67))
+                  .setColor(ColorUtils.replAlpha(var97, (int)(150.0F * var4)));
             }
 
-            var21.pop();
+            var21.popPose();
          }
 
          if (var4 > 0.001F && this.target != null && var2.typeiiliilliliiliil.is("Кубики")) {
@@ -664,9 +662,9 @@ public class TargetESP extends HudScreenAccessor {
             this.alpha_2.run((double)var41, 0.1F, EasingFunctions.SINE_OUT);
             int var43 = ColorUtils.getColor(255, 100, 100, (int)(255.0F * var4));
             int var45 = ColorUtils.overCol(ColorUtils.multAlpha(ColorUtils.fade(1), var4), var43, this.alpha_2.get());
-            MatrixStack var46 = var1.getMatrixStack();
-            Vec3d var48 = mc.gameRenderer.getCamera().getCameraPos();
-            Vec3d var49 = this.target.getLerpedPos(var1.getTickDelta());
+            PoseStack var46 = var1.getMatrixStack();
+            Vec3 var48 = mc.gameRenderer.mainCamera().position();
+            Vec3 var49 = this.target.getPosition(var1.getTickDelta());
             long var51 = 40L;
             long var54 = System.currentTimeMillis();
             if (this.currentTimeSpirits == 0L) {
@@ -681,9 +679,9 @@ public class TargetESP extends HudScreenAccessor {
             this.currentTimeSpirits = var54;
             float var57 = this.animationNurik - 12.0F * this.alpha_2.get();
             byte var58 = 12;
-            float var59 = this.target.getWidth() * 1.5F;
+            float var59 = this.target.getBbWidth() * 1.5F;
             float var61 = (1.0F - 0.3F * this.alpha_2.get()) * var4;
-            Camera var63 = mc.gameRenderer.getCamera();
+            Camera var63 = mc.gameRenderer.mainCamera();
 
             for (byte var64 = 0; var64 < 360; var64 += var58) {
                float var68 = 0.70000005F;
@@ -691,22 +689,22 @@ public class TargetESP extends HudScreenAccessor {
                float var76 = (float)(Math.cos((double)((float)Math.toRadians((double)((float)var64 + var57)))) * (double)var59 * (double)var68);
                double var80 = var49.x + (double)var72;
                double var87 = var49.z + (double)var76;
-               double var93 = var49.y + (double)this.target.getHeight() * Math.abs(RenderMathUtils.sin((double)var64));
-               var46.push();
+               double var93 = var49.y + (double)this.target.getBbHeight() * Math.abs(RenderMathUtils.sin((double)var64));
+               var46.pushPose();
                var46.translate(var80 - var48.x, var93 - var48.y, var87 - var48.z);
-               var46.multiply(var63.getRotation());
+               var46.rotate(var63.rotation());
                float var99 = 0.6F * var61;
                var46.scale(var99, var99, var99);
                drawGradientQuad(
-                  var5.getBuffer(ROMB_ESP.apply(Identifier.of("client", "textures/visuals/particles_1.png"))),
-                  var46.peek().getPositionMatrix(),
+                  var5.getBuffer(ROMB_ESP.apply(Identifier.fromNamespaceAndPath("client", "textures/visuals/particles_1.png"))),
+                  var46.last().pose(),
                   ColorUtils.multAlpha(var45, 0.3F),
                   ColorUtils.multAlpha(var45, 0.3F),
                   ColorUtils.multAlpha(var45, 0.3F),
                   ColorUtils.multAlpha(var45, 0.3F),
                   (int)(var4 * 0.35F * 255.0F)
                );
-               var46.pop();
+               var46.popPose();
             }
 
             for (byte var65 = 0; var65 < 360; var65 += var58) {
@@ -715,21 +713,21 @@ public class TargetESP extends HudScreenAccessor {
                float var77 = (float)(Math.cos((double)((float)Math.toRadians((double)((float)var65 + var57)))) * (double)var59 * (double)var69);
                double var81 = var49.x + (double)var73;
                double var88 = var49.z + (double)var77;
-               double var94 = var49.y + (double)this.target.getHeight() * Math.abs(RenderMathUtils.sin((double)var65));
-               Vec3d var100 = new Vec3d(var81, var94, var88);
+               double var94 = var49.y + (double)this.target.getBbHeight() * Math.abs(RenderMathUtils.sin((double)var65));
+               Vec3 var100 = new Vec3(var81, var94, var88);
                Vector3f var102 = new Vector3f(
                      (float)(var49.x - var100.x),
                      (float)(var49.y - var100.y),
                      (float)(var49.z - var100.z)
                   )
                   .normalize();
-               var46.push();
+               var46.pushPose();
                var46.translate(var81 - var48.x, var94 - var48.y, var88 - var48.z);
-               var46.multiply(new Quaternionf().rotationTo(new Vector3f(0.0F, 1.0F, 0.0F), var102));
-               Matrix4f var104 = var46.peek().getPositionMatrix();
+               var46.rotate(new Quaternionf().rotationTo(new Vector3f(0.0F, 1.0F, 0.0F), var102));
+               Matrix4f var104 = var46.last().pose();
                float var106 = 0.06F * var61;
                drawCubeFillTESP(var5.getBuffer(RING_FILL_LAYER), var104, var106, ColorUtils.replAlpha(var45, (int)(var4 * 0.2F * 255.0F)));
-               var46.pop();
+               var46.popPose();
             }
 
             for (byte var66 = 0; var66 < 360; var66 += var58) {
@@ -738,21 +736,21 @@ public class TargetESP extends HudScreenAccessor {
                float var78 = (float)(Math.cos((double)((float)Math.toRadians((double)((float)var66 + var57)))) * (double)var59 * (double)var70);
                double var82 = var49.x + (double)var74;
                double var89 = var49.z + (double)var78;
-               double var95 = var49.y + (double)this.target.getHeight() * Math.abs(RenderMathUtils.sin((double)var66));
-               Vec3d var101 = new Vec3d(var82, var95, var89);
+               double var95 = var49.y + (double)this.target.getBbHeight() * Math.abs(RenderMathUtils.sin((double)var66));
+               Vec3 var101 = new Vec3(var82, var95, var89);
                Vector3f var103 = new Vector3f(
                      (float)(var49.x - var101.x),
                      (float)(var49.y - var101.y),
                      (float)(var49.z - var101.z)
                   )
                   .normalize();
-               var46.push();
+               var46.pushPose();
                var46.translate(var82 - var48.x, var95 - var48.y, var89 - var48.z);
-               var46.multiply(new Quaternionf().rotationTo(new Vector3f(0.0F, 1.0F, 0.0F), var103));
-               Matrix4f var105 = var46.peek().getPositionMatrix();
+               var46.rotate(new Quaternionf().rotationTo(new Vector3f(0.0F, 1.0F, 0.0F), var103));
+               Matrix4f var105 = var46.last().pose();
                float var107 = 0.06F * var61;
                drawCubeOutlineTESP(var5.getBuffer(RING_LINE_LAYER), var105, var107, ColorUtils.replAlpha(var45, (int)(var4 * 255.0F)));
-               var46.pop();
+               var46.popPose();
             }
          }
 
@@ -763,7 +761,7 @@ public class TargetESP extends HudScreenAccessor {
             }
          }
 
-         var5.draw();
+         var5.endBatch();
       }
    }
 
@@ -789,84 +787,84 @@ public class TargetESP extends HudScreenAccessor {
    }
 
    private static void drawCubeFillTESP(VertexConsumer var0, Matrix4f var1, float var2, int var3) {
-      var0.vertex(var1, -var2, var2, -var2).color(var3);
-      var0.vertex(var1, var2, var2, -var2).color(var3);
-      var0.vertex(var1, var2, var2, var2).color(var3);
-      var0.vertex(var1, -var2, var2, var2).color(var3);
-      var0.vertex(var1, -var2, -var2, var2).color(var3);
-      var0.vertex(var1, var2, -var2, var2).color(var3);
-      var0.vertex(var1, var2, -var2, -var2).color(var3);
-      var0.vertex(var1, -var2, -var2, -var2).color(var3);
-      var0.vertex(var1, var2, -var2, -var2).color(var3);
-      var0.vertex(var1, var2, -var2, var2).color(var3);
-      var0.vertex(var1, var2, var2, var2).color(var3);
-      var0.vertex(var1, var2, var2, -var2).color(var3);
-      var0.vertex(var1, -var2, -var2, var2).color(var3);
-      var0.vertex(var1, -var2, -var2, -var2).color(var3);
-      var0.vertex(var1, -var2, var2, -var2).color(var3);
-      var0.vertex(var1, -var2, var2, var2).color(var3);
-      var0.vertex(var1, -var2, -var2, var2).color(var3);
-      var0.vertex(var1, var2, -var2, var2).color(var3);
-      var0.vertex(var1, var2, var2, var2).color(var3);
-      var0.vertex(var1, -var2, var2, var2).color(var3);
-      var0.vertex(var1, var2, -var2, -var2).color(var3);
-      var0.vertex(var1, -var2, -var2, -var2).color(var3);
-      var0.vertex(var1, -var2, var2, -var2).color(var3);
-      var0.vertex(var1, var2, var2, -var2).color(var3);
+      var0.addVertex(var1, -var2, var2, -var2).setColor(var3);
+      var0.addVertex(var1, var2, var2, -var2).setColor(var3);
+      var0.addVertex(var1, var2, var2, var2).setColor(var3);
+      var0.addVertex(var1, -var2, var2, var2).setColor(var3);
+      var0.addVertex(var1, -var2, -var2, var2).setColor(var3);
+      var0.addVertex(var1, var2, -var2, var2).setColor(var3);
+      var0.addVertex(var1, var2, -var2, -var2).setColor(var3);
+      var0.addVertex(var1, -var2, -var2, -var2).setColor(var3);
+      var0.addVertex(var1, var2, -var2, -var2).setColor(var3);
+      var0.addVertex(var1, var2, -var2, var2).setColor(var3);
+      var0.addVertex(var1, var2, var2, var2).setColor(var3);
+      var0.addVertex(var1, var2, var2, -var2).setColor(var3);
+      var0.addVertex(var1, -var2, -var2, var2).setColor(var3);
+      var0.addVertex(var1, -var2, -var2, -var2).setColor(var3);
+      var0.addVertex(var1, -var2, var2, -var2).setColor(var3);
+      var0.addVertex(var1, -var2, var2, var2).setColor(var3);
+      var0.addVertex(var1, -var2, -var2, var2).setColor(var3);
+      var0.addVertex(var1, var2, -var2, var2).setColor(var3);
+      var0.addVertex(var1, var2, var2, var2).setColor(var3);
+      var0.addVertex(var1, -var2, var2, var2).setColor(var3);
+      var0.addVertex(var1, var2, -var2, -var2).setColor(var3);
+      var0.addVertex(var1, -var2, -var2, -var2).setColor(var3);
+      var0.addVertex(var1, -var2, var2, -var2).setColor(var3);
+      var0.addVertex(var1, var2, var2, -var2).setColor(var3);
    }
 
    private static void drawCubeOutlineTESP(VertexConsumer var0, Matrix4f var1, float var2, int var3) {
-      var0.vertex(var1, -var2, -var2, -var2).color(var3);
-      var0.vertex(var1, var2, -var2, -var2).color(var3);
-      var0.vertex(var1, var2, -var2, -var2).color(var3);
-      var0.vertex(var1, var2, -var2, var2).color(var3);
-      var0.vertex(var1, var2, -var2, var2).color(var3);
-      var0.vertex(var1, -var2, -var2, var2).color(var3);
-      var0.vertex(var1, -var2, -var2, var2).color(var3);
-      var0.vertex(var1, -var2, -var2, -var2).color(var3);
-      var0.vertex(var1, -var2, var2, -var2).color(var3);
-      var0.vertex(var1, var2, var2, -var2).color(var3);
-      var0.vertex(var1, var2, var2, -var2).color(var3);
-      var0.vertex(var1, var2, var2, var2).color(var3);
-      var0.vertex(var1, var2, var2, var2).color(var3);
-      var0.vertex(var1, -var2, var2, var2).color(var3);
-      var0.vertex(var1, -var2, var2, var2).color(var3);
-      var0.vertex(var1, -var2, var2, -var2).color(var3);
-      var0.vertex(var1, -var2, -var2, -var2).color(var3);
-      var0.vertex(var1, -var2, var2, -var2).color(var3);
-      var0.vertex(var1, var2, -var2, -var2).color(var3);
-      var0.vertex(var1, var2, var2, -var2).color(var3);
-      var0.vertex(var1, var2, -var2, var2).color(var3);
-      var0.vertex(var1, var2, var2, var2).color(var3);
-      var0.vertex(var1, -var2, -var2, var2).color(var3);
-      var0.vertex(var1, -var2, var2, var2).color(var3);
+      var0.addVertex(var1, -var2, -var2, -var2).setColor(var3);
+      var0.addVertex(var1, var2, -var2, -var2).setColor(var3);
+      var0.addVertex(var1, var2, -var2, -var2).setColor(var3);
+      var0.addVertex(var1, var2, -var2, var2).setColor(var3);
+      var0.addVertex(var1, var2, -var2, var2).setColor(var3);
+      var0.addVertex(var1, -var2, -var2, var2).setColor(var3);
+      var0.addVertex(var1, -var2, -var2, var2).setColor(var3);
+      var0.addVertex(var1, -var2, -var2, -var2).setColor(var3);
+      var0.addVertex(var1, -var2, var2, -var2).setColor(var3);
+      var0.addVertex(var1, var2, var2, -var2).setColor(var3);
+      var0.addVertex(var1, var2, var2, -var2).setColor(var3);
+      var0.addVertex(var1, var2, var2, var2).setColor(var3);
+      var0.addVertex(var1, var2, var2, var2).setColor(var3);
+      var0.addVertex(var1, -var2, var2, var2).setColor(var3);
+      var0.addVertex(var1, -var2, var2, var2).setColor(var3);
+      var0.addVertex(var1, -var2, var2, -var2).setColor(var3);
+      var0.addVertex(var1, -var2, -var2, -var2).setColor(var3);
+      var0.addVertex(var1, -var2, var2, -var2).setColor(var3);
+      var0.addVertex(var1, var2, -var2, -var2).setColor(var3);
+      var0.addVertex(var1, var2, var2, -var2).setColor(var3);
+      var0.addVertex(var1, var2, -var2, var2).setColor(var3);
+      var0.addVertex(var1, var2, var2, var2).setColor(var3);
+      var0.addVertex(var1, -var2, -var2, var2).setColor(var3);
+      var0.addVertex(var1, -var2, var2, var2).setColor(var3);
    }
 
    private static void drawGradientQuad(VertexConsumer var0, Matrix4f var1, int var2, int var3, int var4, int var5, int var6) {
-      var0.vertex(var1, -0.5F, -0.5F, 0.0F)
-         .color(ColorUtils.replAlpha(var2, var6))
-         .texture(0.0F, 1.0F)
-         .overlay(OverlayTexture.DEFAULT_UV)
-         .light(15728880)
-         .normal(0.0F, 0.0F, 1.0F);
-      var0.vertex(var1, 0.5F, -0.5F, 0.0F)
-         .color(ColorUtils.replAlpha(var3, var6))
-         .texture(1.0F, 1.0F)
-         .overlay(OverlayTexture.DEFAULT_UV)
-         .light(15728880)
-         .normal(0.0F, 0.0F, 1.0F);
-      var0.vertex(var1, 0.5F, 0.5F, 0.0F)
-         .color(ColorUtils.replAlpha(var4, var6))
-         .texture(1.0F, 0.0F)
-         .overlay(OverlayTexture.DEFAULT_UV)
-         .light(15728880)
-         .normal(0.0F, 0.0F, 1.0F);
-      var0.vertex(var1, -0.5F, 0.5F, 0.0F)
-         .color(ColorUtils.replAlpha(var5, var6))
-         .texture(0.0F, 0.0F)
-         .overlay(OverlayTexture.DEFAULT_UV)
-         .light(15728880)
-         .normal(0.0F, 0.0F, 1.0F);
+      var0.addVertex(var1, -0.5F, -0.5F, 0.0F)
+         .setColor(ColorUtils.replAlpha(var2, var6))
+         .setUv(0.0F, 1.0F)
+         .setOverlay(OverlayTexture.NO_OVERLAY)
+         .setLight(15728880)
+         .setNormal(0.0F, 0.0F, 1.0F);
+      var0.addVertex(var1, 0.5F, -0.5F, 0.0F)
+         .setColor(ColorUtils.replAlpha(var3, var6))
+         .setUv(1.0F, 1.0F)
+         .setOverlay(OverlayTexture.NO_OVERLAY)
+         .setLight(15728880)
+         .setNormal(0.0F, 0.0F, 1.0F);
+      var0.addVertex(var1, 0.5F, 0.5F, 0.0F)
+         .setColor(ColorUtils.replAlpha(var4, var6))
+         .setUv(1.0F, 0.0F)
+         .setOverlay(OverlayTexture.NO_OVERLAY)
+         .setLight(15728880)
+         .setNormal(0.0F, 0.0F, 1.0F);
+      var0.addVertex(var1, -0.5F, 0.5F, 0.0F)
+         .setColor(ColorUtils.replAlpha(var5, var6))
+         .setUv(0.0F, 0.0F)
+         .setOverlay(OverlayTexture.NO_OVERLAY)
+         .setLight(15728880)
+         .setNormal(0.0F, 0.0F, 1.0F);
    }
 
    @Environment(EnvType.CLIENT)

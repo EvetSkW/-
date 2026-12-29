@@ -2,11 +2,11 @@ package ru.white.manager.rotation;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.util.math.ChunkPos;
-import net.minecraft.world.chunk.ChunkStatus;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 
 @Environment(EnvType.CLIENT)
 public final class CameraTarget {
@@ -24,14 +24,14 @@ public final class CameraTarget {
    }
 
    public static boolean start(Entity var0) {
-      MinecraftClient var1 = MinecraftClient.getInstance();
-      if (var0 == null || var1.player == null || var1.world == null) {
+      Minecraft var1 = Minecraft.getInstance();
+      if (var0 == null || var1.player == null || var1.level == null) {
          return false;
       } else if (var0 != var1.player && !var0.isRemoved()) {
          target = var0;
          var1.setCameraEntity(var0);
-         if (var1.worldRenderer != null) {
-            var1.worldRenderer.scheduleTerrainUpdate();
+         if (var1.levelRenderer != null) {
+            var1.levelExtractor.allChanged();
          }
 
          return true;
@@ -41,24 +41,24 @@ public final class CameraTarget {
    }
 
    public static boolean isTerrainLoaded(Entity var0) {
-      MinecraftClient var1 = MinecraftClient.getInstance();
-      if (var0 != null && var1.world != null) {
-         ChunkPos var2 = var0.getChunkPos();
-         return var1.world.getChunkManager().getChunk(var2.x, var2.z, ChunkStatus.FULL, false) != null;
+      Minecraft var1 = Minecraft.getInstance();
+      if (var0 != null && var1.level != null) {
+         ChunkPos var2 = var0.chunkPosition();
+         return var1.level.getChunkSource().getChunk(var2.x(), var2.z(), ChunkStatus.FULL, false) != null;
       } else {
          return false;
       }
    }
 
    public static int loadedChunksAround(Entity var0, int var1) {
-      MinecraftClient var2 = MinecraftClient.getInstance();
-      if (var0 != null && var2.world != null) {
-         ChunkPos var3 = var0.getChunkPos();
+      Minecraft var2 = Minecraft.getInstance();
+      if (var0 != null && var2.level != null) {
+         ChunkPos var3 = var0.chunkPosition();
          int var4 = 0;
 
          for (int var5 = -var1; var5 <= var1; var5++) {
             for (int var6 = -var1; var6 <= var1; var6++) {
-               if (var2.world.getChunkManager().getChunk(var3.x + var5, var3.z + var6, ChunkStatus.FULL, false) != null) {
+               if (var2.level.getChunkSource().getChunk(var3.x() + var5, var3.z() + var6, ChunkStatus.FULL, false) != null) {
                   var4++;
                }
             }
@@ -76,7 +76,7 @@ public final class CameraTarget {
    }
 
    public static void stop() {
-      MinecraftClient var0 = MinecraftClient.getInstance();
+      Minecraft var0 = Minecraft.getInstance();
       target = null;
       if (var0.player != null) {
          var0.setCameraEntity(var0.player);
@@ -91,9 +91,9 @@ public final class CameraTarget {
       if (target == null) {
          return false;
       } else {
-         MinecraftClient var0 = MinecraftClient.getInstance();
+         Minecraft var0 = Minecraft.getInstance();
          label30:
-         if (var0.player != null && var0.world != null && !target.isRemoved() && target.getEntityWorld() == var0.world) {
+         if (var0.player != null && var0.level != null && !target.isRemoved() && target.level() == var0.level) {
             if (target instanceof LivingEntity var1 && !var1.isAlive()) {
                break label30;
             }

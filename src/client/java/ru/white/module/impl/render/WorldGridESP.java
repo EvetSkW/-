@@ -1,5 +1,6 @@
 package ru.white.module.impl.render;
 
+import ru.white.utils.render.StagedImmediateRenderer;
 import ru.white.manager.event_impl.WorldRenderEvent;
 import ru.white.manager.events.orbit.PriorityAnnotation;
 import ru.white.module.api.Module;
@@ -13,28 +14,25 @@ import ru.white.utils.animation.Animator;
 import ru.white.utils.animation.EasingFunctions;
 import ru.white.utils.math.ColorUtils;
 
-import com.mojang.blaze3d.pipeline.BlendFunction;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.pipeline.RenderPipeline.Snippet;
-import com.mojang.blaze3d.platform.DepthTestFunction;
-import com.mojang.blaze3d.vertex.VertexFormat.DrawMode;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline.Snippet;
+import com.mojang.renderpearl.api.pipeline.CompareOp;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import java.util.function.Function;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.RenderSetup;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.render.VertexConsumerProvider.Immediate;
-import net.minecraft.client.util.BufferAllocator;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Camera;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.rendertype.RenderSetup;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Util;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -67,35 +65,35 @@ public class WorldGridESP extends Module {
    private int prevOz;
    private boolean firstFrame = true;
    private static final int CELL = 12;
-   private final BufferAllocator allocator = new BufferAllocator(262144);
+   private final StagedImmediateRenderer allocator = new StagedImmediateRenderer(262144);
    public static final RenderPipeline ROMB_ESP_PIPELINE = RenderPipelines.register(
-      RenderPipeline.builder(new Snippet[]{RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET})
+      ru.white.utils.render.RenderPipelineFactory.builder(new Snippet[]{ru.white.utils.render.RenderPipelineFactory.MATRICES_PROJECTION_SNIPPET})
          .withLocation("pipeline/wtex")
          .withVertexShader("core/position_tex_color")
          .withFragmentShader("core/position_tex_color")
          .withSampler("Sampler0")
          .withBlend(BlendFunction.LIGHTNING)
-         .withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST)
+         .withDepthTestFunction(CompareOp.GREATER_THAN_OR_EQUAL)
          .withCull(false)
-         .withVertexFormat(VertexFormats.POSITION_TEXTURE_COLOR, DrawMode.QUADS)
+         .withVertexFormat(DefaultVertexFormat.POSITION_TEX_COLOR, PrimitiveTopology.QUADS)
          .build()
    );
-   public static final Function<Identifier, RenderLayer> ROMB_ESP = Util.memoize(var0 -> {
-      RenderSetup var1 = RenderSetup.builder(ROMB_ESP_PIPELINE).texture("Sampler0", var0).translucent().expectedBufferSize(1536).build();
-      return RenderLayer.of("wtex", var1);
+   public static final Function<Identifier, RenderType> ROMB_ESP = Util.memoize(var0 -> {
+      RenderSetup var1 = RenderSetup.builder(ROMB_ESP_PIPELINE).withTexture("Sampler0", var0).sortOnUpload().createRenderSetup();
+      return RenderType.create("wtex", var1);
    });
    private static final RenderPipeline LINE_PIPELINE = RenderPipelines.register(
-      RenderPipeline.builder(new Snippet[]{RenderPipelines.POSITION_COLOR_SNIPPET})
-         .withLocation(Identifier.of("client", "world_cubes_grid"))
-         .withVertexFormat(VertexFormats.POSITION_COLOR, DrawMode.DEBUG_LINES)
+      ru.white.utils.render.RenderPipelineFactory.builder(new Snippet[]{ru.white.utils.render.RenderPipelineFactory.DEBUG_FILLED_SNIPPET})
+         .withLocation(Identifier.fromNamespaceAndPath("client", "world_cubes_grid"))
+         .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, PrimitiveTopology.DEBUG_LINES)
          .withCull(false)
-         .withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST)
+         .withDepthTestFunction(CompareOp.GREATER_THAN_OR_EQUAL)
          .withDepthWrite(false)
          .withBlend(BlendFunction.LIGHTNING)
          .build()
    );
-   private static final RenderLayer LINE_LAYER = RenderLayer.of(
-      "world_cubes_lines", RenderSetup.builder(LINE_PIPELINE).expectedBufferSize(16384).build()
+   private static final RenderType LINE_LAYER = RenderType.create(
+      "world_cubes_lines", RenderSetup.builder(LINE_PIPELINE).createRenderSetup()
    );
 
    public int getColor() {
@@ -109,7 +107,7 @@ public class WorldGridESP extends Module {
 
    @PriorityAnnotation
    public void onRender3D(WorldRenderEvent var1) {
-      if (mc.player != null && mc.world != null) {
+      if (mc.player != null && mc.level != null) {
          int var2 = snapDown(mc.player.getX());
          int var3 = snapDown(mc.player.getY());
          int var4 = snapDown(mc.player.getZ());
@@ -142,10 +140,10 @@ public class WorldGridESP extends Module {
          float var10 = this.lineAlphaS.getValue() * 255.0F;
          int var11 = this.range.getValue().intValue();
          int var12 = this.vRange.getValue().intValue();
-         Vec3d var13 = mc.gameRenderer.getCamera().getCameraPos();
-         MatrixStack var14 = var1.getMatrixStack();
-         Matrix4f var15 = var14.peek().getPositionMatrix();
-         Immediate var16 = VertexConsumerProvider.immediate(this.allocator);
+         Vec3 var13 = mc.gameRenderer.mainCamera().position();
+         PoseStack var14 = var1.getMatrixStack();
+         Matrix4f var15 = var14.last().pose();
+         StagedImmediateRenderer var16 = this.allocator;
          VertexConsumer var17 = var16.getBuffer(LINE_LAYER);
          if (var5 < 0.999F) {
             int var18 = (int)(var10 * (1.0F - var5));
@@ -193,12 +191,12 @@ public class WorldGridESP extends Module {
             );
          }
 
-         var16.draw();
+         var16.endBatch();
       }
    }
 
    private void drawLines(
-      VertexConsumer var1, Matrix4f var2, Vec3d var3, int var4, int var5, int var6, int var7, int var8, int var9, int var10, int var11, int var12
+      VertexConsumer var1, Matrix4f var2, Vec3 var3, int var4, int var5, int var6, int var7, int var8, int var9, int var10, int var11, int var12
    ) {
       if (var10 > 0) {
          int var13 = var4 - var11 * 12;
@@ -212,8 +210,8 @@ public class WorldGridESP extends Module {
             for (int var20 = var15; var20 <= var16; var20 += 12) {
                float var21 = (float)((double)var19 - var3.x);
                float var22 = (float)((double)var20 - var3.z);
-               var1.vertex(var2, var21, (float)((double)var17 - var3.y), var22).color(var7, var8, var9, var10);
-               var1.vertex(var2, var21, (float)((double)var18 - var3.y), var22).color(var7, var8, var9, var10);
+               var1.addVertex(var2, var21, (float)((double)var17 - var3.y), var22).setColor(var7, var8, var9, var10);
+               var1.addVertex(var2, var21, (float)((double)var18 - var3.y), var22).setColor(var7, var8, var9, var10);
             }
          }
 
@@ -222,8 +220,8 @@ public class WorldGridESP extends Module {
 
             for (int var27 = var15; var27 <= var16; var27 += 12) {
                float var29 = (float)((double)var27 - var3.z);
-               var1.vertex(var2, (float)((double)var13 - var3.x), var25, var29).color(var7, var8, var9, var10);
-               var1.vertex(var2, (float)((double)var14 - var3.x), var25, var29).color(var7, var8, var9, var10);
+               var1.addVertex(var2, (float)((double)var13 - var3.x), var25, var29).setColor(var7, var8, var9, var10);
+               var1.addVertex(var2, (float)((double)var14 - var3.x), var25, var29).setColor(var7, var8, var9, var10);
             }
          }
 
@@ -232,18 +230,18 @@ public class WorldGridESP extends Module {
 
             for (int var28 = var13; var28 <= var14; var28 += 12) {
                float var30 = (float)((double)var28 - var3.x);
-               var1.vertex(var2, var30, var26, (float)((double)var15 - var3.z)).color(var7, var8, var9, var10);
-               var1.vertex(var2, var30, var26, (float)((double)var16 - var3.z)).color(var7, var8, var9, var10);
+               var1.addVertex(var2, var30, var26, (float)((double)var15 - var3.z)).setColor(var7, var8, var9, var10);
+               var1.addVertex(var2, var30, var26, (float)((double)var16 - var3.z)).setColor(var7, var8, var9, var10);
             }
          }
       }
    }
 
    private void drawGlows(
-      Immediate var1,
-      RenderLayer var2,
+      StagedImmediateRenderer var1,
+      RenderType var2,
       Matrix4f var3,
-      Vec3d var4,
+      Vec3 var4,
       int var5,
       int var6,
       int var7,
@@ -262,14 +260,14 @@ public class WorldGridESP extends Module {
          int var18 = var7 + var13 * 12;
          int var19 = var6 - (var14 - 1) * 12;
          int var20 = var6 + var14 * 12;
-         Camera var21 = mc.gameRenderer.getCamera();
-         Quaternionf var22 = var21.getRotation();
+         Camera var21 = mc.gameRenderer.mainCamera();
+         Quaternionf var22 = var21.rotation();
          Vector3f var23 = new Vector3f(-var12, -var12, 0.0F).rotate(var22);
          Vector3f var24 = new Vector3f(var12, -var12, 0.0F).rotate(var22);
          Vector3f var25 = new Vector3f(var12, var12, 0.0F).rotate(var22);
          Vector3f var26 = new Vector3f(-var12, var12, 0.0F).rotate(var22);
-         float var27 = (float)Math.toRadians((double)var21.getYaw());
-         float var28 = (float)Math.toRadians((double)var21.getPitch());
+         float var27 = (float)Math.toRadians((double)var21.yRot());
+         float var28 = (float)Math.toRadians((double)var21.xRot());
          float var29 = (float)Math.cos((double)var28);
          float var30 = (float)(-Math.sin((double)var27) * (double)var29);
          float var31 = (float)(-Math.sin((double)var28));
@@ -283,30 +281,30 @@ public class WorldGridESP extends Module {
                   float var38 = (float)((double)var35 - var4.y);
                   float var39 = (float)((double)var36 - var4.z);
                   if (!(var37 * var30 + var38 * var31 + var39 * var32 < -var12 * 2.0F)) {
-                     var33.vertex(var3, var37 + var23.x, var38 + var23.y, var39 + var23.z)
-                        .color(var8, var9, var10, var11)
-                        .texture(0.0F, 1.0F)
-                        .overlay(OverlayTexture.DEFAULT_UV)
-                        .light(15728880)
-                        .normal(0.0F, 0.0F, 1.0F);
-                     var33.vertex(var3, var37 + var24.x, var38 + var24.y, var39 + var24.z)
-                        .color(var8, var9, var10, var11)
-                        .texture(1.0F, 1.0F)
-                        .overlay(OverlayTexture.DEFAULT_UV)
-                        .light(15728880)
-                        .normal(0.0F, 0.0F, 1.0F);
-                     var33.vertex(var3, var37 + var25.x, var38 + var25.y, var39 + var25.z)
-                        .color(var8, var9, var10, var11)
-                        .texture(1.0F, 0.0F)
-                        .overlay(OverlayTexture.DEFAULT_UV)
-                        .light(15728880)
-                        .normal(0.0F, 0.0F, 1.0F);
-                     var33.vertex(var3, var37 + var26.x, var38 + var26.y, var39 + var26.z)
-                        .color(var8, var9, var10, var11)
-                        .texture(0.0F, 0.0F)
-                        .overlay(OverlayTexture.DEFAULT_UV)
-                        .light(15728880)
-                        .normal(0.0F, 0.0F, 1.0F);
+                     var33.addVertex(var3, var37 + var23.x, var38 + var23.y, var39 + var23.z)
+                        .setColor(var8, var9, var10, var11)
+                        .setUv(0.0F, 1.0F)
+                        .setOverlay(OverlayTexture.NO_OVERLAY)
+                        .setLight(15728880)
+                        .setNormal(0.0F, 0.0F, 1.0F);
+                     var33.addVertex(var3, var37 + var24.x, var38 + var24.y, var39 + var24.z)
+                        .setColor(var8, var9, var10, var11)
+                        .setUv(1.0F, 1.0F)
+                        .setOverlay(OverlayTexture.NO_OVERLAY)
+                        .setLight(15728880)
+                        .setNormal(0.0F, 0.0F, 1.0F);
+                     var33.addVertex(var3, var37 + var25.x, var38 + var25.y, var39 + var25.z)
+                        .setColor(var8, var9, var10, var11)
+                        .setUv(1.0F, 0.0F)
+                        .setOverlay(OverlayTexture.NO_OVERLAY)
+                        .setLight(15728880)
+                        .setNormal(0.0F, 0.0F, 1.0F);
+                     var33.addVertex(var3, var37 + var26.x, var38 + var26.y, var39 + var26.z)
+                        .setColor(var8, var9, var10, var11)
+                        .setUv(0.0F, 0.0F)
+                        .setOverlay(OverlayTexture.NO_OVERLAY)
+                        .setLight(15728880)
+                        .setNormal(0.0F, 0.0F, 1.0F);
                   }
                }
             }

@@ -10,9 +10,9 @@ import java.util.function.DoubleUnaryOperator;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
 
 @Environment(EnvType.CLIENT)
 public class FunTimeRotation implements AttackAuraListener {
@@ -104,19 +104,19 @@ public class FunTimeRotation implements AttackAuraListener {
          this.lastPitchSpeed = SPEED_PRESETS[this.currentSpeedPreset].pitchSpeed();
       }
 
-      Vec3d targetPoint = this.resolveTargetPoint(target);
-      Vec3d eyePos = mc.player.getEyePos();
-      Vec3d diff = targetPoint.subtract(eyePos);
+      Vec3 targetPoint = this.resolveTargetPoint(target);
+      Vec3 eyePos = mc.player.getEyePosition();
+      Vec3 diff = targetPoint.subtract(eyePos);
       double distance = diff.length();
 
       if (distance < 1.0E-6) {
          return;
       }
 
-      diff = diff.multiply(1.0 / distance);
+      diff = diff.scale(1.0 / distance);
 
       float targetYaw = (float)Math.toDegrees(Math.atan2(-diff.x, diff.z));
-      float targetPitch = MathHelper.clamp(
+      float targetPitch = Mth.clamp(
               (float)(-Math.toDegrees(Math.atan2(diff.y, Math.hypot(diff.x, diff.z)))), -90.0F, 90.0F
       );
 
@@ -142,7 +142,7 @@ public class FunTimeRotation implements AttackAuraListener {
       JitterPreset nextJitter = JITTER_PRESETS[this.nextJitterPreset];
 
       float jitterProgress = 1.0F - (float)(this.nextJitterSwitch - now) / (float)this.jitterSwitchTime;
-      jitterProgress = MathHelper.clamp(jitterProgress, 0.0F, 1.0F);
+      jitterProgress = Mth.clamp(jitterProgress, 0.0F, 1.0F);
       jitterProgress = smoothStep(jitterProgress);
       jitterProgress = smoothStep(jitterProgress);
 
@@ -166,7 +166,7 @@ public class FunTimeRotation implements AttackAuraListener {
       SpeedPreset nextSpeed = SPEED_PRESETS[this.nextSpeedPreset];
 
       float speedProgress = 1.0F - (float)(this.nextSpeedSwitch - now) / (float)this.speedSwitchTime;
-      speedProgress = MathHelper.clamp(speedProgress, 0.0F, 1.0F);
+      speedProgress = Mth.clamp(speedProgress, 0.0F, 1.0F);
       speedProgress = smoothStep(speedProgress);
       speedProgress = smoothStep(speedProgress);
 
@@ -179,8 +179,8 @@ public class FunTimeRotation implements AttackAuraListener {
       float yawSpeed = Math.max(0.1F, this.lastYawSpeed + randomLerp(-2.5F, 2.5F));
       float pitchSpeed = Math.max(0.1F, this.lastPitchSpeed + randomLerp(-1.0F, 1.0F));
 
-      float finalYaw = MathHelper.wrapDegrees(this.lastYaw + yawJitter);
-      float finalPitch = MathHelper.clamp(this.lastPitch + pitchJitter, -90.0F, 90.0F);
+      float finalYaw = Mth.wrapDegrees(this.lastYaw + yawJitter);
+      float finalPitch = Mth.clamp(this.lastPitch + pitchJitter, -90.0F, 90.0F);
 
       float yawSpeedLimit = randomLerp(10.124812F, 20.412842F);
       float pitchSpeedLimit = randomLerp(10.124812F, 20.412842F);
@@ -198,8 +198,8 @@ public class FunTimeRotation implements AttackAuraListener {
    }
 
    // MultipointUtils.getClosestPoint(var1) + фоллбэк на getBoundingBox().getCenter()
-   private Vec3d resolveTargetPoint(LivingEntity entity) {
-      Vec3d point = RaycastUtils.getBestVector3dOnEntityBox(entity.getBoundingBox(), false);
+   private Vec3 resolveTargetPoint(LivingEntity entity) {
+      Vec3 point = RaycastUtils.getBestVector3dOnEntityBox(entity.getBoundingBox(), false);
       return point != null ? point : entity.getBoundingBox().getCenter();
    }
 
@@ -226,11 +226,11 @@ public class FunTimeRotation implements AttackAuraListener {
    }
 
    private static float lerp(float progress, float start, float end) {
-      return start + (end - start) * MathHelper.clamp(progress, 0.0F, 1.0F);
+      return start + (end - start) * Mth.clamp(progress, 0.0F, 1.0F);
    }
 
    private static float smoothStep(float value) {
-      float clamped = MathHelper.clamp(value, 0.0F, 1.0F);
+      float clamped = Mth.clamp(value, 0.0F, 1.0F);
       return clamped * clamped * (3.0F - 2.0F * clamped);
    }
 

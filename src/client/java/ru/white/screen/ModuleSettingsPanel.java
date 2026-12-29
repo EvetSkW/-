@@ -26,7 +26,7 @@ import java.util.ArrayList;
 import java.util.List;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.Mth;
 
 @Environment(EnvType.CLIENT)
 public final class ModuleSettingsPanel {
@@ -309,7 +309,7 @@ public final class ModuleSettingsPanel {
                ColorUtils.replAlpha(ColorUtils.client(), var7 * (0.6F + 0.4F * var42))
             );
             float var52 = var6.width() - 12.0F;
-            float var54 = MathHelper.clamp((var37.getValue() - var37.min) / (var37.max - var37.min), 0.0F, 1.0F);
+            float var54 = Mth.clamp((var37.getValue() - var37.min) / (var37.max - var37.min), 0.0F, 1.0F);
             float var56 = var1.smooth(var4 + ":pc", var54);
             DrawUtils.Shape.rect(
                var6.x() + 6.0F, var6.y() + 13.0F, var52, 2.5F, ColorUtils.getColor(0, var7 * 0.15F), 1.25F
@@ -588,8 +588,8 @@ public final class ModuleSettingsPanel {
    private void applySlider(FloatSetting var1, Rect var2, float var3) {
       float var4 = var2.x() + 6.0F;
       float var5 = Math.max(1.0F, var2.width() - 12.0F);
-      float var6 = MathHelper.clamp((var3 - var4) / var5, 0.0F, 1.0F);
-      var1.set(MathHelper.clamp(RenderMathUtils.round(var1.min + (var1.max - var1.min) * var6, var1.increment), var1.min, var1.max));
+      float var6 = Mth.clamp((var3 - var4) / var5, 0.0F, 1.0F);
+      var1.set(Mth.clamp(RenderMathUtils.round(var1.min + (var1.max - var1.min) * var6, var1.increment), var1.min, var1.max));
    }
 
    private void applyColorDrag(float var1) {

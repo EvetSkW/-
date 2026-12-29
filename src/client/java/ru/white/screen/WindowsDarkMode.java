@@ -10,14 +10,15 @@ import com.sun.jna.platform.win32.WinDef.HWND;
 import com.sun.jna.win32.StdCallLibrary;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import org.lwjgl.glfw.GLFWNativeWin32;
+import org.lwjgl.sdl.SDLProperties;
+import org.lwjgl.sdl.SDLVideo;
 
 @Environment(EnvType.CLIENT)
 public class WindowsDarkMode {
    public static void enableImmersiveDarkMode(long var0) {
       if (Platform.isWindows()) {
          try {
-            long var2 = GLFWNativeWin32.glfwGetWin32Window(var0);
+            long var2 = SDLProperties.SDL_GetPointerProperty(SDLVideo.SDL_GetWindowProperties(var0), SDLVideo.SDL_PROP_WINDOW_WIN32_HWND_POINTER, 0L);
             HWND var4 = new HWND(new Pointer(var2));
             byte var5 = 20;
             Memory var6 = new Memory(4L);

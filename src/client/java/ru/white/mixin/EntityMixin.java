@@ -5,10 +5,10 @@ import ru.white.MoluchClient;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -28,7 +28,7 @@ public class EntityMixin implements MinecraftAccessor {
       method = {"move"},
       at = {@At(
          value = "INVOKE",
-         target = "Lnet/minecraft/entity/Entity;isLogicalSideForUpdatingMovement()Z",
+         target = "Lnet/minecraft/world/entity/Entity;isLocalInstanceAuthoritative()Z",
          ordinal = 1
       )}
    )
@@ -37,18 +37,18 @@ public class EntityMixin implements MinecraftAccessor {
    }
 
    @Inject(
-      method = {"getTargetingMargin"},
+      method = {"getPickRadius"},
       at = {@At("RETURN")},
       cancellable = true
    )
    private void client$getTargetingMargin(CallbackInfoReturnable<Float> var1) {
        Entity var2 = ((Entity)(Object)this);
-       if (var2 instanceof PlayerEntity) {
+       if (var2 instanceof Player) {
          if (HitBoxesModule.get().isEnabled()) {
-            if (var2 instanceof PlayerEntity var3
+            if (var2 instanceof Player var3
                && (
                   MoluchClient.get().friendManager().isFriend(var3.getName().getString())
-                     || MoluchClient.get().friendManager().isFriend(var3.getNameForScoreboard())
+                     || MoluchClient.get().friendManager().isFriend(var3.getScoreboardName())
                )) {
                return;
             }
@@ -61,7 +61,7 @@ public class EntityMixin implements MinecraftAccessor {
    }
 
    @Inject(
-      method = {"isGlowing"},
+      method = {"isCurrentlyGlowing"},
       at = {@At("RETURN")},
       cancellable = true
    )
@@ -79,7 +79,7 @@ public class EntityMixin implements MinecraftAccessor {
    }
 
    @Inject(
-      method = {"getTeamColorValue"},
+      method = {"getTeamColor"},
       at = {@At("HEAD")},
       cancellable = true,
       require = 0
@@ -88,9 +88,9 @@ public class EntityMixin implements MinecraftAccessor {
       ShaderESP var2 = ShaderESP.getInstance();
       if (var2 != null && var2.isEnabled()) {
           Entity var3 = ((Entity)(Object)this);
-          if (var3 instanceof PlayerEntity var4) {
+          if (var3 instanceof Player var4) {
             if (MoluchClient.get().friendManager().isFriend(var4.getName().getString())
-               || MoluchClient.get().friendManager().isFriend(var4.getNameForScoreboard())) {
+               || MoluchClient.get().friendManager().isFriend(var4.getScoreboardName())) {
                var1.setReturnValue(5635925);
             }
          }
@@ -98,18 +98,18 @@ public class EntityMixin implements MinecraftAccessor {
    }
 
    @Inject(
-      method = {"pushAwayFrom"},
+      method = {"push(Lnet/minecraft/world/entity/Entity;)V"},
       at = {@At("HEAD")},
       cancellable = true
    )
    private void onPushAwayFrom(Entity var1, CallbackInfo var2) {
        Entity var3 = ((Entity)(Object)this);
-       if (var3 instanceof ClientPlayerEntity) {
+       if (var3 instanceof LocalPlayer) {
          NoPushModule var4 = NoPushModule.get();
          if (var4 != null && var4.isEnabled()) {
-            if (var1 instanceof PlayerEntity && var4.entity.getValue()) {
+            if (var1 instanceof Player && var4.entity.getValue()) {
                var2.cancel();
-            } else if (var1 instanceof LivingEntity && !(var1 instanceof PlayerEntity) && var4.entity.getValue()) {
+            } else if (var1 instanceof LivingEntity && !(var1 instanceof Player) && var4.entity.getValue()) {
                var2.cancel();
             }
          }

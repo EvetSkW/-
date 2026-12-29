@@ -16,7 +16,7 @@ import net.fabricmc.api.Environment;
 @Environment(value=EnvType.CLIENT)
 public final class MediaHub {
     private static final Object NATIVE_LOCK = new Object();
-    private static volatile MoluchClient current;
+    private static volatile ru.white.utils.math.MediaHub.MoluchClient current;
     private static ScheduledExecutorService scheduler;
     private static String lastArtworkKey;
     private static byte[] lastArtwork;
@@ -35,7 +35,7 @@ public final class MediaHub {
         }
     }
 
-    public static MoluchClient current() {
+    public static ru.white.utils.math.MediaHub.MoluchClient current() {
         MediaHub.ensure();
         return current;
     }
@@ -102,7 +102,7 @@ public final class MediaHub {
                 lastArtworkKey = string3;
                 lastArtwork = mediaInfo.getArtworkPng() != null ? mediaInfo.getArtworkPng() : new byte[]{};
             }
-            current = new MoluchClient(iMediaSession, iMediaSession.getOwner(), string, string2, lastArtwork, Math.max(0L, l), Math.max(0L, l2), Math.max(0L, l3), Math.max(0L, l4), mediaInfo.getPlaying(), System.currentTimeMillis());
+            current = new ru.white.utils.math.MediaHub.MoluchClient(iMediaSession, iMediaSession.getOwner(), string, string2, lastArtwork, Math.max(0L, l), Math.max(0L, l2), Math.max(0L, l3), Math.max(0L, l4), mediaInfo.getPlaying(), System.currentTimeMillis());
         }
         catch (Throwable throwable) {
             current = null;

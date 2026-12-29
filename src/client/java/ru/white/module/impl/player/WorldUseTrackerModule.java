@@ -20,8 +20,8 @@ import ru.white.utils.render.font.FontRegistry;
 import java.util.ArrayList;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.world.entity.player.Player;
 
 @ModuleInfoAnnotation(
    name = "Use World Tracker",
@@ -76,12 +76,12 @@ public class WorldUseTrackerModule extends Module {
       PotionUsageTracker.debug = this.debug.getValue();
    }
 
-   public void render(DrawContext var1, PlayerEntity var2, float var3, float var4) {
+   public void render(GuiGraphicsExtractor var1, Player var2, float var3, float var4) {
       if (this.isEnabled()) {
          ArrayList<PotionUsageTracker.iiliilliliilliliilliliillilliililliililiililli> var5 = new ArrayList<>();
 
          for (PotionUsageTracker.iiliilliliilliliilliliillilliililliililiililli var7 : PotionUsageTracker.of(
-               var2.getUuid()
+               var2.getUUID()
             )
             .keySet()) {
             if (this.items.getValue(var7.label)) {
@@ -97,7 +97,7 @@ public class WorldUseTrackerModule extends Module {
 
             for (PotionUsageTracker.iiliilliliilliliilliliillilliililliililiililli var11 : var5) {
                String var12 = this.names.getValue() ? var11.label + " " : "";
-               String var13 = PotionUsageTracker.format(PotionUsageTracker.remaining(var2.getUuid(), var11));
+               String var13 = PotionUsageTracker.format(PotionUsageTracker.remaining(var2.getUUID(), var11));
                var18.add(var12);
                var8.add(var13);
                var9 += var17.getWidth(var12, 6.0F) + var17.getWidth(var13, 6.0F) + 4.0F;

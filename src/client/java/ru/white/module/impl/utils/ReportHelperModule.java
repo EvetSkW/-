@@ -8,7 +8,7 @@ import ru.white.module.api.ModuleRegistry;
 import java.util.Collection;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.entity.Entity;
+import net.minecraft.world.entity.Entity;
 
 /**
  * Report Helper удалён.

@@ -6,6 +6,9 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -14,12 +17,9 @@ import java.util.List;
 import java.util.Map;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.RotationAxis;
+import net.minecraft.client.Minecraft;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.Mth;
 import org.joml.Matrix4f;
 
 @Environment(EnvType.CLIENT)
@@ -35,7 +35,7 @@ public final class BedrockModel {
       this.resource = var1;
    }
 
-   public void render(MatrixStack var1, VertexConsumer var2, float var3, float var4, float var5, boolean var6) {
+   public void render(PoseStack var1, VertexConsumer var2, float var3, float var4, float var5, boolean var6) {
       this.load();
       float var7 = var3 * 0.08F;
       float var8 = var4 * 0.75F;
@@ -48,12 +48,12 @@ public final class BedrockModel {
    private void load() {
       if (!this.loaded) {
          this.loaded = true;
-         MinecraftClient.getInstance()
+         Minecraft.getInstance()
             .getResourceManager()
             .getResource(this.resource)
             .ifPresent(
                var1 -> {
-                  try (InputStreamReader var2 = new InputStreamReader(var1.getInputStream(), StandardCharsets.UTF_8)) {
+                  try (InputStreamReader var2 = new InputStreamReader(var1.open(), StandardCharsets.UTF_8)) {
                      JsonObject var3 = JsonParser.parseReader(var2).getAsJsonObject().getAsJsonArray("minecraft:geometry").get(0).getAsJsonObject();
                      JsonObject var4 = var3.getAsJsonObject("description");
                      this.textureWidth = var4.get("texture_width").getAsFloat();
@@ -97,7 +97,7 @@ public final class BedrockModel {
 
    private void renderBone(
       BedrockModel.MoluchClient var1,
-      MatrixStack var2,
+      PoseStack var2,
       VertexConsumer var3,
       float var4,
       float var5,
@@ -105,7 +105,7 @@ public final class BedrockModel {
       boolean var7
    ) {
       if (!hidden(var1.name)) {
-         var2.push();
+         var2.pushPose();
          float[] var8 = this.animation(var1.name, var4, var5, var6, var7);
          var2.translate(var8[0] / 16.0F, var8[1] / 16.0F, var8[2] / 16.0F);
          transform(var2, var1.pivot, new float[]{var1.rotation[0] + var8[3], var1.rotation[1] + var8[4], var1.rotation[2] + var8[5]});
@@ -118,32 +118,32 @@ public final class BedrockModel {
             this.renderBone(var12, var2, var3, var4, var5, var6, var7);
          }
 
-         var2.pop();
+         var2.popPose();
       }
    }
 
    private float[] animation(String var1, float var2, float var3, float var4, boolean var5) {
-      float var6 = MathHelper.sin((double)(var2 * 2.0F));
-      float var7 = MathHelper.sin((double)var3);
+      float var6 = Mth.sin((double)(var2 * 2.0F));
+      float var7 = Mth.sin((double)var3);
       boolean var8 = var4 < 0.05F && !var5;
       String var9 = this.resource.getPath();
       if (var9.contains("frog")) {
-         float var10 = var5 ? Math.max(0.0F, MathHelper.sin((double)(var2 * 3.0F))) * 0.9F : 0.0F;
-         float var11 = var8 ? Math.max(0.0F, MathHelper.sin((double)(var2 * 0.7F))) * 0.5F : 0.0F;
-         float var12 = var8 ? MathHelper.sin((double)(var2 * 0.45F)) * 6.0F : 0.0F;
+         float var10 = var5 ? Math.max(0.0F, Mth.sin((double)(var2 * 3.0F))) * 0.9F : 0.0F;
+         float var11 = var8 ? Math.max(0.0F, Mth.sin((double)(var2 * 0.7F))) * 0.5F : 0.0F;
+         float var12 = var8 ? Mth.sin((double)(var2 * 0.45F)) * 6.0F : 0.0F;
          if (var1.equals("body")) {
             return new float[]{0.0F, -var10 - var6 * 0.08F - var11, 0.0F, 0.0F, var12, var6 * 0.8F};
          }
 
          if (var1.equals("left_arm")) {
             return new float[]{
-               0.0F, 0.0F, 0.0F, 0.0F, 0.0F, -5.0F - var7 * var4 * 12.0F - (var8 ? MathHelper.sin((double)(var2 * 1.3F)) * 2.0F : 0.0F)
+               0.0F, 0.0F, 0.0F, 0.0F, 0.0F, -5.0F - var7 * var4 * 12.0F - (var8 ? Mth.sin((double)(var2 * 1.3F)) * 2.0F : 0.0F)
             };
          }
 
          if (var1.equals("right_arm")) {
             return new float[]{
-               0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 5.0F + var7 * var4 * 12.0F + (var8 ? MathHelper.sin((double)(var2 * 1.3F)) * 2.0F : 0.0F)
+               0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 5.0F + var7 * var4 * 12.0F + (var8 ? Mth.sin((double)(var2 * 1.3F)) * 2.0F : 0.0F)
             };
          }
 
@@ -155,26 +155,26 @@ public final class BedrockModel {
             return new float[]{0.0F, 0.0F, 0.0F, -var7 * var4 * 22.0F, 0.0F, 0.0F};
          }
       } else if (var9.contains("robot")) {
-         float var15 = var8 ? (MathHelper.sin((double)(var2 * 1.2F)) + 1.0F) * 0.75F : Math.abs(var7) * var4 * 1.4F;
+         float var15 = var8 ? (Mth.sin((double)(var2 * 1.2F)) + 1.0F) * 0.75F : Math.abs(var7) * var4 * 1.4F;
          if (var1.equals("body")) {
             return new float[]{
                0.0F,
                var15,
                0.0F,
-               var8 ? MathHelper.sin((double)(var2 * 0.55F)) * 4.0F : var7 * var4 * 6.0F,
+               var8 ? Mth.sin((double)(var2 * 0.55F)) * 4.0F : var7 * var4 * 6.0F,
                0.0F,
-               var8 ? MathHelper.sin((double)(var2 * 0.4F)) * 5.0F : var6 * 3.0F
+               var8 ? Mth.sin((double)(var2 * 0.4F)) * 5.0F : var6 * 3.0F
             };
          }
       } else if (var9.contains("owl")) {
-         float var16 = var5 ? MathHelper.sin((double)(var2 * 5.0F)) * (18.0F + var4 * 10.0F) : 0.0F;
+         float var16 = var5 ? Mth.sin((double)(var2 * 5.0F)) * (18.0F + var4 * 10.0F) : 0.0F;
          boolean var17 = var4 > 0.05F;
-         float var18 = var8 ? (float)Math.pow((double)Math.max(0.0F, MathHelper.sin((double)(var2 * 0.8F))), 16.0) * 14.0F : 0.0F;
-         float var13 = var8 ? MathHelper.sin((double)(var2 * 0.35F)) * 28.0F : (var5 ? MathHelper.sin((double)(var2 * 0.45F)) * 4.0F : 0.0F);
-         float var14 = var8 ? MathHelper.sin((double)(var2 * 0.21F)) * 7.0F : 0.0F;
+         float var18 = var8 ? (float)Math.pow((double)Math.max(0.0F, Mth.sin((double)(var2 * 0.8F))), 16.0) * 14.0F : 0.0F;
+         float var13 = var8 ? Mth.sin((double)(var2 * 0.35F)) * 28.0F : (var5 ? Mth.sin((double)(var2 * 0.45F)) * 4.0F : 0.0F);
+         float var14 = var8 ? Mth.sin((double)(var2 * 0.21F)) * 7.0F : 0.0F;
          if (var1.equals("owl_root")) {
             return new float[]{
-               0.0F, var5 ? var6 * 1.2F : (var8 ? MathHelper.sin((double)(var2 * 1.6F)) * 0.25F : 0.0F), 0.0F, 0.0F, 0.0F, var5 ? var6 * 1.2F : 0.0F
+               0.0F, var5 ? var6 * 1.2F : (var8 ? Mth.sin((double)(var2 * 1.6F)) * 0.25F : 0.0F), 0.0F, 0.0F, 0.0F, var5 ? var6 * 1.2F : 0.0F
             };
          }
 
@@ -209,11 +209,11 @@ public final class BedrockModel {
       };
    }
 
-   static void transform(MatrixStack var0, float[] var1, float[] var2) {
+   static void transform(PoseStack var0, float[] var1, float[] var2) {
       var0.translate(var1[0] / 16.0F, var1[1] / 16.0F, var1[2] / 16.0F);
-      var0.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(var2[2]));
-      var0.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(var2[1]));
-      var0.multiply(RotationAxis.POSITIVE_X.rotationDegrees(var2[0]));
+      var0.rotate(Axis.ZP.rotationDegrees(var2[2]));
+      var0.rotate(Axis.YP.rotationDegrees(var2[1]));
+      var0.rotate(Axis.XP.rotationDegrees(var2[0]));
       var0.translate(-var1[0] / 16.0F, -var1[1] / 16.0F, -var1[2] / 16.0F);
    }
 
@@ -233,7 +233,7 @@ public final class BedrockModel {
    }
 
    static void vertex(VertexConsumer var0, Matrix4f var1, float var2, float var3, float var4, float var5, float var6) {
-      var0.vertex(var1, var2, var3, var4).color(255, 255, 255, 255).texture(var5, var6);
+      var0.addVertex(var1, var2, var3, var4).setColor(255, 255, 255, 255).setUv(var5, var6);
    }
 
    @Environment(EnvType.CLIENT)
@@ -256,8 +256,8 @@ public final class BedrockModel {
          this.uv = var2.get("uv");
       }
 
-      public void render(MatrixStack var1, VertexConsumer var2) {
-         var1.push();
+      public void render(PoseStack var1, VertexConsumer var2) {
+         var1.pushPose();
          BedrockModel.transform(var1, this.pivot, this.rotation);
          float var3 = (this.origin[0] - this.inflate) / 16.0F;
          float var4 = (this.origin[1] - this.inflate) / 16.0F;
@@ -276,15 +276,15 @@ public final class BedrockModel {
             JsonArray var9 = this.uv == null ? null : this.uv.getAsJsonArray();
             float var10 = var9 == null ? 0.0F : var9.get(0).getAsFloat();
             float var11 = var9 == null ? 0.0F : var9.get(1).getAsFloat();
-            this.boxFaces(var2, var1.peek().getPositionMatrix(), var3, var4, var5, var6, var7, var8, var10, var11);
+            this.boxFaces(var2, var1.last().pose(), var3, var4, var5, var6, var7, var8, var10, var11);
          }
 
-         var1.pop();
+         var1.popPose();
       }
 
       private void faceUv(
          VertexConsumer var1,
-         MatrixStack var2,
+         PoseStack var2,
          String var3,
          float var4,
          float var5,
@@ -306,7 +306,7 @@ public final class BedrockModel {
             JsonArray var19 = var17.getAsJsonArray("uv_size");
             this.emit(
                var1,
-               var2.peek().getPositionMatrix(),
+               var2.last().pose(),
                var4,
                var5,
                var6,

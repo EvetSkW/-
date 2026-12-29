@@ -8,8 +8,8 @@ import java.util.Random;
 import java.util.concurrent.ThreadLocalRandom;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
 @Environment(EnvType.CLIENT)
@@ -29,7 +29,7 @@ public final class RenderMathUtils implements MinecraftAccessor {
    }
 
    public static double deltaTime() {
-      return mc.getCurrentFps() > 0 ? 1.0 / (double)mc.getCurrentFps() : 1.0;
+      return mc.getFps() > 0 ? 1.0 / (double)mc.getFps() : 1.0;
    }
 
    public static float invertScaleValue(float var0, float var1, float var2, float var3, float var4) {
@@ -57,15 +57,15 @@ public final class RenderMathUtils implements MinecraftAccessor {
       return lastSmoothRandom[0];
    }
 
-   public static Vec3d cosSin(int var0, int var1, double var2) {
+   public static Vec3 cosSin(int var0, int var1, double var2) {
       int var4 = Math.min(var0, var1);
       float var5 = (float)(Math.cos((double)var4 * PI2 / (double)var1) * var2);
       float var6 = (float)(-Math.sin((double)var4 * PI2 / (double)var1) * var2);
-      return new Vec3d((double)var5, 0.0, (double)var6);
+      return new Vec3((double)var5, 0.0, (double)var6);
    }
 
    public static float wrapLerp(float var0, float var1, float var2) {
-      return var1 + var0 * MathHelper.wrapDegrees(var2 - var1);
+      return var1 + var0 * Mth.wrapDegrees(var2 - var1);
    }
 
    public static double easeInOutQuadWave(double var0) {
@@ -137,8 +137,8 @@ public final class RenderMathUtils implements MinecraftAccessor {
    }
 
    public static float fast(float var0, float var1, float var2) {
-      return (1.0F - MathHelper.clamp((float)(deltaTime() * (double)var2), 0.0F, 1.0F)) * var0
-         + MathHelper.clamp((float)(deltaTime() * (double)var2), 0.0F, 1.0F) * var1;
+      return (1.0F - Mth.clamp((float)(deltaTime() * (double)var2), 0.0F, 1.0F)) * var0
+         + Mth.clamp((float)(deltaTime() * (double)var2), 0.0F, 1.0F) * var1;
    }
 
    public static double clamps(double var0, double var2, double var4) {
@@ -157,14 +157,14 @@ public final class RenderMathUtils implements MinecraftAccessor {
       return (float)(var0 + (var2 - var0) * var4);
    }
 
-   public static Vec3d interpolate(Vec3d var0, Vec3d var1) {
-      return new Vec3d(
+   public static Vec3 interpolate(Vec3 var0, Vec3 var1) {
+      return new Vec3(
          interpolate(var0.x, var1.x), interpolate(var0.y, var1.y), interpolate(var0.z, var1.z)
       );
    }
 
    public static double interpolate(double var0, double var2) {
-      return lerp((double)mc.getRenderTickCounter().getTickProgress(false), var0, var2);
+      return lerp((double)mc.getDeltaTracker().getGameTimeDeltaPartialTick(false), var0, var2);
    }
 
    public static double clamp(double var0, double var2, double var4) {
@@ -201,7 +201,7 @@ public final class RenderMathUtils implements MinecraftAccessor {
 
    public static float textScrolling(float var0) {
       short var1 = 6000;
-      return (float)MathHelper.clamp((double)(System.currentTimeMillis() % (long)var1) * Math.PI / (double)var1, 0.0, 1.0) * var0;
+      return (float)Mth.clamp((double)(System.currentTimeMillis() % (long)var1) * Math.PI / (double)var1, 0.0, 1.0) * var0;
    }
 
    public static int clampMin(int var0, int var1) {
@@ -243,7 +243,7 @@ public final class RenderMathUtils implements MinecraftAccessor {
    }
 
    public static double getScaleFactor() {
-      return (double)mc.getWindow().getScaleFactor();
+      return (double)mc.getWindow().getGuiScale();
    }
 
       private RenderMathUtils() {

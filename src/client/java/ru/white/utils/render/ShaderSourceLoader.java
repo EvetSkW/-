@@ -1,6 +1,6 @@
 package ru.white.utils.render;
 
-import com.mojang.blaze3d.shaders.ShaderType;
+import com.mojang.renderpearl.api.pipeline.ShaderType;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
@@ -9,10 +9,10 @@ import java.util.Optional;
 import java.util.Set;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.resource.Resource;
-import net.minecraft.resource.ResourceManager;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.server.packs.resources.ResourceManager;
 
 @Environment(EnvType.CLIENT)
 public final class ShaderSourceLoader {
@@ -32,9 +32,9 @@ public final class ShaderSourceLoader {
             return null;
          } else {
             String var5 = decrypt(var4);
-            Identifier var6 = Identifier.of(var0.getNamespace(), "shaders/" + var0.getPath() + "." + var2);
+            Identifier var6 = Identifier.fromNamespaceAndPath(var0.getNamespace(), "shaders/" + var0.getPath() + "." + var2);
             String var7 = resolveImports(var5, var6, new HashSet<>());
-            return dedupeVersion(var7);
+            return compatibility(dedupeVersion(var7));
          }
       } else {
          return null;
@@ -58,6 +58,56 @@ public final class ShaderSourceLoader {
       }
 
       return var1.toString();
+   }
+
+   private static String compatibility(String source) {
+      String normalized = source.replace("\r\n", "\n").replace('\r', '\n');
+      normalized = normalized.replace("#version 150", "#version 330");
+      normalized = normalized.replace("#version 410 core", "#version 330");
+      normalized = normalized.replace("#moj_import", "#include");
+      normalized = normalized.replace("gl_VertexID", "gl_VertexIndex");
+      normalized = normalized.replace("gl_Position = vec4(ndcPos, -1.0, 1.0);", "gl_Position = vec4(ndcPos, 0.0, 1.0);");
+      normalized = normalized.replace("sampler2D sampler", "sampler2D samplerValue");
+      normalized = normalized.replace("texture(sampler,", "texture(samplerValue,");
+      normalized = normalized.replace("vec4 chars[1024];", "vec4 chars[1020];");
+      if (!normalized.contains("#version")) {
+         normalized = "#version 330\n" + normalized;
+      }
+      if (!normalized.contains("#extension GL_ARB_separate_shader_objects")) {
+         normalized = normalized.replace("#version 330", "#version 330\n#extension GL_ARB_separate_shader_objects : require");
+      }
+      StringBuilder result = new StringBuilder(normalized.length() + 256);
+      int inputLocation = 0;
+      int outputLocation = 0;
+      for (String line : normalized.split("\n", -1)) {
+         if (line.startsWith("in ") || line.startsWith("out ")) {
+            boolean input = line.startsWith("in ");
+            int location = input ? inputLocation : outputLocation;
+            result.append("layout(location = ").append(location).append(") ").append(line).append('\n');
+            int count = locationCount(line);
+            if (input) {
+               inputLocation += count;
+            } else {
+               outputLocation += count;
+            }
+         } else {
+            result.append(line).append('\n');
+         }
+      }
+      return result.toString();
+   }
+
+   private static int locationCount(String line) {
+      int open = line.indexOf('[');
+      int close = line.indexOf(']', open + 1);
+      if (open >= 0 && close > open) {
+         try {
+            return Math.max(1, Integer.parseInt(line.substring(open + 1, close).trim()));
+         } catch (NumberFormatException ignored) {
+            return 1;
+         }
+      }
+      return 1;
    }
 
    private static String decrypt(String var0) {
@@ -103,8 +153,8 @@ public final class ShaderSourceLoader {
       int var3 = var0.indexOf(62);
       if (var2 >= 0 && var3 > var2) {
          String var10 = var0.substring(var2 + 1, var3).trim();
-         Identifier var11 = Identifier.of(var10);
-         return Identifier.of(var11.getNamespace(), "shaders/include/" + var11.getPath());
+         Identifier var11 = Identifier.parse(var10);
+         return Identifier.fromNamespaceAndPath(var11.getNamespace(), "shaders/include/" + var11.getPath());
       } else {
          int var4 = var0.indexOf(34);
          int var5 = var0.lastIndexOf(34);
@@ -113,7 +163,7 @@ public final class ShaderSourceLoader {
             String var7 = var1.getPath();
             int var8 = var7.lastIndexOf(47);
             String var9 = var8 >= 0 ? var7.substring(0, var8 + 1) : "";
-            return Identifier.of(var1.getNamespace(), var9 + var6);
+            return Identifier.fromNamespaceAndPath(var1.getNamespace(), var9 + var6);
          } else {
             return null;
          }
@@ -122,7 +172,7 @@ public final class ShaderSourceLoader {
 
    private static String readResource(Identifier var0) {
       try {
-         MinecraftClient var1 = MinecraftClient.getInstance();
+         Minecraft var1 = Minecraft.getInstance();
          if (var1 == null) {
             return null;
          } else {
@@ -135,7 +185,7 @@ public final class ShaderSourceLoader {
                   return null;
                } else {
                   String var5;
-                  try (InputStream var4 = ((Resource)var3.get()).getInputStream()) {
+                  try (InputStream var4 = ((Resource)var3.get()).open()) {
                      var5 = new String(var4.readAllBytes(), StandardCharsets.UTF_8);
                   }
 

@@ -1,46 +1,59 @@
 package ru.white.mixin;
 
 import ru.white.MoluchClient;
-import ru.white.alt.AltManager;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
-import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.Camera;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.render.GuiRenderer;
-import net.minecraft.client.gui.render.state.GuiRenderState;
-import net.minecraft.client.gui.screen.ChatScreen;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.client.gui.screen.ingame.InventoryScreen;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.GameRenderer;
-import net.minecraft.client.render.RenderTickCounter;
-import net.minecraft.client.render.fog.FogRenderer;
-import net.minecraft.client.render.fog.FogRenderer.FogType;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.math.RotationAxis;
-import org.joml.Matrix4f;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.fog.FogRenderer;
+import net.minecraft.client.renderer.state.GameRenderState;
+import net.minecraft.client.renderer.state.gui.GuiRenderState;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.state.OptionsRenderState;
+import net.minecraft.client.renderer.state.level.PlayerRenderState;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.At.Shift;
+import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import ru.white.module.impl.render.WorldTweaks;
+import ru.white.screen.AutoSwapItemScreen;
+import ru.white.screen.AutoSwapRadialMenu;
+import ru.white.screen.AltManagerScreen;
 import ru.white.screen.HandEditorScreen;
+import ru.white.screen.MainMenuScreen;
+import ru.white.screen.UnHookAlertScreen;
+import ru.white.screen.UnHookConfirmScreen;
+import ru.white.screen.HudLayoutEditor;
 import ru.white.inventorypreset.InventoryPresetHud;
+import ru.white.inventorypreset.PresetManagerScreen;
+import ru.white.utils.render.ChestSortRenderer;
 import ru.white.utils.render.DrawUtils;
+import ru.white.utils.render.InventoryScreenOverlay;
+import ru.white.utils.render.Render2D;
+import ru.white.utils.render.ScreenBlur;
 import ru.white.module.impl.render.NoRenderModule;
 import ru.white.module.impl.render.MoggEffectModule;
+import ru.white.module.impl.render.ClickGuiModule;
+import ru.white.module.impl.render.HudSettingsModule;
+import ru.white.manager.event_impl.RenderContextEvent;
 import ru.white.manager.rotation.CameraTarget;
-import ru.white.MoluchClient;
 import ru.white.module.impl.render.ClickGuiScreen;
 import ru.white.module.impl.render.GlassHandsModule;
 
@@ -49,7 +62,7 @@ import ru.white.module.impl.render.GlassHandsModule;
 public abstract class GameRenderMixin {
    @Shadow
    @Final
-   private MinecraftClient client;
+   private Minecraft minecraft;
    @Shadow
    @Final
    private GuiRenderer guiRenderer;
@@ -58,10 +71,10 @@ public abstract class GameRenderMixin {
    private FogRenderer fogRenderer;
    @Shadow
    @Final
-   GuiRenderState guiState;
+   private GameRenderState gameRenderState;
    @Shadow
    @Final
-   private Camera camera;
+   private Camera mainCamera;
 
    @Inject(
       method = {"close"},
@@ -77,37 +90,147 @@ public abstract class GameRenderMixin {
       method = {"render"},
       at = {@At(
          value = "INVOKE",
-         target = "Lnet/minecraft/client/gui/render/GuiRenderer;render(Lcom/mojang/blaze3d/buffers/GpuBufferSlice;)V",
-         shift = Shift.AFTER
+         target = "Lnet/minecraft/client/gui/render/GuiRenderer;render()V"
       )}
    )
-   private void afterGuiRender(RenderTickCounter var1, boolean var2, CallbackInfo var3) {
-      if (this.client.world != null && this.client.player != null) {
-         if (!this.isLoadingScreen(this.client.currentScreen)) {
-            if (this.client.getOverlay() == null) {
-               if (this.shouldRenderOnTop(this.client.currentScreen)) {
-                  this.guiState.clear();
-                  int var4 = (int)this.client.mouse.getScaledX(this.client.getWindow());
-                  int var5 = (int)this.client.mouse.getScaledY(this.client.getWindow());
-                  float var6 = var1.getTickProgress(false);
-                  DrawContext var7 = new DrawContext(this.client, this.guiState, var4, var5);
-                  if (this.client.currentScreen instanceof ClickGuiScreen var8) {
-                     var8.renderOverlay(var7, var1);
-                  }
+   private void beforeGuiRender(CallbackInfo var1) {
+      if (this.minecraft.level != null) {
+         ScreenBlur.frame();
+         Screen var2 = this.minecraft.gui.screen();
+         if (!this.isLoadingScreen(var2)) {
+            GuiGraphicsExtractor var3 = new GuiGraphicsExtractor(
+               this.minecraft,
+               this.gameRenderState.guiRenderState,
+               (int)this.minecraft.mouseHandler.getScaledXPos(this.minecraft.getWindow()),
+               (int)this.minecraft.mouseHandler.getScaledYPos(this.minecraft.getWindow())
+            );
+            DeltaTracker var4 = this.minecraft.getDeltaTracker();
+            var3.nextStratum();
+            Render2D.beginOverlay();
+            var3.pose().pushMatrix();
+            RenderContextEvent var5 = new RenderContextEvent(var3, var4.getGameTimeDeltaPartialTick(false));
+            ClickGuiModule var6 = MoluchClient.get().moduleManager().get(ClickGuiModule.class);
+            boolean var7 = var6 != null && var6.hudEffect.is("Искажение");
+            boolean var8 = var6 != null && var6.hudEffect.is("Блюр");
+            if (var7 || var8) {
+               ScreenBlur.capture(1);
+            }
 
-                  if (this.client.currentScreen instanceof InventoryScreen) {
-                     InventoryPresetHud.render(var7, var4, var5);
-                  }
-
-                  this.guiRenderer.render(this.fogRenderer.getFogBuffer(FogType.NONE));
+            MoluchClient.get().componentManager().get(HudLayoutEditor.class).post(var3.pose());
+            var5.hook();
+            MoluchClient.get().render2D().flushAll();
+            MoluchClient.get().render2D().getFontRenderer().flush();
+            if (var2 instanceof ChatScreen) {
+               HudSettingsModule var9 = MoluchClient.get().moduleManager().get(HudSettingsModule.class);
+               if (var9 != null) {
+                  MoluchClient.get().render2D().flushAll();
+                  MoluchClient.get().render2D().getFontRenderer().flush();
+                  var9.elementPopup.render(var3);
+                  MoluchClient.get().render2D().flushAll();
+                  MoluchClient.get().render2D().getFontRenderer().flush();
                }
             }
+
+            var3.pose().popMatrix();
+            Render2D.endOverlay();
          }
       }
    }
 
+   @Inject(
+      method = {"render"},
+      at = {@At(
+         value = "INVOKE",
+         target = "Lnet/minecraft/client/gui/render/GuiRenderer;render()V",
+         shift = Shift.AFTER
+      )}
+   )
+   private void afterMenuGuiRender(CallbackInfo var1) {
+      if (this.minecraft.gui.overlay() == null) {
+         Screen var2 = this.minecraft.gui.screen();
+         if (var2 instanceof MainMenuScreen var3) {
+            var3.renderOverlay(null);
+         } else if (var2 instanceof AltManagerScreen var4) {
+            int var5 = (int)this.minecraft.mouseHandler.getScaledXPos(this.minecraft.getWindow());
+            int var6 = (int)this.minecraft.mouseHandler.getScaledYPos(this.minecraft.getWindow());
+            float var7 = this.minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+            var4.renderOverlay(null, var5, var6, var7);
+         }
+      }
+   }
+
+   @Inject(
+      method = {"render"},
+      at = {@At(
+         value = "INVOKE",
+         target = "Lnet/minecraft/client/gui/render/GuiRenderer;render()V",
+         shift = Shift.AFTER
+      )}
+   )
+   private void afterGuiRender(CallbackInfo var1) {
+      if (this.minecraft.level == null || this.minecraft.player == null) {
+         return;
+      }
+
+      Screen screen = this.minecraft.gui.screen();
+      if (screen == null || screen instanceof ChatScreen || this.isLoadingScreen(screen)
+              || this.minecraft.gui.overlay() != null || !this.shouldRenderOnTop(screen)) {
+         return;
+      }
+
+      GuiRenderState guiRenderState = this.gameRenderState.guiRenderState;
+      guiRenderState.reset();
+      int var4 = (int)this.minecraft.mouseHandler.getScaledXPos(this.minecraft.getWindow());
+      int var5 = (int)this.minecraft.mouseHandler.getScaledYPos(this.minecraft.getWindow());
+      DeltaTracker deltaTracker = this.minecraft.getDeltaTracker();
+      float var6 = deltaTracker.getGameTimeDeltaPartialTick(false);
+      GuiGraphicsExtractor var7 = new GuiGraphicsExtractor(this.minecraft, guiRenderState, var4, var5);
+      if (screen instanceof ClickGuiScreen var8) {
+         var8.renderOverlay(var7, deltaTracker);
+      }
+
+      if (screen instanceof UnHookConfirmScreen var8) {
+         var8.renderOverlay(var7, var4, var5, var6);
+      }
+
+      if (screen instanceof UnHookAlertScreen var8) {
+         var8.renderOverlay(var7, var4, var5, var6);
+      }
+
+      if (screen instanceof AutoSwapItemScreen var8) {
+         var8.renderOverlay(var7, var4, var5, var6);
+      }
+
+      if (screen instanceof AutoSwapRadialMenu var8) {
+         var8.renderOverlay(var7, var4, var5, var6);
+      }
+
+      if (screen instanceof AltManagerScreen var8) {
+         var8.renderOverlay(var7, var4, var5, var6);
+      }
+
+      if (screen instanceof PresetManagerScreen var8) {
+         var8.renderOverlay(var7, var4, var5, var6);
+      }
+
+      if (screen instanceof InventoryScreenOverlay var8) {
+         var8.renderClientOverlay(var7, var4, var5, var6);
+      }
+
+      if (screen instanceof AbstractContainerScreen<?> var8) {
+         ChestSortRenderer.render(var7, var8, var4, var5);
+      }
+
+      if (screen instanceof InventoryScreen) {
+         InventoryPresetHud.render(var7, var4, var5);
+      }
+
+      MoluchClient.get().render2D().flushAll();
+      this.guiRenderer.render();
+   }
+
    @ModifyExpressionValue(
-      method = {"renderWorld"},
+      method = {"renderLevel"},
       at = {@At(
          value = "INVOKE",
          target = "Ljava/lang/Math;max(FF)F",
@@ -120,26 +243,14 @@ public abstract class GameRenderMixin {
    }
 
    @Inject(
-      method = {"tiltViewWhenHurt"},
+      method = {"bobHurt"},
       at = {@At("HEAD")},
       cancellable = true
    )
-   private void onTiltViewWhenHurt(MatrixStack var1, float var2, CallbackInfo var3) {
+   private void onTiltViewWhenHurt(CameraRenderState cameraRenderState, PoseStack poseStack, CallbackInfo var3) {
       NoRenderModule var4 = NoRenderModule.getInstance();
       if (var4 != null && var4.isEnabled() && var4.removeCamreZalupa.getValue()) {
          var3.cancel();
-      }
-   }
-
-   @Inject(
-      method = {"showFloatingItem"},
-      at = {@At("HEAD")},
-      cancellable = true
-   )
-   private void onShowFloatingItem(ItemStack var1, CallbackInfo var2) {
-      NoRenderModule var3 = NoRenderModule.getInstance();
-      if (var3 != null && var3.isEnabled() && var3.ignoreTotemPop.getValue()) {
-         var2.cancel();
       }
    }
 
@@ -147,12 +258,18 @@ public abstract class GameRenderMixin {
    private boolean shouldRenderOnTop(Screen var1) {
       if (var1 == null) {
          return true;
-      } else if (var1 instanceof ClickGuiScreen) {
+      } else if (var1 instanceof ClickGuiScreen
+         || var1 instanceof UnHookConfirmScreen
+         || var1 instanceof UnHookAlertScreen
+         || var1 instanceof AutoSwapItemScreen
+         || var1 instanceof AutoSwapRadialMenu
+         || var1 instanceof AltManagerScreen
+         || var1 instanceof PresetManagerScreen) {
          return true;
       } else if (var1 instanceof ChatScreen) {
          return true;
       } else {
-         return var1 instanceof InventoryScreen ? true : var1 instanceof HandledScreen;
+         return var1 instanceof InventoryScreen ? true : var1 instanceof AbstractContainerScreen;
       }
    }
 
@@ -187,29 +304,26 @@ public abstract class GameRenderMixin {
       }
    }
 
-   @Shadow
-   public abstract float getFov(Camera var1, float var2, boolean var3);
-
    @Inject(
-      method = {"renderHand"},
+      method = {"renderItemInHand"},
       at = {@At("HEAD")},
       cancellable = true
    )
-   private void spectator$hideHand(CallbackInfo var1) {
+   private void spectator$hideHand(
+      CameraRenderState cameraRenderState, PlayerRenderState playerRenderState, GpuTextureView gpuTextureView, CallbackInfo var1
+   ) {
       if (CameraTarget.isActive()) {
          var1.cancel();
       }
    }
 
    @Inject(
-      method = {"renderWorld"},
-      at = {@At(
-         value = "INVOKE",
-         target = "Lnet/minecraft/client/render/VertexConsumerProvider$Immediate;draw()V",
-         shift = Shift.AFTER
-      )}
+      method = {"renderItemInHand"},
+      at = {@At("RETURN")}
    )
-   private void captureHandsForEditor(RenderTickCounter var1, CallbackInfo var2) {
+   private void captureHandsForEditor(
+      CameraRenderState cameraRenderState, PlayerRenderState playerRenderState, GpuTextureView gpuTextureView, CallbackInfo var2
+   ) {
       HandEditorScreen var3 = HandEditorScreen.getInstance();
       if (var3.isActive()) {
          var3.captureAfterHands();
@@ -222,35 +336,28 @@ public abstract class GameRenderMixin {
    }
 
    @Inject(
-      method = {"renderWorld"},
+      method = {"render3dHud"},
       at = {@At(
-         value = "INVOKE_STRING",
-         target = "Lnet/minecraft/util/profiler/Profiler;swap(Ljava/lang/String;)V",
-         args = {"ldc=hand"}
+         value = "INVOKE",
+         target = "Lnet/minecraft/client/renderer/GameRenderer;renderItemInHand(Lnet/minecraft/client/renderer/state/level/CameraRenderState;Lnet/minecraft/client/renderer/state/level/PlayerRenderState;Lcom/mojang/renderpearl/api/textures/GpuTextureView;)V"
       )}
    )
    public void hookWorldRender(
-      RenderTickCounter var1,
-      CallbackInfo var2,
-      @Local(ordinal = 0) Matrix4f var3,
-      @Local(ordinal = 1) Matrix4f var4,
-      @Local(ordinal = 0) float var5,
-      @Local MatrixStack var6
+      CameraRenderState cameraRenderState,
+      PlayerRenderState playerRenderState,
+      OptionsRenderState optionsRenderState,
+      boolean useHudTarget,
+      CallbackInfo var2
    ) {
-      if (this.client.world != null && this.client.player != null) {
-          MoggEffectModule var7 = MoluchClient.get()
-            .moduleManager()
-            .get(MoggEffectModule.class);
+      if (this.minecraft.level != null && this.minecraft.player != null) {
+         MoggEffectModule var7 = MoluchClient.get().moduleManager().get(MoggEffectModule.class);
          if (var7 != null) {
             var7.renderEffect();
          }
 
-         MatrixStack var8 = new MatrixStack();
-         var8.multiply(RotationAxis.POSITIVE_X.rotationDegrees(this.camera.getPitch()));
-         var8.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(this.camera.getYaw() + 180.0F));
-         DrawUtils.Matrix.lastProjMat.set(this.client.gameRenderer.getBasicProjectionMatrix(this.getFov(this.camera, var5, true)));
-         DrawUtils.Matrix.lastModMat.set(RenderSystem.getModelViewMatrix());
-         DrawUtils.Matrix.lastWorldSpaceMatrix.set(var8.peek().getPositionMatrix());
+         DrawUtils.Matrix.lastProjMat.set(ru.white.utils.math.ProjectionUtils.getProjectionMatrix(this.mainCamera.getFov()));
+         DrawUtils.Matrix.lastModMat.set(RenderSystem.getModelViewMatrixCopy());
+         DrawUtils.Matrix.lastWorldSpaceMatrix.set(cameraRenderState.viewRotationMatrix);
          WorldTweaks var9 = WorldTweaks.get();
          if (var9 != null) {
             var9.renderShaderRain();
@@ -258,4 +365,3 @@ public abstract class GameRenderMixin {
       }
    }
 }
-

@@ -10,24 +10,23 @@ import ru.white.module.api.settings.BoolSetting;
 import ru.white.module.api.settings.FloatSetting;
 import ru.white.module.impl.movement.SprintModule;
 import ru.white.utils.math.Timer;
-
+import com.mojang.blaze3d.platform.InputConstants;
 import java.util.stream.IntStream;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gui.screen.ingame.InventoryScreen;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.util.InputUtil;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.TntEntity;
-import net.minecraft.entity.decoration.EndCrystalEntity;
-import net.minecraft.entity.vehicle.TntMinecartEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.item.PlayerHeadItem;
-import net.minecraft.item.ShieldItem;
-import net.minecraft.network.packet.c2s.play.CloseHandledScreenC2SPacket;
-import net.minecraft.screen.slot.SlotActionType;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
+import net.minecraft.world.entity.item.PrimedTnt;
+import net.minecraft.world.entity.vehicle.minecart.MinecartTNT;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.PlayerHeadItem;
+import net.minecraft.world.item.ShieldItem;
 
 @ModuleInfoAnnotation(
    name = "Auto Totem",
@@ -65,10 +64,10 @@ public class AutoTotemModule extends Module {
 
    @PriorityAnnotation
    public void update(TickEvent var1) {
-      if (mc.player != null && mc.player.isAlive() && mc.world != null) {
+      if (mc.player != null && mc.player.isAlive() && mc.level != null) {
          this.nonEnchantedTotems = (int)IntStream.range(0, 36)
-            .mapToObj(var0 -> mc.player.getInventory().getStack(var0))
-            .filter(var0 -> var0.getItem() == Items.TOTEM_OF_UNDYING && !var0.hasGlint())
+            .mapToObj(var0 -> mc.player.getInventory().getItem(var0))
+            .filter(var0 -> var0.getItem() == Items.TOTEM_OF_UNDYING && !var0.hasFoil())
             .count();
          if (!this.checkToAttack()) {
             this.swap();
@@ -82,7 +81,7 @@ public class AutoTotemModule extends Module {
    }
 
    private boolean checkToAttack() {
-      return mc.player.isUsingItem() && this.notSwapifEat.getValue() && !(mc.player.getActiveItem().getItem() instanceof ShieldItem);
+      return mc.player.isUsingItem() && this.notSwapifEat.getValue() && !(mc.player.getUseItem().getItem() instanceof ShieldItem);
    }
 
    private void swap() {
@@ -92,7 +91,7 @@ public class AutoTotemModule extends Module {
          if (var1 >= 0 && !var2) {
             if (!this.lockHeld) {
                this.setKey(false);
-               mc.options.sprintKey.setPressed(false);
+               mc.options.keySprint.setDown(false);
                mc.player.setSprinting(false);
                AttackAura.stoptick = 3;
                SprintModule var6 = SprintModule.get();
@@ -105,16 +104,16 @@ public class AutoTotemModule extends Module {
                return;
             }
 
-            if (mc.currentScreen == null || mc.currentScreen instanceof InventoryScreen) {
-               if (this.oldOffhandItem.isEmpty() && !mc.player.getOffHandStack().isEmpty()) {
-                  this.oldOffhandItem = mc.player.getOffHandStack().copy();
+            if (mc.gui.screen() == null || mc.gui.screen() instanceof InventoryScreen) {
+               if (this.oldOffhandItem.isEmpty() && !mc.player.getOffhandItem().isEmpty()) {
+                  this.oldOffhandItem = mc.player.getOffhandItem().copy();
                   this.oldSlot = var1;
                }
 
                if (var1 != this.lastNotifiedTotemSlot) {
                   this.lastNotifiedTotemSlot = var1;
                   int var5 = var1 >= 36 ? var1 - 36 : var1;
-                  ItemStack var4 = mc.player.getInventory().getStack(var5).copy();
+                  ItemStack var4 = mc.player.getInventory().getItem(var5).copy();
                   if (!var4.isEmpty()) {
                      ToastManager.send(
                         "Тотем подложен", ToastManager.iiliilliliilliliilliliillilliililliililiililli.MODULE, var4, 2000L
@@ -134,10 +133,10 @@ public class AutoTotemModule extends Module {
             }
          }
       } else if (this.oldSlot != -1 && !this.oldOffhandItem.isEmpty()) {
-         if (mc.player.getOffHandStack().isOf(Items.TOTEM_OF_UNDYING) && !this.canSwap()) {
+         if (mc.player.getOffhandItem().is(Items.TOTEM_OF_UNDYING) && !this.canSwap()) {
             if (!this.lockHeld) {
                this.setKey(false);
-               mc.options.sprintKey.setPressed(false);
+               mc.options.keySprint.setDown(false);
                mc.player.setSprinting(false);
                AttackAura.stoptick = 3;
                SprintModule var3 = SprintModule.get();
@@ -150,7 +149,7 @@ public class AutoTotemModule extends Module {
                return;
             }
 
-            if (mc.currentScreen == null || mc.currentScreen instanceof InventoryScreen) {
+            if (mc.gui.screen() == null || mc.gui.screen() instanceof InventoryScreen) {
                this.swapHand(this.oldSlot, 40);
                this.lockHeld = false;
                this.resetSwapBack();
@@ -172,8 +171,8 @@ public class AutoTotemModule extends Module {
    }
 
    private void swapHand(int var1, int var2) {
-      mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId, var1, var2, SlotActionType.SWAP, mc.player);
-      mc.player.networkHandler.sendPacket(new CloseHandledScreenC2SPacket(mc.player.playerScreenHandler.syncId));
+      mc.gameMode.handleContainerInput(mc.player.inventoryMenu.containerId, var1, var2, ContainerInput.SWAP, mc.player);
+      mc.player.connection.send(new ServerboundContainerClosePacket(mc.player.inventoryMenu.containerId));
    }
 
    private void resetSwapBack() {
@@ -185,15 +184,15 @@ public class AutoTotemModule extends Module {
    private int findNonEnchantedTotemSlot() {
       if (this.preferNonEnchanted.getValue()) {
          for (int var1 = 0; var1 < 36; var1++) {
-            ItemStack var2 = mc.player.getInventory().getStack(var1);
-            if (var2.getItem() == Items.TOTEM_OF_UNDYING && !var2.hasGlint()) {
+            ItemStack var2 = mc.player.getInventory().getItem(var1);
+            if (var2.getItem() == Items.TOTEM_OF_UNDYING && !var2.hasFoil()) {
                return var1 < 9 ? var1 + 36 : var1;
             }
          }
       }
 
       for (int var3 = 0; var3 < 36; var3++) {
-         ItemStack var4 = mc.player.getInventory().getStack(var3);
+         ItemStack var4 = mc.player.getInventory().getItem(var3);
          if (var4.getItem() == Items.TOTEM_OF_UNDYING) {
             return var3 < 9 ? var3 + 36 : var3;
          }
@@ -203,12 +202,12 @@ public class AutoTotemModule extends Module {
    }
 
    public boolean isTotemInHands() {
-      ItemStack var1 = mc.player.getMainHandStack();
-      ItemStack var2 = mc.player.getOffHandStack();
+      ItemStack var1 = mc.player.getMainHandItem();
+      ItemStack var2 = mc.player.getOffhandItem();
       if (var1.getItem() == Items.TOTEM_OF_UNDYING) {
-         return !var1.hasGlint() || !this.preferNonEnchanted.getValue() || this.nonEnchantedTotems <= 0;
+         return !var1.hasFoil() || !this.preferNonEnchanted.getValue() || this.nonEnchantedTotems <= 0;
       } else {
-         return var2.getItem() != Items.TOTEM_OF_UNDYING ? false : !var2.hasGlint() || !this.preferNonEnchanted.getValue() || this.nonEnchantedTotems <= 0;
+         return var2.getItem() != Items.TOTEM_OF_UNDYING ? false : !var2.hasFoil() || !this.preferNonEnchanted.getValue() || this.nonEnchantedTotems <= 0;
       }
    }
 
@@ -222,13 +221,13 @@ public class AutoTotemModule extends Module {
    }
 
    private boolean elytraCheck() {
-      ItemStack var1 = mc.player.getEquippedStack(EquipmentSlot.CHEST);
+      ItemStack var1 = mc.player.getItemBySlot(EquipmentSlot.CHEST);
       boolean var2 = var1.getItem() == Items.ELYTRA && this.elytraHealthCheck.getValue();
       return var2 && this.checkHealth();
    }
 
    private boolean checkFall() {
-      return !this.fallCheck.getValue() ? false : !mc.player.isOnGround() && mc.player.getVelocity().y < -0.8F;
+      return !this.fallCheck.getValue() ? false : !mc.player.onGround() && mc.player.getDeltaMovement().y < -0.8F;
    }
 
    private boolean checkHealth() {
@@ -239,9 +238,9 @@ public class AutoTotemModule extends Module {
       if (!this.crystalCheck.getValue()) {
          return false;
       } else {
-         for (Entity var2 : mc.world.getEntities()) {
-            if (var2 instanceof EndCrystalEntity && mc.player.distanceTo(var2) <= this.crystalDistance.getValue()) {
-               return !(mc.player.getOffHandStack().getItem() instanceof PlayerHeadItem) || !this.noBall.getValue();
+         for (Entity var2 : mc.level.entitiesForRendering()) {
+            if (var2 instanceof EndCrystal && mc.player.distanceTo(var2) <= this.crystalDistance.getValue()) {
+               return !(mc.player.getOffhandItem().getItem() instanceof PlayerHeadItem) || !this.noBall.getValue();
             }
          }
 
@@ -253,9 +252,9 @@ public class AutoTotemModule extends Module {
       if (!this.tntCheck.getValue()) {
          return false;
       } else {
-         for (Entity var2 : mc.world.getEntities()) {
+         for (Entity var2 : mc.level.entitiesForRendering()) {
             float var3 = mc.player.distanceTo(var2);
-            if ((var2 instanceof TntEntity || var2 instanceof TntMinecartEntity) && var3 <= this.tntDistance.getValue()) {
+            if ((var2 instanceof PrimedTnt || var2 instanceof MinecartTNT) && var3 <= this.tntDistance.getValue()) {
                return true;
             }
          }
@@ -279,14 +278,14 @@ public class AutoTotemModule extends Module {
    }
 
    private void setKey(boolean var1) {
-      KeyBinding[] var2 = new KeyBinding[]{
-         mc.options.forwardKey, mc.options.backKey, mc.options.leftKey, mc.options.rightKey, mc.options.jumpKey
+      KeyMapping[] var2 = new KeyMapping[]{
+         mc.options.keyUp, mc.options.keyDown, mc.options.keyLeft, mc.options.keyRight, mc.options.keyJump
       };
-      long var3 = mc.getWindow().getHandle();
+      long var3 = mc.getWindow().handle();
 
-      for (KeyBinding var8 : var2) {
-         boolean var9 = var1 && InputUtil.isKeyPressed(mc.getWindow(), var8.getDefaultKey().getCode());
-         var8.setPressed(var9);
+      for (KeyMapping var8 : var2) {
+         boolean var9 = var1 && InputConstants.isKeyDown(var8.getDefaultKey().getValue());
+         var8.setDown(var9);
       }
    }
 }

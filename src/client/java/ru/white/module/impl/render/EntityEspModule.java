@@ -1,5 +1,6 @@
 package ru.white.module.impl.render;
 
+import ru.white.utils.render.StagedImmediateRenderer;
 import ru.white.MoluchClient;
 import ru.white.alt.AccountData;
 import ru.white.manager.event_impl.CooldownTickEvent;
@@ -19,33 +20,30 @@ import ru.white.utils.math.ColorUtils;
 import ru.white.utils.math.ProjectionUtils;
 import ru.white.utils.render.DrawUtils;
 
-import com.mojang.blaze3d.pipeline.BlendFunction;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.pipeline.RenderPipeline.Snippet;
-import com.mojang.blaze3d.platform.DepthTestFunction;
-import com.mojang.blaze3d.vertex.VertexFormat.DrawMode;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline.Snippet;
+import com.mojang.renderpearl.api.pipeline.CompareOp;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import java.util.ArrayList;
 import java.util.List;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.network.AbstractClientPlayerEntity;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.RenderSetup;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.render.VertexConsumerProvider.Immediate;
-import net.minecraft.client.util.BufferAllocator;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.ItemEntity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.rendertype.RenderSetup;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector4d;
 
@@ -63,33 +61,33 @@ public class EntityEspModule extends Module {
    public BoolSetting items = new BoolSetting(this, "Отображения предметов", true);
    public ModeSetting box = new ModeSetting(this, "Вид бокса", "2д", "3д");
    private final List<Entity> entities = new ArrayList<>();
-   private final BufferAllocator boxAllocator = new BufferAllocator(262144);
+   private final StagedImmediateRenderer boxAllocator = new StagedImmediateRenderer(262144);
    private static final RenderPipeline BOX_FILL_PIPELINE = RenderPipelines.register(
-      RenderPipeline.builder(new Snippet[]{RenderPipelines.POSITION_COLOR_SNIPPET})
-         .withLocation(Identifier.of("minecraft", "rendertype_lequal_depth_test"))
-         .withVertexFormat(VertexFormats.POSITION_COLOR, DrawMode.QUADS)
+      ru.white.utils.render.RenderPipelineFactory.builder(new Snippet[]{ru.white.utils.render.RenderPipelineFactory.DEBUG_FILLED_SNIPPET})
+         .withLocation(Identifier.fromNamespaceAndPath("minecraft", "rendertype_lequal_depth_test"))
+         .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, PrimitiveTopology.QUADS)
          .withCull(false)
-         .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+         .withDepthTestFunction(CompareOp.ALWAYS_PASS)
          .withDepthWrite(false)
          .withBlend(BlendFunction.LIGHTNING)
          .build()
    );
    private static final RenderPipeline BOX_LINE_PIPELINE = RenderPipelines.register(
-      RenderPipeline.builder(new Snippet[]{RenderPipelines.POSITION_COLOR_SNIPPET})
-         .withLocation(Identifier.of("minecraft", "rendertype_lines"))
-         .withVertexFormat(VertexFormats.POSITION_COLOR, DrawMode.DEBUG_LINES)
+      ru.white.utils.render.RenderPipelineFactory.builder(new Snippet[]{ru.white.utils.render.RenderPipelineFactory.DEBUG_FILLED_SNIPPET})
+         .withLocation(Identifier.fromNamespaceAndPath("minecraft", "rendertype_lines"))
+         .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, PrimitiveTopology.DEBUG_LINES)
          .withCull(false)
-         .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+         .withDepthTestFunction(CompareOp.ALWAYS_PASS)
          .withDepthWrite(false)
          .withBlend(BlendFunction.LIGHTNING)
          .build()
    );
    private static final int QUAD_BUFFER_SIZE_BYTES = 4096;
-   private static final RenderLayer BOX_FILL_LAYER = RenderLayer.of(
-      "night_esp_box_fill", RenderSetup.builder(BOX_FILL_PIPELINE).expectedBufferSize(4096).build()
+   private static final RenderType BOX_FILL_LAYER = RenderType.create(
+      "night_esp_box_fill", RenderSetup.builder(BOX_FILL_PIPELINE).createRenderSetup()
    );
-   private static final RenderLayer BOX_LINE_LAYER = RenderLayer.of(
-      "night_esp_box_line", RenderSetup.builder(BOX_LINE_PIPELINE).expectedBufferSize(4096).build()
+   private static final RenderType BOX_LINE_LAYER = RenderType.create(
+      "night_esp_box_line", RenderSetup.builder(BOX_LINE_PIPELINE).createRenderSetup()
    );
 
    public static EntityEspModule get() {
@@ -105,10 +103,10 @@ public class EntityEspModule extends Module {
    @PriorityAnnotation
    public void onTick(CooldownTickEvent var1) {
       this.entities.clear();
-      if (mc.world != null) {
-         for (Entity var3 : mc.world.getEntities()) {
-            if (var3 instanceof PlayerEntity) {
-               PlayerEntity var4 = (PlayerEntity)var3;
+      if (mc.level != null) {
+         for (Entity var3 : mc.level.entitiesForRendering()) {
+            if (var3 instanceof Player) {
+               Player var4 = (Player)var3;
                if (this.player.getValue()
                   && (var4.getCustomName() == null || !var4.getCustomName().getString().startsWith("Ghost_"))
                   && (!this.ignoreNaked.getValue() || hasArmor(var4))) {
@@ -128,18 +126,18 @@ public class EntityEspModule extends Module {
    @PriorityAnnotation
    public void onTick(WorldRenderEvent var1) {
       float var2 = var1.getTickDelta();
-      if (mc.world != null && mc.player != null && !this.entities.isEmpty()) {
+      if (mc.level != null && mc.player != null && !this.entities.isEmpty()) {
          if (this.box.is("3д")) {
-            Immediate var3 = VertexConsumerProvider.immediate(this.boxAllocator);
+            StagedImmediateRenderer var3 = this.boxAllocator;
 
             for (Entity var5 : this.entities) {
-               if ((var5 != mc.player || !mc.options.getPerspective().isFirstPerson())
+               if ((var5 != mc.player || !mc.options.getCameraType().isFirstPerson())
                   && ProjectionUtils.isInFrontOfCamera(var5.getBoundingBox().getCenter())) {
                   this.renderBox(var1.getMatrixStack(), var3, var5, var2);
                }
             }
 
-            var3.draw();
+            var3.endBatch();
          }
       }
    }
@@ -147,16 +145,16 @@ public class EntityEspModule extends Module {
    @PriorityAnnotation
    public void onTick(RenderContextEvent var1) {
       float var2 = var1.getPartialTicks();
-      if (mc.world != null && mc.player != null) {
+      if (mc.level != null && mc.player != null) {
          if (this.box.is("2д")) {
             for (Entity var4 : this.entities) {
                Vector4d var5 = ProjectionUtils.getVector4D(var4, var2);
                if (!ProjectionUtils.cantSee(var5)) {
-                  float var6 = (float)mc.gameRenderer.getCamera().getCameraPos().distanceTo(var4.getBoundingBox().getCenter());
+                  float var6 = (float)mc.gameRenderer.mainCamera().position().distanceTo(var4.getBoundingBox().getCenter());
                   if (!(var6 < 1.0F)) {
                      boolean var10000;
                      label28: {
-                        if (var4 instanceof PlayerEntity var8
+                        if (var4 instanceof Player var8
                            && MoluchClient.get().friendManager().isFriend(var8.getName().getString())) {
                            var10000 = true;
                            break label28;
@@ -195,22 +193,22 @@ public class EntityEspModule extends Module {
       DrawUtils.Shape.rect(var7 - var9 + 1.0F, var8 - 0.5F, var9, 0.5F, var4);
    }
 
-   public static boolean hasArmor(PlayerEntity var0) {
-      return !var0.getEquippedStack(EquipmentSlot.HEAD).isEmpty()
-         || !var0.getEquippedStack(EquipmentSlot.CHEST).isEmpty()
-         || !var0.getEquippedStack(EquipmentSlot.LEGS).isEmpty()
-         || !var0.getEquippedStack(EquipmentSlot.FEET).isEmpty();
+   public static boolean hasArmor(Player var0) {
+      return !var0.getItemBySlot(EquipmentSlot.HEAD).isEmpty()
+         || !var0.getItemBySlot(EquipmentSlot.CHEST).isEmpty()
+         || !var0.getItemBySlot(EquipmentSlot.LEGS).isEmpty()
+         || !var0.getItemBySlot(EquipmentSlot.FEET).isEmpty();
    }
 
-   private void renderBox(MatrixStack var1, Immediate var2, Entity var3, float var4) {
+   private void renderBox(PoseStack var1, StagedImmediateRenderer var2, Entity var3, float var4) {
       if (var3 != null) {
-         Vec3d var5 = mc.gameRenderer.getCamera().getCameraPos();
-         double var6 = var3.lastRenderX + (var3.getX() - var3.lastRenderX) * (double)var4;
-         double var8 = var3.lastRenderY + (var3.getY() - var3.lastRenderY) * (double)var4;
-         double var10 = var3.lastRenderZ + (var3.getZ() - var3.lastRenderZ) * (double)var4;
-         Box var12 = var3.getBoundingBox();
+         Vec3 var5 = mc.gameRenderer.mainCamera().position();
+         double var6 = var3.xOld + (var3.getX() - var3.xOld) * (double)var4;
+         double var8 = var3.yOld + (var3.getY() - var3.yOld) * (double)var4;
+         double var10 = var3.zOld + (var3.getZ() - var3.zOld) * (double)var4;
+         AABB var12 = var3.getBoundingBox();
          double var13 = 0.0;
-         if (HitBoxesModule.get().isEnabled() && var3 instanceof PlayerEntity) {
+         if (HitBoxesModule.get().isEnabled() && var3 instanceof Player) {
             var13 = (double)HitBoxesModule.get().size.getValue().floatValue();
          }
 
@@ -228,7 +226,7 @@ public class EntityEspModule extends Module {
             var21 = var12.maxX - var3.getX() + var6 + var13 - var5.x;
             var23 = var12.maxY - var3.getY() + var8 + var13 - var5.y;
             var25 = var12.maxZ - var3.getZ() + var10 + var13 - var5.z;
-            if (var3 instanceof AbstractClientPlayerEntity var28 && MoluchClient.get().friendManager().isFriend(var28.getNameForScoreboard())) {
+            if (var3 instanceof AbstractClientPlayer var28 && MoluchClient.get().friendManager().isFriend(var28.getScoreboardName())) {
                var10000 = ColorUtils.GREEN;
                break label23;
             }
@@ -247,7 +245,7 @@ public class EntityEspModule extends Module {
             ColorUtils.gradient(var27, var27, 180, 7),
             ColorUtils.gradient(var27, var27, 270, 7)
          };
-         Matrix4f var31 = var1.peek().getPositionMatrix();
+         Matrix4f var31 = var1.last().pose();
          VertexConsumer var32 = var2.getBuffer(BOX_FILL_LAYER);
          drawBoxFill(var32, var31, var15, var17, var19, var21, var23, var25, var30, 10);
          VertexConsumer var33 = var2.getBuffer(BOX_LINE_LAYER);
@@ -268,30 +266,30 @@ public class EntityEspModule extends Module {
       float var23 = (float)var10;
       float var24 = (float)var6;
       float var25 = (float)var12;
-      var0.vertex(var1, var20, var22, var24).color(var16);
-      var0.vertex(var1, var21, var22, var24).color(var17);
-      var0.vertex(var1, var21, var22, var25).color(var18);
-      var0.vertex(var1, var20, var22, var25).color(var19);
-      var0.vertex(var1, var20, var23, var24).color(var16);
-      var0.vertex(var1, var20, var23, var25).color(var19);
-      var0.vertex(var1, var21, var23, var25).color(var18);
-      var0.vertex(var1, var21, var23, var24).color(var17);
-      var0.vertex(var1, var20, var22, var25).color(var19);
-      var0.vertex(var1, var21, var22, var25).color(var18);
-      var0.vertex(var1, var21, var23, var25).color(var18);
-      var0.vertex(var1, var20, var23, var25).color(var19);
-      var0.vertex(var1, var21, var22, var24).color(var17);
-      var0.vertex(var1, var20, var22, var24).color(var16);
-      var0.vertex(var1, var20, var23, var24).color(var16);
-      var0.vertex(var1, var21, var23, var24).color(var17);
-      var0.vertex(var1, var20, var22, var24).color(var16);
-      var0.vertex(var1, var20, var22, var25).color(var19);
-      var0.vertex(var1, var20, var23, var25).color(var19);
-      var0.vertex(var1, var20, var23, var24).color(var16);
-      var0.vertex(var1, var21, var22, var25).color(var18);
-      var0.vertex(var1, var21, var22, var24).color(var17);
-      var0.vertex(var1, var21, var23, var24).color(var17);
-      var0.vertex(var1, var21, var23, var25).color(var18);
+      var0.addVertex(var1, var20, var22, var24).setColor(var16);
+      var0.addVertex(var1, var21, var22, var24).setColor(var17);
+      var0.addVertex(var1, var21, var22, var25).setColor(var18);
+      var0.addVertex(var1, var20, var22, var25).setColor(var19);
+      var0.addVertex(var1, var20, var23, var24).setColor(var16);
+      var0.addVertex(var1, var20, var23, var25).setColor(var19);
+      var0.addVertex(var1, var21, var23, var25).setColor(var18);
+      var0.addVertex(var1, var21, var23, var24).setColor(var17);
+      var0.addVertex(var1, var20, var22, var25).setColor(var19);
+      var0.addVertex(var1, var21, var22, var25).setColor(var18);
+      var0.addVertex(var1, var21, var23, var25).setColor(var18);
+      var0.addVertex(var1, var20, var23, var25).setColor(var19);
+      var0.addVertex(var1, var21, var22, var24).setColor(var17);
+      var0.addVertex(var1, var20, var22, var24).setColor(var16);
+      var0.addVertex(var1, var20, var23, var24).setColor(var16);
+      var0.addVertex(var1, var21, var23, var24).setColor(var17);
+      var0.addVertex(var1, var20, var22, var24).setColor(var16);
+      var0.addVertex(var1, var20, var22, var25).setColor(var19);
+      var0.addVertex(var1, var20, var23, var25).setColor(var19);
+      var0.addVertex(var1, var20, var23, var24).setColor(var16);
+      var0.addVertex(var1, var21, var22, var25).setColor(var18);
+      var0.addVertex(var1, var21, var22, var24).setColor(var17);
+      var0.addVertex(var1, var21, var23, var24).setColor(var17);
+      var0.addVertex(var1, var21, var23, var25).setColor(var18);
    }
 
    public static void drawBoxOutline(
@@ -374,13 +372,13 @@ public class EntityEspModule extends Module {
                int var65 = (int)((double)var35 + (double)(var39 - var35) * var62);
                int var66 = (int)((double)var36 + (double)(var40 - var36) * var62);
                int var67 = (int)((double)var37 + (double)(var41 - var37) * var62);
-               var0.vertex(var1, (float)var50, (float)var52, (float)var54).color(var64, var65, var66, var67);
+               var0.addVertex(var1, (float)var50, (float)var52, (float)var54).setColor(var64, var65, var66, var67);
                var62 = var48 / var26;
                var64 = (int)((double)var34 + (double)(var38 - var34) * var62);
                var65 = (int)((double)var35 + (double)(var39 - var35) * var62);
                var66 = (int)((double)var36 + (double)(var40 - var36) * var62);
                var67 = (int)((double)var37 + (double)(var41 - var37) * var62);
-               var0.vertex(var1, (float)var56, (float)var58, (float)var60).color(var64, var65, var66, var67);
+               var0.addVertex(var1, (float)var56, (float)var58, (float)var60).setColor(var64, var65, var66, var67);
             }
          }
       }

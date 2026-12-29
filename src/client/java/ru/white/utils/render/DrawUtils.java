@@ -11,8 +11,8 @@ import ru.white.utils.math.ColorUtils;
 import java.awt.Color;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.resources.Identifier;
 import org.joml.Matrix4f;
 
 @Environment(EnvType.CLIENT)
@@ -75,7 +75,7 @@ public static final class Texture {
       }
 
       public static void drawTexture(
-         DrawContext var0,
+         GuiGraphicsExtractor var0,
          Identifier var1,
          float var2,
          float var3,
@@ -93,7 +93,7 @@ public static final class Texture {
       }
 
       public static void drawTexture(
-         DrawContext var0,
+         GuiGraphicsExtractor var0,
          Identifier var1,
          float var2,
          float var3,
@@ -192,7 +192,7 @@ public static final class Shape {
          RenderUtils.gradientRect(var0, var1, var2, var3, var4, var5, var6, var7, var8);
       }
 
-      public static void roundedCircleProgress(DrawContext var0, float var1, float var2, float var3, float var4, float var5, int var6, int var7, int var8) {
+      public static void roundedCircleProgress(GuiGraphicsExtractor var0, float var1, float var2, float var3, float var4, float var5, int var6, int var7, int var8) {
          var5 = Math.max(0.0F, Math.min(1.0F, var5));
          if (!(var3 <= 0.0F) && !(var4 <= 0.0F)) {
             Render2D var9 = ru.white.MoluchClient.get().render2D();

@@ -17,11 +17,11 @@ import ru.white.utils.math.RenderMathUtils;
 import java.util.List;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.network.AbstractClientPlayerEntity;
-import net.minecraft.client.option.Perspective;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
 
 @ModuleInfoAnnotation(
    name = "Arrows",
@@ -36,12 +36,12 @@ public class PlayerArrowsModule extends Module {
    public FloatSetting size = new FloatSetting(this, "Размер", 30.0F, 12.0F, 80.0F, 1.0F);
    public FloatSetting radius = new FloatSetting(this, "Радиус от прицела", 50.0F, 20.0F, 80.0F, 1.0F);
    private final Animator animation = new Animator();
-   private static final Identifier ARROW_TEX = Identifier.of("client", "textures/arrow1.png");
+   private static final Identifier ARROW_TEX = Identifier.fromNamespaceAndPath("client", "textures/arrow1.png");
 
    @PriorityAnnotation
    public void onTick(CooldownTickEvent var1) {
       if (mc.player != null) {
-         this.animation.run(mc.player.isSprinting() ? 1.0 : (mc.currentScreen == null ? 0.0 : 6.0), 0.1F, EasingFunctions.SINE_OUT);
+         this.animation.run(mc.player.isSprinting() ? 1.0 : (mc.gui.screen() == null ? 0.0 : 6.0), 0.1F, EasingFunctions.SINE_OUT);
       }
    }
 
@@ -49,19 +49,19 @@ public class PlayerArrowsModule extends Module {
       priority = -500
    )
    public void onDisplay(RenderContextEvent var1) {
-      if (mc.player != null && mc.world != null) {
-         if (!mc.options.hudHidden && mc.options.getPerspective().equals(Perspective.FIRST_PERSON)) {
-            List<AbstractClientPlayerEntity> var2 = (List<AbstractClientPlayerEntity>)(List<?>)mc.world.getPlayers().stream().filter(var0 -> var0 != mc.player).filter(var1x -> {
+      if (mc.player != null && mc.level != null) {
+         if (!mc.gui.hud.isHidden() && mc.options.getCameraType().equals(CameraType.FIRST_PERSON)) {
+            List<AbstractClientPlayer> var2 = (List<AbstractClientPlayer>)(List<?>)mc.level.players().stream().filter(var0 -> var0 != mc.player).filter(var1x -> {
                boolean var2x = isFriend(var1x);
                return this.onlyFriends.getValue() ? var2x : this.showFriends.getValue() || !var2x;
             }).filter(var1x -> !this.onlyArmored.getValue() || hasArmor(var1x)).toList();
             if (!var2.isEmpty()) {
                this.animation.update();
                float var3 = 2.0F;
-               float var4 = (float)mc.getWindow().getScaleFactor();
+               float var4 = (float)mc.getWindow().getGuiScale();
                float var5 = var3 / var4;
-               int var6 = (int)((float)mc.getWindow().getScaledWidth() / var5);
-               int var7 = (int)((float)mc.getWindow().getScaledHeight() / var5);
+               int var6 = (int)((float)mc.getWindow().getGuiScaledWidth() / var5);
+               int var7 = (int)((float)mc.getWindow().getGuiScaledHeight() / var5);
                float var8 = var1.getPartialTicks();
                float var9 = (float)var6 / 2.0F;
                float var10 = (float)var7 / 2.0F;
@@ -69,9 +69,9 @@ public class PlayerArrowsModule extends Module {
                float var12 = var10 - this.radius.getValue() - this.radius.getValue() / 4.0F * this.animation.get();
                float var13 = var12 + var11 / 2.0F - var10;
 
-               for (AbstractClientPlayerEntity var15 : var2) {
+               for (AbstractClientPlayer var15 : var2) {
                   int var16 = isFriend(var15) ? ColorUtils.getColor(80, 255, 120, 255) : ColorUtils.fade(1);
-                  float var17 = getAngle(var15, var8) - mc.gameRenderer.getCamera().getYaw();
+                  float var17 = getAngle(var15, var8) - mc.gameRenderer.mainCamera().yRot();
                   float var18 = (float)Math.toRadians((double)var17);
                   float var19 = var9 - var13 * (float)Math.sin((double)var18);
                   float var20 = var10 + var13 * (float)Math.cos((double)var18);
@@ -99,26 +99,26 @@ public class PlayerArrowsModule extends Module {
       }
    }
 
-   private static boolean hasArmor(AbstractClientPlayerEntity var0) {
-      return !var0.getEquippedStack(EquipmentSlot.HEAD).isEmpty()
-         || !var0.getEquippedStack(EquipmentSlot.CHEST).isEmpty()
-         || !var0.getEquippedStack(EquipmentSlot.LEGS).isEmpty()
-         || !var0.getEquippedStack(EquipmentSlot.FEET).isEmpty();
+   private static boolean hasArmor(AbstractClientPlayer var0) {
+      return !var0.getItemBySlot(EquipmentSlot.HEAD).isEmpty()
+         || !var0.getItemBySlot(EquipmentSlot.CHEST).isEmpty()
+         || !var0.getItemBySlot(EquipmentSlot.LEGS).isEmpty()
+         || !var0.getItemBySlot(EquipmentSlot.FEET).isEmpty();
    }
 
-   private static boolean isFriend(AbstractClientPlayerEntity var0) {
+   private static boolean isFriend(AbstractClientPlayer var0) {
       return MoluchClient.get().friendManager().isFriend(var0.getName().getString())
-         || MoluchClient.get().friendManager().isFriend(var0.getNameForScoreboard());
+         || MoluchClient.get().friendManager().isFriend(var0.getScoreboardName());
    }
 
    private static float getAngle(Entity var0, float var1) {
       double var2 = (double)(
-         RenderMathUtils.interpolate(var0.lastRenderX, var0.getX(), (double)var1)
-            - RenderMathUtils.interpolate(mc.player.lastRenderX, mc.player.getX(), (double)var1)
+         RenderMathUtils.interpolate(var0.xOld, var0.getX(), (double)var1)
+            - RenderMathUtils.interpolate(mc.player.xOld, mc.player.getX(), (double)var1)
       );
       double var4 = (double)(
-         RenderMathUtils.interpolate(var0.lastRenderZ, var0.getZ(), (double)var1)
-            - RenderMathUtils.interpolate(mc.player.lastRenderZ, mc.player.getZ(), (double)var1)
+         RenderMathUtils.interpolate(var0.zOld, var0.getZ(), (double)var1)
+            - RenderMathUtils.interpolate(mc.player.zOld, mc.player.getZ(), (double)var1)
       );
       return (float)(-(Math.atan2(var2, var4) * (180.0 / Math.PI)));
    }

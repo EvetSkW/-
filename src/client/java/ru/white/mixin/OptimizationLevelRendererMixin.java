@@ -2,7 +2,7 @@ package ru.white.mixin;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.render.WorldRenderer;
+import net.minecraft.client.renderer.extract.LevelExtractor;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -12,10 +12,10 @@ import ru.white.utils.EntityVisibilityCache;
 import ru.white.module.impl.render.OptimizationModule;
 
 @Environment(EnvType.CLIENT)
-@Mixin({WorldRenderer.class})
+@Mixin({LevelExtractor.class})
 public abstract class OptimizationLevelRendererMixin {
    @Inject(
-      method = {"fillEntityRenderStates"},
+      method = {"extractVisibleEntities"},
       at = {@At("HEAD")},
       require = 0
    )
@@ -24,10 +24,10 @@ public abstract class OptimizationLevelRendererMixin {
    }
 
    @ModifyArg(
-      method = {"fillEntityRenderStates"},
+      method = {"extractVisibleEntities"},
       at = @At(
          value = "INVOKE",
-         target = "Lnet/minecraft/entity/Entity;setRenderDistanceMultiplier(D)V"
+         target = "Lnet/minecraft/world/entity/Entity;setViewScale(D)V"
       ),
       index = 0,
       require = 0
@@ -36,15 +36,5 @@ public abstract class OptimizationLevelRendererMixin {
       return OptimizationModule.scaleEntityViewScale(var1);
    }
 
-   @Inject(
-      method = {"renderClouds"},
-      at = {@At("HEAD")},
-      cancellable = true,
-      require = 0
-   )
-   private void white$skipClouds(CallbackInfo var1) {
-      if (OptimizationModule.cullClouds()) {
-         var1.cancel();
-      }
-   }
+
 }

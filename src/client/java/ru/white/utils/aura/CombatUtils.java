@@ -9,29 +9,29 @@ import ru.white.utils.player.PlayerUtil;
 import java.security.SecureRandom;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.attribute.EntityAttributes;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.AxeItem;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.network.packet.c2s.play.PlayerActionC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerInteractItemC2SPacket;
-import net.minecraft.network.packet.c2s.play.UpdateSelectedSlotC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerActionC2SPacket.Action;
-import net.minecraft.registry.tag.FluidTags;
-import net.minecraft.util.Hand;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.world.World;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action;
+import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.component.SwingAnimation;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
 
 @Environment(EnvType.CLIENT)
 public final class CombatUtils implements MinecraftAccessor {
    private static final SecureRandom secureRandom = new SecureRandom();
-   private static final MinecraftClient mc = MinecraftClient.getInstance();
+   private static final Minecraft mc = Minecraft.getInstance();
    public static long hitCounterCPSBypass;
    private static final TimerUtil cooldownTimer = new TimerUtil();
    private static boolean missDetected;
@@ -49,12 +49,12 @@ public final class CombatUtils implements MinecraftAccessor {
       return hitCounterCPSBypass % 7L == 3L;
    }
 
-   public static PlayerEntity getSelf() {
+   public static Player getSelf() {
       return mc.player;
    }
 
-   public static World getWorld() {
-      return mc.world;
+   public static Level getWorld() {
+      return mc.level;
    }
 
    public static float applyGaussianJitter(float var0) {
@@ -87,7 +87,7 @@ public final class CombatUtils implements MinecraftAccessor {
          return -1;
       } else {
          for (int var0 = 0; var0 < 9; var0++) {
-            if (mc.player.getInventory().getStack(var0).getItem() instanceof AxeItem) {
+            if (mc.player.getInventory().getItem(var0).is(net.minecraft.tags.ItemTags.AXES)) {
                return var0;
             }
          }
@@ -101,13 +101,13 @@ public final class CombatUtils implements MinecraftAccessor {
       }, () -> {
       }};
       if (var1 && mc.player != null) {
-         if (var0 instanceof PlayerEntity var3) {
+         if (var0 instanceof Player var3) {
             if (!var3.isBlocking()) {
                return var2;
             }
 
-            ItemStack var4 = var3.getMainHandStack();
-            ItemStack var5 = var3.getOffHandStack();
+            ItemStack var4 = var3.getMainHandItem();
+            ItemStack var5 = var3.getOffhandItem();
             Item var6 = var4.isEmpty() ? null : var4.getItem();
             Item var7 = var5.isEmpty() ? null : var5.getItem();
             if (var6 == Items.SHIELD || var7 == Items.SHIELD) {
@@ -115,13 +115,13 @@ public final class CombatUtils implements MinecraftAccessor {
                int var9 = mc.player.getInventory().getSelectedSlot();
                if (var8 != -1 && var8 != var9) {
                   var2[0] = () -> {
-                     if (mc.getNetworkHandler() != null) {
-                        mc.getNetworkHandler().sendPacket(new UpdateSelectedSlotC2SPacket(var8));
+                     if (mc.getConnection() != null) {
+                        mc.getConnection().send(new ServerboundSetCarriedItemPacket(var8));
                      }
                   };
                   var2[1] = () -> {
-                     if (mc.getNetworkHandler() != null) {
-                        mc.getNetworkHandler().sendPacket(new UpdateSelectedSlotC2SPacket(var9));
+                     if (mc.getConnection() != null) {
+                        mc.getConnection().send(new ServerboundSetCarriedItemPacket(var9));
                      }
                   };
                }
@@ -140,13 +140,13 @@ public final class CombatUtils implements MinecraftAccessor {
       }};
       if (var0 && mc.player != null) {
          if (mc.player.isBlocking()) {
-            Hand var2 = mc.player.getActiveHand();
+            InteractionHand var2 = mc.player.getUsedItemHand();
             if (var2 == null) {
                return var1;
             }
 
-            var1[0] = () -> mc.getNetworkHandler().sendPacket(new PlayerActionC2SPacket(Action.RELEASE_USE_ITEM, BlockPos.ORIGIN, Direction.DOWN));
-            var1[1] = () -> mc.getNetworkHandler().sendPacket(new PlayerInteractItemC2SPacket(var2, 0, mc.player.getYaw(), mc.player.getPitch()));
+            var1[0] = () -> mc.getConnection().send(new ServerboundPlayerActionPacket(Action.RELEASE_USE_ITEM, BlockPos.ZERO, Direction.DOWN));
+            var1[1] = () -> mc.getConnection().send(new ServerboundUseItemPacket(var2, 0, mc.player.getYRot(), mc.player.getXRot()));
          }
 
          return var1;
@@ -160,17 +160,17 @@ public final class CombatUtils implements MinecraftAccessor {
       }, () -> {
       }};
       if (var0 && mc.player != null) {
-         if (mc.player.isSprinting() && !mc.player.isOnGround() && !PlayerState.hasMovementRestrictions()) {
+         if (mc.player.isSprinting() && !mc.player.onGround() && !PlayerState.hasMovementRestrictions()) {
             var1[0] = () -> {
                if (AttackAura.get().typeSprint.is("Silent")) {
-                  mc.options.sprintKey.setPressed(false);
+                  mc.options.keySprint.setDown(false);
                } else {
-                  mc.options.sprintKey.setPressed(false);
+                  mc.options.keySprint.setDown(false);
                   mc.player.setSprinting(false);
                }
             };
             var1[1] = () -> {
-               mc.options.sprintKey.setPressed(true);
+               mc.options.keySprint.setDown(true);
                mc.player.setSprinting(true);
             };
          }
@@ -184,7 +184,7 @@ public final class CombatUtils implements MinecraftAccessor {
    public static boolean isBestMomentToHit(boolean var0) {
       if (mc.player == null) {
          return true;
-      } else if (mc.player.getMainHandStack().getItem() == Items.MACE) {
+      } else if (mc.player.getMainHandItem().getItem() == Items.MACE) {
          return true;
       } else if (!var0) {
          return true;
@@ -192,30 +192,30 @@ public final class CombatUtils implements MinecraftAccessor {
          return true;
       } else {
          boolean var1 = PlayerState.isPlayerInCriticalState();
-         boolean var2 = AttackAura.get().others.getValue("Умные криты") && !mc.options.jumpKey.isPressed();
+         boolean var2 = AttackAura.get().others.getValue("Умные криты") && !mc.options.keyJump.isDown();
          return var2 || var1 || PlayerState.hasMovementRestrictions();
       }
    }
 
    public static boolean isBestMomentToHitNeuro(boolean var0) {
-      if (mc.player != null && mc.player.getMainHandStack().getItem() != Items.MACE && var0) {
-         boolean var1 = AttackAura.get().others.getValue("Умные криты") && !mc.options.jumpKey.isPressed();
-         boolean var2 = !mc.player.isOnGround() && mc.player.fallDistance > 0.0;
+      if (mc.player != null && mc.player.getMainHandItem().getItem() != Items.MACE && var0) {
+         boolean var1 = AttackAura.get().others.getValue("Умные криты") && !mc.options.keyJump.isDown();
+         boolean var2 = !mc.player.onGround() && mc.player.fallDistance > 0.0;
          return var1 || var2 || PlayerState.hasMovementRestrictions();
       } else {
          return true;
       }
    }
 
-   public static boolean useEntity(LivingEntity var0, Runnable var1, Runnable var2, Hand var3, boolean var4) {
+   public static boolean useEntity(LivingEntity var0, Runnable var1, Runnable var2, InteractionHand var3, boolean var4) {
       if (var1 != null) {
          var1.run();
       }
 
-      if (var0 != null && mc.interactionManager != null && mc.player != null) {
-         mc.interactionManager.attackEntity(mc.player, var0);
+      if (var0 != null && mc.gameMode != null && mc.player != null) {
+         mc.gameMode.attack(mc.player, var0);
          if (var3 != null) {
-            mc.player.swingHand(var3);
+            mc.player.swingAndResetAttackStrength(var3, SwingAnimation.DEFAULT, true);
          }
 
          if (var4) {
@@ -238,7 +238,7 @@ public final class CombatUtils implements MinecraftAccessor {
       if (mc.player == null) {
          return 500L;
       } else {
-         double var0 = mc.player.getAttributeValue(EntityAttributes.ATTACK_SPEED);
+         double var0 = mc.player.getAttributeValue(Attributes.ATTACK_SPEED);
          float var4 = 0.2F;
          long var2 = (long)(1.0 / var0 * 1000.0 * (double)(1.0F - Math.min(var4, 1.0F)));
          if (var0 == 4.0 || var0 == 4.4000000059604645 || var0 == 4.800000011920929) {
@@ -272,7 +272,7 @@ public final class CombatUtils implements MinecraftAccessor {
    public static boolean anyEntityOnRay(LivingEntity var0, double var1) {
       return var0 != null
          && RayTraceUtil.rayTraceEntity(
-            MathHelper.wrapDegrees(mc.player.getYaw()), mc.player.getPitch(), (double)((float)var1), var0
+            Mth.wrapDegrees(mc.player.getYRot()), mc.player.getXRot(), (double)((float)var1), var0
          );
    }
 
@@ -309,17 +309,17 @@ public final class CombatUtils implements MinecraftAccessor {
    public static boolean resetSprintTickP(LivingEntity var0, float[] var1) {
       return var0 != null
          && shouldAttack(var0, false, false, -20L, var1)
-         && !mc.player.isOnGround()
-         && !mc.player.isSubmergedIn(FluidTags.WATER)
-         && mc.player.getVelocity().y <= 0.0030162615090425808;
+         && !mc.player.onGround()
+         && !mc.player.isEyeInFluid(FluidTags.WATER)
+         && mc.player.getDeltaMovement().y <= 0.0030162615090425808;
    }
 
    public static boolean resetSprintTick(LivingEntity var0, float[] var1) {
       return var0 != null
          && shouldAttack(var0, false, false, -50L, var1)
-         && !mc.player.isOnGround()
-         && !mc.player.isSubmergedIn(FluidTags.WATER)
-         && mc.player.getVelocity().y <= 0.0030162615090425808;
+         && !mc.player.onGround()
+         && !mc.player.isEyeInFluid(FluidTags.WATER)
+         && mc.player.getDeltaMovement().y <= 0.0030162615090425808;
    }
 
    private static int maxHitsCountOnMiss() {
@@ -336,7 +336,7 @@ public final class CombatUtils implements MinecraftAccessor {
          antiMissesHittingReset();
       }
 
-      if (var3 && var0 != null && msCooldownHasMs(cpsBypassTrigger() ? 250L : 150L) && mc.player.handSwinging) {
+      if (var3 && var0 != null && msCooldownHasMs(cpsBypassTrigger() ? 250L : 150L) && mc.player.isSwinging()) {
          if (!missDetected && counterTo0PostMissHits == 0 && var0.hurtTime == 0) {
             missDetected = true;
             counterTo0PostMissHits = maxHitsCountOnMiss();
@@ -344,7 +344,7 @@ public final class CombatUtils implements MinecraftAccessor {
 
          if (missDetected && counterTo0PostMissHits > 0 && var0 != null && (!var2 || anyEntityOnRay(var0, 6.0)) && useEntity(var0, () -> {
          }, () -> {
-         }, Hand.MAIN_HAND, var1)) {
+         }, InteractionHand.MAIN_HAND, var1)) {
             counterTo0PostMissHits--;
          }
       }

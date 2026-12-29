@@ -33,7 +33,7 @@ public final class FogBlurModule extends Module {
    )
    public void onRender(WorldRenderEvent var1) {
       if (this.isEnabled()) {
-         if (mc.player != null && mc.world != null) {
+         if (mc.player != null && mc.level != null) {
             int var2 = ColorUtils.getClientColor1(1);
             int var3 = ColorUtils.getClientColor1(1);
             int var4 = ColorUtils.getClientColor1(270);

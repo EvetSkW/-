@@ -17,11 +17,11 @@ import ru.white.utils.math.RenderMathUtils;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.util.hit.EntityHitResult;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.Vec3;
 
 @ModuleInfoAnnotation(
    name = "Hit Boxes",
@@ -51,9 +51,9 @@ public class HitBoxesModule extends Module {
 
    @PriorityAnnotation
    public void onUpdate(TickEvent var1) {
-      if (mc.player != null && mc.world != null && this.type.is("Ротация")) {
+      if (mc.player != null && mc.level != null && this.type.is("Ротация")) {
          if (this.typeRot.is("Постоянный")) {
-            if (!(mc.crosshairTarget instanceof EntityHitResult var3)) {
+            if (!(mc.hitResult instanceof EntityHitResult var3)) {
                pendingTarget = null;
                return;
             }
@@ -63,7 +63,7 @@ public class HitBoxesModule extends Module {
                return;
             }
 
-            if (var5 instanceof PlayerEntity var6) {
+            if (var5 instanceof Player var6) {
                pendingTarget = var6;
                this.onHitBox(var6);
             } else {
@@ -89,9 +89,9 @@ public class HitBoxesModule extends Module {
 
    public void onHitBox(LivingEntity var1) {
       if (this.typeRot.is("Постоянный")) {
-         Vec3d var2 = RaycastUtils.getBestVector3dOnEntityBox(var1.getBoundingBox(), false).subtract(mc.player.getEyePos());
+         Vec3 var2 = RaycastUtils.getBestVector3dOnEntityBox(var1.getBoundingBox(), false).subtract(mc.player.getEyePosition());
          float var3 = (float)Math.toDegrees(Math.atan2(-var2.x, var2.z));
-         float var4 = (float)MathHelper.clamp(-Math.toDegrees(Math.atan2(var2.y, Math.hypot(var2.x, var2.z))), -90.0, 90.0);
+         float var4 = (float)Mth.clamp(-Math.toDegrees(Math.atan2(var2.y, Math.hypot(var2.x, var2.z))), -90.0, 90.0);
          float var5 = (float)Math.cos((double)System.currentTimeMillis() / 40.0);
          float var6 = (float)Math.sin((double)System.currentTimeMillis() / 70.0);
          float var7 = var5 * RenderMathUtils.randomLerp(1.0F, 2.0F);
@@ -110,9 +110,9 @@ public class HitBoxesModule extends Module {
       }
 
       if (this.typeRot.is("При ударе")) {
-         Vec3d var10 = var1.getEntityPos().add(0.0, (double)(var1.getHeight() / 2.0F), 0.0).subtract(mc.player.getEyePos()).normalize();
+         Vec3 var10 = var1.position().add(0.0, (double)(var1.getBbHeight() / 2.0F), 0.0).subtract(mc.player.getEyePosition()).normalize();
          float var11 = (float)Math.toDegrees(Math.atan2(-var10.x, var10.z));
-         float var12 = (float)MathHelper.clamp(
+         float var12 = (float)Mth.clamp(
             -Math.toDegrees(Math.atan2(var10.y, Math.hypot(var10.x, var10.z))), -90.0, 90.0
          );
          float var13 = (float)Math.cos((double)System.currentTimeMillis() / 180.0);

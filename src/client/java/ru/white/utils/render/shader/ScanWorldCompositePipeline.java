@@ -1,30 +1,30 @@
 package ru.white.utils.render.shader;
 
-import com.mojang.blaze3d.buffers.GpuBuffer;
-import com.mojang.blaze3d.buffers.GpuBufferSlice;
-import com.mojang.blaze3d.pipeline.BlendFunction;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.pipeline.RenderPipeline.Snippet;
-import com.mojang.blaze3d.platform.DepthTestFunction;
-import com.mojang.blaze3d.platform.DestFactor;
-import com.mojang.blaze3d.platform.SourceFactor;
-import com.mojang.blaze3d.systems.CommandEncoder;
-import com.mojang.blaze3d.systems.RenderPass;
+import com.mojang.renderpearl.api.pipeline.BlendFactor;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
+import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline.Snippet;
+import com.mojang.renderpearl.api.pipeline.CompareOp;
+import com.mojang.renderpearl.api.pipeline.UniformType;
+import com.mojang.renderpearl.api.commands.CommandEncoder;
+import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.FilterMode;
-import com.mojang.blaze3d.textures.GpuTextureView;
-import com.mojang.blaze3d.vertex.VertexFormat.DrawMode;
+import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.renderpearl.api.textures.GpuSampler;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import java.util.Optional;
 import java.awt.Color;
 import java.nio.ByteBuffer;
 import java.util.OptionalInt;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gl.GpuSampler;
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.gl.UniformType;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
@@ -32,19 +32,19 @@ import org.lwjgl.system.MemoryUtil;
 
 @Environment(EnvType.CLIENT)
 public final class ScanWorldCompositePipeline {
-   private static final Identifier PIPELINE_ID = Identifier.of("client", "pipeline/scanworld_composite");
-   private static final Identifier SHADER_ID = Identifier.of("client", "core/scanworld_composite");
-   private static final BlendFunction ADD_BLEND = new BlendFunction(SourceFactor.ONE, DestFactor.ONE, SourceFactor.ONE, DestFactor.ONE);
+   private static final Identifier PIPELINE_ID = Identifier.fromNamespaceAndPath("client", "pipeline/scanworld_composite");
+   private static final Identifier SHADER_ID = Identifier.fromNamespaceAndPath("client", "core/scanworld_composite");
+   private static final BlendFunction ADD_BLEND = new BlendFunction(BlendFactor.ONE, BlendFactor.ONE, BlendFactor.ONE, BlendFactor.ONE);
    private static final RenderPipeline PIPELINE = RenderPipelines.register(
-      RenderPipeline.builder(new Snippet[]{RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET})
+      ru.white.utils.render.RenderPipelineFactory.builder(new Snippet[]{ru.white.utils.render.RenderPipelineFactory.MATRICES_PROJECTION_SNIPPET})
          .withLocation(PIPELINE_ID)
          .withVertexShader(SHADER_ID)
          .withFragmentShader(SHADER_ID)
-         .withVertexFormat(VertexFormats.EMPTY, DrawMode.TRIANGLES)
+         .withVertexFormat(null, PrimitiveTopology.TRIANGLES)
          .withUniform("ScanData", UniformType.UNIFORM_BUFFER)
          .withSampler("DepthSampler")
          .withBlend(ADD_BLEND)
-         .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+         .withDepthTestFunction(CompareOp.ALWAYS_PASS)
          .withDepthWrite(false)
          .withCull(false)
          .build()
@@ -89,8 +89,8 @@ public final class ScanWorldCompositePipeline {
       GpuTextureView var2,
       int var3,
       int var4,
-      Vec3d var5,
-      Vec3d var6,
+      Vec3 var5,
+      Vec3 var6,
       Matrix4f var7,
       Matrix4f var8,
       float var9,
@@ -106,18 +106,18 @@ public final class ScanWorldCompositePipeline {
       GpuBuffer var16 = this.nextUniformBuffer();
       CommandEncoder var17 = RenderSystem.getDevice().createCommandEncoder();
       var17.writeToBuffer(var16.slice(0L, (long)this.dataBuffer.remaining()), this.dataBuffer);
-      GpuBufferSlice var18 = RenderSystem.getDynamicUniforms().write(RenderSystem.getModelViewMatrix(), COLOR_MODULATOR, MODEL_OFFSET, TEXTURE_MATRIX);
-      GpuSampler var19 = RenderSystem.getSamplerCache().get(FilterMode.NEAREST);
-      RenderPass var20 = var17.createRenderPass(() -> "client:scanworld_pass", var1, OptionalInt.empty());
+      GpuBufferSlice var18 = RenderSystem.getDynamicUniforms().writeTransform(RenderSystem.getModelViewMatrixCopy(), COLOR_MODULATOR, MODEL_OFFSET, TEXTURE_MATRIX);
+      GpuSampler var19 = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
+      RenderPass var20 = var17.createRenderPass(() -> "client:scanworld_pass", var1, Optional.empty());
 
       try {
-         var20.setPipeline(PIPELINE);
-         var20.setVertexBuffer(0, this.dummyVertexBuffer);
-         var20.bindTexture("DepthSampler", var2, var19);
+         var20.setPipeline(com.mojang.blaze3d.systems.RenderSystem.getCompiledPipeline(PIPELINE));
+         var20.setVertexBuffer(0, this.dummyVertexBuffer.slice());
+         var20.setUniform("DepthSampler", var2, var19);
          RenderSystem.bindDefaultUniforms(var20);
          var20.setUniform("DynamicTransforms", var18);
          var20.setUniform("ScanData", var16);
-         var20.draw(0, 6);
+         var20.draw(6, 1, 0, 0);
       } catch (Throwable var24) {
          if (var20 != null) {
             try {
@@ -138,8 +138,8 @@ public final class ScanWorldCompositePipeline {
    private void prepareUniformData(
       int var1,
       int var2,
-      Vec3d var3,
-      Vec3d var4,
+      Vec3 var3,
+      Vec3 var4,
       Matrix4f var5,
       Matrix4f var6,
       float var7,

@@ -2,17 +2,21 @@ package ru.white.utils.render;
 
 import ru.white.MoluchClient;
 
-import com.mojang.blaze3d.buffers.GpuBuffer;
-import com.mojang.blaze3d.pipeline.BlendFunction;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.platform.DepthTestFunction;
-import com.mojang.blaze3d.systems.CommandEncoder;
-import com.mojang.blaze3d.systems.RenderPass;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.CompareOp;
+import com.mojang.renderpearl.api.pipeline.UniformType;
+import com.mojang.renderpearl.api.commands.CommandEncoder;
+import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.FilterMode;
-import com.mojang.blaze3d.textures.GpuTexture;
-import com.mojang.blaze3d.textures.GpuTextureView;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.renderpearl.api.textures.GpuSampler;
+import com.mojang.renderpearl.api.textures.GpuTexture;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.renderpearl.api.vertex.VertexFormat;
 import java.nio.Buffer;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
@@ -20,13 +24,10 @@ import java.util.HashMap;
 import java.util.Map;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.GpuSampler;
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.gl.UniformType;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.texture.AbstractTexture;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.resources.Identifier;
 import org.lwjgl.system.MemoryUtil;
 import ru.white.utils.animation.AnimationState;
 import ru.white.utils.render.RenderBatchManager;
@@ -34,27 +35,27 @@ import ru.white.utils.render.RenderBatchManager;
 @Environment(value=EnvType.CLIENT)
 public class TexturePipeline
 implements RenderBatchManager.MoluchClient {
-    private static final Identifier PIPELINE_ID = Identifier.of((String)"client", (String)"pipeline/texture");
-    private static final Identifier VERTEX_SHADER = Identifier.of((String)"client", (String)"core/texture");
-    private static final Identifier FRAGMENT_SHADER = Identifier.of((String)"client", (String)"core/texture");
+    private static final Identifier PIPELINE_ID = Identifier.fromNamespaceAndPath((String)"client", (String)"pipeline/texture");
+    private static final Identifier VERTEX_SHADER = Identifier.fromNamespaceAndPath((String)"client", (String)"core/texture");
+    private static final Identifier FRAGMENT_SHADER = Identifier.fromNamespaceAndPath((String)"client", (String)"core/texture");
     private static final float FIXED_GUI_SCALE = 2.0f;
-    private static final RenderPipeline PIPELINE = RenderPipelines.register((RenderPipeline)RenderPipeline.builder((RenderPipeline.Snippet[])new RenderPipeline.Snippet[]{RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET}).withLocation(PIPELINE_ID).withVertexShader(VERTEX_SHADER).withFragmentShader(FRAGMENT_SHADER).withVertexFormat(VertexFormats.EMPTY, VertexFormat.DrawMode.TRIANGLES).withUniform("TextureData", UniformType.UNIFORM_BUFFER).withSampler("Sampler0").withBlend(BlendFunction.TRANSLUCENT).withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST).withDepthWrite(false).withCull(false).build());
-    private static final RenderPipeline GLOW_PIPELINE = RenderPipelines.register((RenderPipeline)RenderPipeline.builder((RenderPipeline.Snippet[])new RenderPipeline.Snippet[]{RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET}).withLocation(Identifier.of((String)"client", (String)"pipeline/texture_glow")).withVertexShader(VERTEX_SHADER).withFragmentShader(FRAGMENT_SHADER).withVertexFormat(VertexFormats.EMPTY, VertexFormat.DrawMode.TRIANGLES).withUniform("TextureData", UniformType.UNIFORM_BUFFER).withSampler("Sampler0").withBlend(BlendFunction.LIGHTNING).withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST).withDepthWrite(false).withCull(false).build());
-    private static final int BUFFER_SIZE = 256;
+    private static final RenderPipeline PIPELINE = RenderPipelines.register((RenderPipeline)ru.white.utils.render.RenderPipelineFactory.builder((RenderPipeline.Snippet[])new RenderPipeline.Snippet[]{ru.white.utils.render.RenderPipelineFactory.MATRICES_PROJECTION_SNIPPET}).withLocation(PIPELINE_ID).withVertexShader(VERTEX_SHADER).withFragmentShader(FRAGMENT_SHADER).withVertexFormat(null, PrimitiveTopology.TRIANGLES).withUniform("TextureData", UniformType.UNIFORM_BUFFER).withSampler("Sampler0").withBlend(BlendFunction.TRANSLUCENT).withDepthTestFunction(CompareOp.ALWAYS_PASS).withDepthWrite(false).withCull(false).build());
+    private static final RenderPipeline GLOW_PIPELINE = RenderPipelines.register((RenderPipeline)ru.white.utils.render.RenderPipelineFactory.builder((RenderPipeline.Snippet[])new RenderPipeline.Snippet[]{ru.white.utils.render.RenderPipelineFactory.MATRICES_PROJECTION_SNIPPET}).withLocation(Identifier.fromNamespaceAndPath((String)"client", (String)"pipeline/texture_glow")).withVertexShader(VERTEX_SHADER).withFragmentShader(FRAGMENT_SHADER).withVertexFormat(null, PrimitiveTopology.TRIANGLES).withUniform("TextureData", UniformType.UNIFORM_BUFFER).withSampler("Sampler0").withBlend(BlendFunction.LIGHTNING).withDepthTestFunction(CompareOp.ALWAYS_PASS).withDepthWrite(false).withCull(false).build());
+    private static final int BUFFER_SIZE = 8208;
     private static final int UNIFORM_RING = 64;
     private GpuBuffer[] uniformBuffers;
     private int uniformRingIndex = 0;
     private GpuBuffer dummyVertexBuffer;
     private ByteBuffer dataBuffer;
     private boolean initialized = false;
-    private final ArrayList<MoluchClient> pendingDraws = new ArrayList();
+    private final ArrayList<ru.white.utils.render.TexturePipeline.MoluchClient> pendingDraws = new ArrayList();
     private final Map<GpuTexture, GpuTextureView> textureViewCache = new HashMap<GpuTexture, GpuTextureView>();
 
     private void ensureInitialized() {
         if (this.initialized) {
             return;
         }
-        this.dataBuffer = MemoryUtil.memAlloc((int)256);
+        this.dataBuffer = MemoryUtil.memAlloc(BUFFER_SIZE);
         ByteBuffer byteBuffer = MemoryUtil.memAlloc((int)4);
         byteBuffer.putInt(0);
         byteBuffer.flip();
@@ -68,7 +69,7 @@ implements RenderBatchManager.MoluchClient {
         GpuBuffer gpuBuffer = this.uniformBuffers[this.uniformRingIndex];
         if (gpuBuffer == null) {
             int n = this.uniformRingIndex;
-            this.uniformBuffers[this.uniformRingIndex] = gpuBuffer = RenderSystem.getDevice().createBuffer(() -> "minecraft:texture_uniform_" + n, 136, 256L);
+            this.uniformBuffers[this.uniformRingIndex] = gpuBuffer = RenderSystem.getDevice().createBuffer(() -> "minecraft:texture_uniform_" + n, 136, (long)BUFFER_SIZE);
         }
         this.uniformRingIndex = (this.uniformRingIndex + 1) % 64;
         return gpuBuffer;
@@ -87,25 +88,25 @@ implements RenderBatchManager.MoluchClient {
     }
 
     private void queueDraw(Identifier identifier, float f, float f2, float f3, float f4, float f5, float f6, float f7, float f8, int[] nArray, float[] fArray, float f9, float f10, RenderPipeline renderPipeline) {
-        MinecraftClient minecraftClient = MinecraftClient.getInstance();
-        if (minecraftClient.getFramebuffer() == null) {
+        Minecraft minecraftClient = Minecraft.getInstance();
+        if (minecraftClient.gameRenderer.mainRenderTarget() == null) {
             return;
         }
         AbstractTexture abstractTexture = minecraftClient.getTextureManager().getTexture(identifier);
         if (abstractTexture == null) {
             return;
         }
-        GpuTexture gpuTexture = abstractTexture.getGlTexture();
+        GpuTexture gpuTexture = abstractTexture.getTexture();
         if (gpuTexture == null) {
             return;
         }
         this.ensureInitialized();
-        float f11 = (float)minecraftClient.getWindow().getFramebufferWidth() / 2.0f;
-        float f12 = (float)minecraftClient.getWindow().getFramebufferHeight() / 2.0f;
+        float f11 = (float)minecraftClient.getWindow().getWidth() / 2.0f;
+        float f12 = (float)minecraftClient.getWindow().getHeight() / 2.0f;
         this.prepareUniformData(f, f2, f3, f4, f5, f6, f7, f8, f11, f12, 2.0f, nArray, fArray, f9, f10);
         GpuBuffer gpuBuffer = this.nextUniformBuffer();
         RenderSystem.getDevice().createCommandEncoder().writeToBuffer(gpuBuffer.slice(0L, (long)this.dataBuffer.remaining()), this.dataBuffer);
-        this.pendingDraws.add(new MoluchClient(renderPipeline, this.getCachedTextureView(gpuTexture), gpuBuffer));
+        this.pendingDraws.add(new ru.white.utils.render.TexturePipeline.MoluchClient(renderPipeline, this.getCachedTextureView(gpuTexture), gpuBuffer));
         if (RenderBatchManager.isEnabled()) {
             RenderBatchManager.register(this);
             if (this.pendingDraws.size() >= 64) {
@@ -131,18 +132,18 @@ implements RenderBatchManager.MoluchClient {
         if (this.pendingDraws.isEmpty()) {
             return;
         }
-        GpuSampler gpuSampler = RenderSystem.getSamplerCache().get(FilterMode.LINEAR);
+        GpuSampler gpuSampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
         RenderPipeline renderPipeline = null;
-        for (MoluchClient MoluchClient2 : this.pendingDraws) {
+        for (ru.white.utils.render.TexturePipeline.MoluchClient MoluchClient2 : this.pendingDraws) {
             if (MoluchClient2.view().isClosed()) continue;
             if (MoluchClient2.pipeline() != renderPipeline) {
-                renderPass.setPipeline(MoluchClient2.pipeline());
-                renderPass.setVertexBuffer(0, this.dummyVertexBuffer);
+                renderPass.setPipeline(com.mojang.blaze3d.systems.RenderSystem.getCompiledPipeline(MoluchClient2.pipeline()));
+                renderPass.setVertexBuffer(0, this.dummyVertexBuffer.slice());
                 renderPipeline = MoluchClient2.pipeline();
             }
-            renderPass.bindTexture("Sampler0", MoluchClient2.view(), gpuSampler);
+            renderPass.setUniform("Sampler0", MoluchClient2.view(), gpuSampler);
             renderPass.setUniform("TextureData", MoluchClient2.uniformBuffer());
-            renderPass.draw(0, 6);
+            renderPass.draw(6, 1, 0, 0);
         }
         this.pendingDraws.clear();
     }

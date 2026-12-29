@@ -21,18 +21,23 @@ import ru.white.utils.math.LyricsFetcher;
 import ru.white.utils.math.MediaHub;
 import ru.white.utils.math.TextLineSplitter;
 import ru.white.utils.render.font.FontRegistry;
-
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.commands.CommandEncoder;
+import com.mojang.renderpearl.api.commands.RenderPass;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ThreadLocalRandom;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.VertexConsumerProvider.Immediate;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Camera;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.SubmitNodeStorage;
+import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
+import net.minecraft.world.phys.Vec3;
 
 @ModuleInfoAnnotation(
    name = "Kinetic Lyrics",
@@ -163,7 +168,7 @@ public class KineticLyrics extends Module implements MinecraftAccessor {
                   this.currentLyricIndex = 0;
                   this.isPlaying = !this.lyricsQueue.isEmpty();
                };
-               if (mc != null && !mc.isOnThread()) {
+               if (mc != null && !mc.isSameThread()) {
                   mc.execute(var3x);
                } else {
                   var3x.run();
@@ -289,11 +294,11 @@ public class KineticLyrics extends Module implements MinecraftAccessor {
       }
    }
 
-   private Vec3d findNonOverlappingSpawnPos(Vec3d var1, float var2) {
+   private Vec3 findNonOverlappingSpawnPos(Vec3 var1, float var2) {
       double var3 = (double)this.arcSpread.getValue().floatValue();
       double var5 = (double)this.minDistance.getValue().floatValue();
       double var7 = Math.max(var5 + 0.5, (double)this.maxDistance.getValue().floatValue());
-      Vec3d var9 = null;
+      Vec3 var9 = null;
       double var10 = -1.0;
 
       for (int var12 = 0; var12 < 16; var12++) {
@@ -307,7 +312,7 @@ public class KineticLyrics extends Module implements MinecraftAccessor {
          double var27 = var1.x + var23 * var17;
          double var29 = var1.y + var19;
          double var31 = var1.z + var25 * var17;
-         Vec3d var33 = new Vec3d(var27, var29, var31);
+         Vec3 var33 = new Vec3(var27, var29, var31);
          if (this.activeParticles.isEmpty()) {
             return var33;
          }
@@ -336,16 +341,16 @@ public class KineticLyrics extends Module implements MinecraftAccessor {
 
    private void spawnLyricParticle(String var1, long var2, long var4) {
       if (mc.player != null && var1 != null && !var1.isBlank()) {
-         Camera var6 = mc.gameRenderer.getCamera();
-         Vec3d var7 = mc.player.getEyePos();
-         float var8 = var6.getYaw();
+         Camera var6 = mc.gameRenderer.mainCamera();
+         Vec3 var7 = mc.player.getEyePosition();
+         float var8 = var6.yRot();
          int var9 = this.maxLines.getValue().intValue();
 
          while (this.activeParticles.size() >= var9) {
             this.activeParticles.remove(0);
          }
 
-         Vec3d var10 = this.findNonOverlappingSpawnPos(var7, var8);
+         Vec3 var10 = this.findNonOverlappingSpawnPos(var7, var8);
          if (var10 != null) {
             float var11 = this.floatHeight.getValue();
             this.activeParticles.add(new FloatingText(var1, var10, var2, var4, var11));
@@ -367,22 +372,33 @@ public class KineticLyrics extends Module implements MinecraftAccessor {
 
    @PriorityAnnotation
    public void onRender3D(WorldRenderEvent var1) {
-      if (this.isEnabled() && mc.world != null && mc.player != null) {
+      if (this.isEnabled() && mc.level != null && mc.player != null) {
          this.syncPlaybackTime();
          if (!this.activeParticles.isEmpty()) {
-            Camera var2 = mc.gameRenderer.getCamera();
+            Camera var2 = mc.gameRenderer.mainCamera();
             boolean var3 = this.fontMode.is("Жирный");
             String var4 = this.animation.getValue();
             int var5 = this.getActiveColorRgb();
             long var6 = System.currentTimeMillis();
-            MatrixStack var8 = var1.getMatrixStack();
-            Immediate var9 = mc.getBufferBuilders().getEntityVertexConsumers();
+            PoseStack var8 = var1.getMatrixStack();
+            SubmitNodeStorage var9 = new SubmitNodeStorage();
 
             for (FloatingText var11 : this.activeParticles) {
-               var11.render(var8, var2, var9, mc.textRenderer, var3, true, var4, var5, var6);
+               var11.render(var8, var2, var9, mc.font, var3, true, var4, var5, var6);
             }
 
-            var9.draw();
+            CommandEncoder var12 = RenderSystem.getDevice().createCommandEncoder();
+            try (RenderPass var13 = var12.createRenderPass(
+                       () -> "client:kinetic_lyrics",
+                       mc.gameRenderer.mainRenderTarget().getColorTextureView(),
+                       Optional.empty(),
+                       mc.gameRenderer.mainRenderTarget().getDepthTextureView(),
+                       OptionalDouble.empty()
+                   );
+                   FeatureRenderDispatcher.PreparedFrame var14 = mc.gameRenderer.featureRenderDispatcher().prepareFrame(var9)) {
+               RenderSystem.bindDefaultUniforms(var13);
+               FeatureRenderDispatcher.renderAllFeatures(var13, var14);
+            }
          }
       }
    }
@@ -390,7 +406,7 @@ public class KineticLyrics extends Module implements MinecraftAccessor {
    @PriorityAnnotation
    public void onDisplay(RenderContextEvent var1) {
       if (this.isEnabled() && this.debugMode.getValue() && mc.player != null) {
-         DrawContext var2 = var1.getDrawContext();
+         GuiGraphicsExtractor var2 = var1.getDrawContext();
          long var3 = Math.max(0L, this.internalAudioClockMs + this.timeOffset.getValue().longValue());
          String var5 = "Track: " + (this.currentTrackTitle.isEmpty() ? "None" : this.currentTrackTitle + " - " + this.currentTrackArtist);
          String var6 = String.format("Audio Time: %02d:%02d.%03d (%d ms)", var3 / 60000L, var3 % 60000L / 1000L, var3 % 1000L, var3);
