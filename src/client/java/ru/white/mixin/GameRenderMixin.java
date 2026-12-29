@@ -81,9 +81,9 @@ public abstract class GameRenderMixin {
       )}
    )
    private void afterMenuGuiRender(CallbackInfo var1) {
-      if (this.minecraft.gui.overlay() == null && this.minecraft.gui.screen() instanceof MainMenuScreen var2) {
-         var2.renderOverlay(null);
-      }
+      // if (this.minecraft.gui.overlay() == null && this.minecraft.gui.screen() instanceof MainMenuScreen var2) {
+      //    var2.renderOverlay(null);
+      // }
    }
 
    @Inject(
