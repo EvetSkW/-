@@ -66,6 +66,7 @@ public final class ShaderSourceLoader {
       normalized = normalized.replace("#version 410 core", "#version 330");
       normalized = normalized.replace("#moj_import", "#include");
       normalized = normalized.replace("gl_VertexID", "gl_VertexIndex");
+      normalized = normalized.replace("gl_Position = vec4(ndcPos, -1.0, 1.0);", "gl_Position = vec4(ndcPos, 0.0, 1.0);");
       normalized = normalized.replace("sampler2D sampler", "sampler2D samplerValue");
       normalized = normalized.replace("texture(sampler,", "texture(samplerValue,");
       normalized = normalized.replace("vec4 chars[1024];", "vec4 chars[1020];");
