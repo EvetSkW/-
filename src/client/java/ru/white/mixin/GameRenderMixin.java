@@ -308,7 +308,7 @@ public abstract class GameRenderMixin {
             var7.renderEffect();
          }
 
-         DrawUtils.Matrix.lastProjMat.set(cameraRenderState.projectionMatrix);
+         DrawUtils.Matrix.lastProjMat.set(ru.white.utils.math.ProjectionUtils.getProjectionMatrix(this.mainCamera.getFov()));
          DrawUtils.Matrix.lastModMat.set(RenderSystem.getModelViewMatrixCopy());
          DrawUtils.Matrix.lastWorldSpaceMatrix.set(cameraRenderState.viewRotationMatrix);
          WorldTweaks var9 = WorldTweaks.get();

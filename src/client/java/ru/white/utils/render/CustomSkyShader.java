@@ -63,7 +63,7 @@ public class CustomSkyShader {
          .withUniform("ShaderSkyData", UniformType.UNIFORM_BUFFER)
          .withSampler("Sampler0")
          .withBlend(BlendFunction.TRANSLUCENT)
-         .withDepthTestFunction(CompareOp.LESS_THAN_OR_EQUAL)
+         .withDepthTestFunction(CompareOp.GREATER_THAN_OR_EQUAL)
          .withDepthWrite(false)
          .withCull(false)
          .build()

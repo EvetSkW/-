@@ -55,7 +55,7 @@ public final class RenderPipelineFactory {
    public static final class Builder {
       private final RenderPipeline.Builder delegate;
       private final BindGroupLayout.Builder bindGroupLayout = BindGroupLayout.builder();
-      private CompareOp depthTest = CompareOp.LESS_THAN_OR_EQUAL;
+      private CompareOp depthTest = CompareOp.GREATER_THAN_OR_EQUAL;
       private boolean depthWrite = true;
       private float depthBiasScaleFactor;
       private float depthBiasConstant;

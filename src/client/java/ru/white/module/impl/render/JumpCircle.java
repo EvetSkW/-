@@ -63,7 +63,7 @@ public class JumpCircle extends Module implements ModulePreview {
          .withLocation(Identifier.fromNamespaceAndPath("client", "pipeline/world/textured_quads"))
          .withVertexFormat(DefaultVertexFormat.POSITION_TEX_COLOR, PrimitiveTopology.QUADS)
          .withCull(false)
-         .withDepthTestFunction(CompareOp.LESS_THAN_OR_EQUAL)
+         .withDepthTestFunction(CompareOp.GREATER_THAN_OR_EQUAL)
          .withDepthWrite(false)
          .withBlend(BlendFunction.LIGHTNING)
          .build()

@@ -75,7 +75,7 @@ public class KillEffectModule extends Module implements ModulePreview {
          .withLocation(Identifier.fromNamespaceAndPath("client", "kill_effect_beam"))
          .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, PrimitiveTopology.QUADS)
          .withCull(false)
-         .withDepthTestFunction(CompareOp.LESS_THAN_OR_EQUAL)
+         .withDepthTestFunction(CompareOp.GREATER_THAN_OR_EQUAL)
          .withDepthWrite(false)
          .withBlend(BlendFunction.LIGHTNING)
          .build()

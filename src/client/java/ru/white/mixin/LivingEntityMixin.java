@@ -9,7 +9,6 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffectUtil;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.LivingEntity.SwingDescription;
 import net.minecraft.world.item.component.SwingAnimation;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
@@ -55,11 +54,11 @@ public abstract class LivingEntityMixin implements MinecraftAccessor {
    }
 
    @Inject(
-      method = {"getCurrentSwing"},
-      at = {@At("RETURN")},
+      method = {"getModifiedSwingDuration"},
+      at = {@At("HEAD")},
       cancellable = true
    )
-   private void swingProgressHook(CallbackInfoReturnable<SwingDescription> var1) {
+   private void swingProgressHook(SwingAnimation animation, CallbackInfoReturnable<Integer> var1) {
        if ((Object)this == mc.player) {
          SwingDurationEvent var2 = new SwingDurationEvent();
          var2.hook();
@@ -71,11 +70,7 @@ public abstract class LivingEntityMixin implements MinecraftAccessor {
                var3 *= (float)(this.hasEffect(MobEffects.MINING_FATIGUE) ? 6 + (1 + this.getEffect(MobEffects.MINING_FATIGUE).getAmplifier()) * 2 : 6);
             }
 
-            SwingDescription current = var1.getReturnValue();
-            if (current != null) {
-               int duration = (int)var3;
-               var1.setReturnValue(new SwingDescription(current.hand(), new SwingAnimation(current.animation().type(), duration), duration));
-            }
+            var1.setReturnValue((int)var3);
          }
       }
    }

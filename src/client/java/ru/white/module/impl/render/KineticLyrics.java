@@ -396,6 +396,7 @@ public class KineticLyrics extends Module implements MinecraftAccessor {
                        OptionalDouble.empty()
                    );
                    FeatureRenderDispatcher.PreparedFrame var14 = mc.gameRenderer.featureRenderDispatcher().prepareFrame(var9)) {
+               RenderSystem.bindDefaultUniforms(var13);
                FeatureRenderDispatcher.renderAllFeatures(var13, var14);
             }
          }

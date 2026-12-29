@@ -68,7 +68,7 @@ public class PenguinCompanion extends Module {
          .withLocation(Identifier.fromNamespaceAndPath("client", "nanaly_model"))
          .withVertexFormat(DefaultVertexFormat.POSITION_TEX_COLOR, PrimitiveTopology.TRIANGLES)
          .withCull(false)
-         .withDepthTestFunction(CompareOp.LESS_THAN_OR_EQUAL)
+         .withDepthTestFunction(CompareOp.GREATER_THAN_OR_EQUAL)
          .withDepthWrite(true)
          .withBlend(BlendFunction.TRANSLUCENT)
          .build()
