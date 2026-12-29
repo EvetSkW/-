@@ -35,10 +35,16 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import ru.white.module.impl.render.WorldTweaks;
 import ru.white.screen.HandEditorScreen;
 import ru.white.screen.MainMenuScreen;
+import ru.white.screen.HudLayoutEditor;
 import ru.white.inventorypreset.InventoryPresetHud;
 import ru.white.utils.render.DrawUtils;
+import ru.white.utils.render.Render2D;
+import ru.white.utils.render.ScreenBlur;
 import ru.white.module.impl.render.NoRenderModule;
 import ru.white.module.impl.render.MoggEffectModule;
+import ru.white.module.impl.render.ClickGuiModule;
+import ru.white.module.impl.render.HudSettingsModule;
+import ru.white.manager.event_impl.RenderContextEvent;
 import ru.white.manager.rotation.CameraTarget;
 import ru.white.module.impl.render.ClickGuiScreen;
 import ru.white.module.impl.render.GlassHandsModule;
@@ -69,6 +75,57 @@ public abstract class GameRenderMixin {
    private void onClose(CallbackInfo var1) {
       if (MoluchClient.get() != null && MoluchClient.get().render2D() != null) {
          MoluchClient.get().render2D().close();
+      }
+   }
+
+   @Inject(
+      method = {"render"},
+      at = {@At(
+         value = "INVOKE",
+         target = "Lnet/minecraft/client/gui/render/GuiRenderer;render()V"
+      )}
+   )
+   private void beforeGuiRender(CallbackInfo var1) {
+      if (this.minecraft.level != null) {
+         ScreenBlur.frame();
+         Screen var2 = this.minecraft.gui.screen();
+         if (!this.isLoadingScreen(var2)) {
+            GuiGraphicsExtractor var3 = new GuiGraphicsExtractor(
+               this.minecraft,
+               this.gameRenderState.guiRenderState,
+               (int)this.minecraft.mouseHandler.getScaledXPos(this.minecraft.getWindow()),
+               (int)this.minecraft.mouseHandler.getScaledYPos(this.minecraft.getWindow())
+            );
+            DeltaTracker var4 = this.minecraft.getDeltaTracker();
+            var3.nextStratum();
+            Render2D.beginOverlay();
+            var3.pose().pushMatrix();
+            RenderContextEvent var5 = new RenderContextEvent(var3, var4.getGameTimeDeltaPartialTick(false));
+            ClickGuiModule var6 = MoluchClient.get().moduleManager().get(ClickGuiModule.class);
+            boolean var7 = var6 != null && var6.hudEffect.is("Искажение");
+            boolean var8 = var6 != null && var6.hudEffect.is("Блюр");
+            if (var7 || var8) {
+               ScreenBlur.capture(1);
+            }
+
+            MoluchClient.get().componentManager().get(HudLayoutEditor.class).post(var3.pose());
+            var5.hook();
+            MoluchClient.get().render2D().flushAll();
+            MoluchClient.get().render2D().getFontRenderer().flush();
+            if (var2 instanceof ChatScreen) {
+               HudSettingsModule var9 = MoluchClient.get().moduleManager().get(HudSettingsModule.class);
+               if (var9 != null) {
+                  MoluchClient.get().render2D().flushAll();
+                  MoluchClient.get().render2D().getFontRenderer().flush();
+                  var9.elementPopup.render(var3);
+                  MoluchClient.get().render2D().flushAll();
+                  MoluchClient.get().render2D().getFontRenderer().flush();
+               }
+            }
+
+            var3.pose().popMatrix();
+            Render2D.endOverlay();
+         }
       }
    }
 
@@ -245,7 +302,7 @@ public abstract class GameRenderMixin {
             var7.renderEffect();
          }
 
-         DrawUtils.Matrix.lastProjMat.set(ru.white.utils.math.ProjectionUtils.getProjectionMatrix(this.mainCamera.getFov()));
+         DrawUtils.Matrix.lastProjMat.set(cameraRenderState.projectionMatrix);
          DrawUtils.Matrix.lastModMat.set(RenderSystem.getModelViewMatrixCopy());
          DrawUtils.Matrix.lastWorldSpaceMatrix.set(cameraRenderState.viewRotationMatrix);
          WorldTweaks var9 = WorldTweaks.get();
