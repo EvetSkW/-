@@ -10,6 +10,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import ru.white.module.impl.utils.UnHookModule;
+import ru.white.utils.MouseButtonConverter;
 
 import java.util.Collections;
 import java.util.List;
@@ -138,7 +139,7 @@ public class ChatScreenMixin {
    @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
    private void mouseClicked(MouseButtonEvent click, boolean doubled, CallbackInfoReturnable<Boolean> cir) {
       if (UnHookModule.unhooked) return;
-      int button = click.button();
+      int button = MouseButtonConverter.fromSdl(click.button());
       double mouseX = click.x();
       double mouseY = click.y();
       if (suggestions.isEmpty() || boxCount == 0 || button != 0) return;

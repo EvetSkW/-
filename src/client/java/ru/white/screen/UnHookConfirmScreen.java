@@ -12,6 +12,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import ru.white.module.impl.utils.UnHookModule;
 import ru.white.utils.animation.Animator;
 import ru.white.utils.animation.EasingFunctions;
+import ru.white.utils.MouseButtonConverter;
 import ru.white.utils.math.RenderMathUtils;
 import ru.white.utils.render.DrawUtils;
 import ru.white.utils.render.font.FontRegistry;
@@ -169,7 +170,7 @@ public class UnHookConfirmScreen extends Screen {
         float mx = (float) (click.x() / scaleFix);
         float my = (float) (click.y() / scaleFix);
 
-        if (click.button() == 0) {
+        if (MouseButtonConverter.fromSdl(click.button()) == 0) {
             if (RenderMathUtils.isHovered(mx, my, toggleX, toggleY, toggleW, toggleH)) {
                 deep = !deep;
                 return true;

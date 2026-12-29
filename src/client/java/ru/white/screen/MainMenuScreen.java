@@ -5,6 +5,7 @@ import ru.white.alt.AccountData;
 import ru.white.alt.AltManager;
 import ru.white.lang.LanguageManager;
 import ru.white.utils.MinecraftAccessor;
+import ru.white.utils.MouseButtonConverter;
 import ru.white.utils.animation.Animator;
 import ru.white.utils.animation.EasingFunctions;
 import ru.white.utils.math.ColorUtils;
@@ -429,7 +430,7 @@ public class MainMenuScreen extends Screen implements MinecraftAccessor {
       float var4 = (float)(var1.y() / (double)this.scaleFix);
       this.lastMouseX = var3;
       this.lastMouseY = var4;
-      int var5 = var1.button();
+      int var5 = MouseButtonConverter.fromSdl(var1.button());
       if (var5 == 0) {
          if (RenderMathUtils.isHovered(var3, var4, this.langBtnX, this.langBtnY, this.langBtnW, this.langBtnH)) {
             LanguageManager.toggle();

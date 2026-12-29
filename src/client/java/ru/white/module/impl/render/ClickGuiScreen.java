@@ -25,6 +25,7 @@ import ru.white.theme.ThemeManager;
 import ru.white.utils.ClickGuiDots;
 import ru.white.utils.KeyCodeConverter;
 import ru.white.utils.KeyName;
+import ru.white.utils.MouseButtonConverter;
 import ru.white.utils.MinecraftAccessor;
 import ru.white.utils.animation.AnimationEasing;
 import ru.white.utils.animation.Animator;
@@ -3243,18 +3244,19 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
    }
 
    public boolean mouseClicked(MouseButtonEvent var1, boolean var2) {
+      int mouseButton = MouseButtonConverter.fromSdl(var1.button());
       float var3 = (float)((int)(var1.x() / (double)this.scaleFix));
       float var4 = (float)((int)(var1.y() / (double)this.scaleFix));
       GuiEditor var5 = GuiEditorRegistry.active();
       if (var5 != null) {
-         return var5.mouseClicked(var3, var4, var1.button());
+         return var5.mouseClicked(var3, var4, mouseButton);
       } else if (this.bindingModule != null) {
          this.bindingModule = null;
          GuiSounds.bindReset();
          return true;
       } else if (this.activeBind != null) {
-         if (this.activeBind.allowMouse && var1.button() != 0 && var1.button() != 1) {
-            this.activeBind.set(var1.button());
+         if (this.activeBind.allowMouse && mouseButton >= 0 && mouseButton != 0 && mouseButton != 1) {
+            this.activeBind.set(mouseButton);
             GuiSounds.bindSet();
          } else {
             GuiSounds.bindReset();
@@ -3282,11 +3284,11 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
          float var16 = var10 + 6.0F * S + 36.0F * S;
          float var17 = var11 + 6.0F * S;
          if (RenderMathUtils.isHovered(var3, var4, var16, var17, 140.0F * S, 20.0F * S)) {
-            if (var1.button() == 1) {
+            if (mouseButton == 1) {
                this.clearSearch();
                searchActive = false;
                GuiSounds.searchClear();
-            } else if (var1.button() == 0) {
+            } else if (mouseButton == 0) {
                this.cancelPanelInput();
                if (this.sidePanelMode()) {
                   this.sidePanel = ClickGuiScreen.iiliilliliilliliilliliillilliililliililiililli.MODULES;
@@ -3310,13 +3312,13 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
 
             for (Theme var24 : themes) {
                if (RenderMathUtils.isHovered(var3, var4, var18, var19, 8.0F * S, 8.0F * S)) {
-                  if (var1.button() == 0) {
+                  if (mouseButton == 0) {
                      animation14.reset();
                      preSelectedTheme = selectedTheme;
                      selectedTheme = var24;
                      ru.white.MoluchClient.get().guiManager().setGuiTheme(var24);
                      GuiSounds.theme(var20, themes.length);
-                  } else if (var1.button() == 1 && !var24.builtin) {
+                  } else if (mouseButton == 1 && !var24.builtin) {
                      ThemeManager.get().deleteTheme(var24);
                      selectedTheme = ThemeManager.get().getActive();
                      preSelectedTheme = selectedTheme;
@@ -3332,7 +3334,7 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
 
             if (ThemeManager.get().canCreate()
                && RenderMathUtils.isHovered(var3, var4, var18, var19, 8.0F * S, 8.0F * S)
-               && var1.button() == 0) {
+               && mouseButton == 0) {
                this.themeCreatorOpen = !this.themeCreatorOpen;
                if (this.themeCreatorOpen) {
                   this.themeCreatorAnim.set(0.0);
@@ -3344,7 +3346,7 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
                GuiSounds.expand(this.themeCreatorOpen);
                return true;
             } else if (ThemeManager.get().canCreate()
-               && this.handleThemeCreatorClick(var3, var4, var1.button(), var10 + var8 + 12.0F * S, var11 + 6.0F * S)) {
+               && this.handleThemeCreatorClick(var3, var4, mouseButton, var10 + var8 + 12.0F * S, var11 + 6.0F * S)) {
                return true;
             } else {
                float var49 = var10 + 6.0F * S;
@@ -3364,7 +3366,7 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
                for (ModuleCategory var29 : ModuleCategory.values()) {
                   if (this.categoryAvailable(var29)) {
                      boolean var30 = RenderMathUtils.isHovered(var3, var4, var49 + 30.0F * S / 2.0F - 16.0F * S / 2.0F, var54, 16.0F * S, 16.0F * S);
-                     if (var30 && var1.button() == 0 && (this.active != var29 || this.searching() || this.sidePanelMode())) {
+                     if (var30 && mouseButton == 0 && (this.active != var29 || this.searching() || this.sidePanelMode())) {
                         this.cancelPanelInput();
                         this.clearSearch();
                         this.sidePanel = ClickGuiScreen.iiliilliliilliliilliliillilliililliililiililli.MODULES;
@@ -3386,7 +3388,7 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
 
                for (ClickGuiScreen.iiliilliliilliliilliliillilliililliililiililli var65 : SIDE_PANELS) {
                   float var67 = var49 + 30.0F * S / 2.0F - 16.0F * S / 2.0F;
-                  if (RenderMathUtils.isHovered(var3, var4, var67, var54, 16.0F * S, 16.0F * S) && var1.button() == 0) {
+                  if (RenderMathUtils.isHovered(var3, var4, var67, var54, 16.0F * S, 16.0F * S) && mouseButton == 0) {
                      if (this.sidePanel != var65) {
                         this.openSidePanel(var65);
                      }
@@ -3397,11 +3399,11 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
                   var54 += 20.0F * S;
                }
 
-               if (this.sidePanelMode() && this.handleSidePanelClick(var3, var4, var1.button(), var10, var11, var8, var9)) {
+               if (this.sidePanelMode() && this.handleSidePanelClick(var3, var4, mouseButton, var10, var11, var8, var9)) {
                   return true;
                } else if (!this.sidePanelMode()
                   && this.active == ModuleCategory.COSMETICS
-                  && this.handleCosmeticsClick(var3, var4, var1.button(), var10, var11, var9)) {
+                  && this.handleCosmeticsClick(var3, var4, mouseButton, var10, var11, var9)) {
                   return true;
                } else {
                   FontHelper var59 = FontRegistry.sf_regular;
@@ -3424,23 +3426,23 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
                            float var37 = var59.getWidth(var36, 6.0F * S) + 9.0F * S;
                            float var38 = var62 + 130.0F * S - 14.0F * S - 5.0F * S - 5.0F * S - var37;
                            if (RenderMathUtils.isHovered(var3, var4, var38 - 2.0F * S, var64 + 2.0F * S, var37 + 4.0F * S, 14.0F * S)
-                              && var1.button() == 0) {
+                              && mouseButton == 0) {
                               this.bindingModule = var31;
                               GuiSounds.bindStart();
                               return true;
                            }
 
-                           if (var1.button() == 2) {
+                           if (mouseButton == 2) {
                               this.bindingModule = var31;
                               GuiSounds.bindStart();
                               return true;
                            }
 
-                           if (var1.button() == 0) {
+                           if (mouseButton == 0) {
                               var31.setEnabled(!var31.isEnabled());
                            }
 
-                           if (var1.button() == 1) {
+                           if (mouseButton == 1) {
                               this.select = var31 == this.select ? null : var31;
                               this.settingScrollTarget = 0.0F;
                               this.settingScrollAnim = 0.0F;
@@ -3466,7 +3468,7 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
                            float var40 = this.visAnim(this.select, var39);
                            if (var40 > 0.01F) {
                               if (var39.getVisible().get()
-                                 && var1.button() == 0
+                                 && mouseButton == 0
                                  && RenderMathUtils.isHovered(var3, var4, var73 + 3.0F * S, var74 + 11.0F * S, var75 - 6.0F * S, 13.0F * S)) {
                                  this.draggingSlider = var39;
                                  GuiSounds.sliderGrab();
@@ -3480,7 +3482,7 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
                            float var85 = this.visAnim(this.select, var78);
                            if (var85 > 0.01F) {
                               float var41 = 15.0F * S + this.modeChipsHeight(var78, var75 - 12.0F * S) + 4.0F * S;
-                              if (var78.getVisible().get() && var1.button() == 0) {
+                              if (var78.getVisible().get() && mouseButton == 0) {
                                  float var42 = var75 - 12.0F * S;
                                  float var43 = 0.0F;
                                  float var44 = 0.0F;
@@ -3514,7 +3516,7 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
                            float var86 = this.visAnim(this.select, var79);
                            if (var86 > 0.01F) {
                               float var92 = 15.0F * S + this.multiChipsHeight(var79, var75 - 12.0F * S) + 4.0F * S;
-                              if (var79.getVisible().get() && var1.button() == 0) {
+                              if (var79.getVisible().get() && mouseButton == 0) {
                                  float var96 = var75 - 12.0F * S;
                                  float var100 = 0.0F;
                                  float var102 = 0.0F;
@@ -3543,7 +3545,7 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
                            float var87 = this.visAnim(this.select, var80);
                            if (var87 > 0.01F) {
                               if (var80.getVisible().get()
-                                 && var1.button() == 0
+                                 && mouseButton == 0
                                  && RenderMathUtils.isHovered(var3, var4, var73, var74, var75, 16.0F * S)) {
                                  var80.set(!var80.getValue());
                                  GuiSounds.toggle(var80.getValue());
@@ -3557,7 +3559,7 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
                            float var88 = this.visAnim(this.select, var81);
                            if (var88 > 0.01F) {
                               if (var81.getVisible().get()
-                                 && var1.button() == 0
+                                 && mouseButton == 0
                                  && RenderMathUtils.isHovered(var3, var4, var73, var74, var75, 16.0F * S)) {
                                  var81.press();
                                  GuiSounds.button();
@@ -3570,7 +3572,7 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
                         if (var77 instanceof KeybindSetting var82) {
                            float var89 = this.visAnim(this.select, var82);
                            if (var89 > 0.01F) {
-                              if (var82.getVisible().get() && var1.button() == 0) {
+                              if (var82.getVisible().get() && mouseButton == 0) {
                                  String var93 = var82.get() == -1 ? "n/a" : KeyName.keyName(var82.get());
                                  float var97 = var59.getWidth(var93, 6.0F * S) + 10.0F * S;
                                  if (RenderMathUtils.isHovered(
@@ -3588,7 +3590,7 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
                         if (var77 instanceof StringSetting var83) {
                            float var90 = this.visAnim(this.select, var83);
                            if (var90 > 0.01F) {
-                              if (var83.getVisible().get() && var1.button() == 0) {
+                              if (var83.getVisible().get() && mouseButton == 0) {
                                  String var94 = var83.getValue().isEmpty() ? "..." : var83.getValue();
                                  float var98 = Math.min(var59.getWidth(var94, 6.0F * S) + 10.0F * S, var75 * 0.55F);
                                  if (RenderMathUtils.isHovered(
@@ -3609,7 +3611,7 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
                            if (var91 > 0.01F) {
                               float var95 = var84.pickerAnim.getOutput();
                               float var99 = 16.0F * S + var95 * 35.0F * S;
-                              if (var84.getVisible().get() && var1.button() == 0) {
+                              if (var84.getVisible().get() && mouseButton == 0) {
                                  if (RenderMathUtils.isHovered(var3, var4, var73, var74, var75, 16.0F * S)) {
                                     var84.pickerOpen = !var84.pickerOpen;
                                     GuiSounds.picker(var84.pickerOpen);
@@ -3631,7 +3633,7 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
                      }
                   }
 
-                  return this.handleModelViewerClick(var3, var4, var1.button(), (float)var6, (float)var7) ? true : super.mouseClicked(var1, var2);
+                  return this.handleModelViewerClick(var3, var4, mouseButton, (float)var6, (float)var7) ? true : super.mouseClicked(var1, var2);
                }
             }
          }
@@ -3682,9 +3684,10 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
    }
 
    public boolean mouseReleased(MouseButtonEvent var1) {
+      int mouseButton = MouseButtonConverter.fromSdl(var1.button());
       GuiEditor var2 = GuiEditorRegistry.active();
       if (var2 != null) {
-         return var2.mouseReleased(var1.button());
+         return var2.mouseReleased(mouseButton);
       } else {
          this.modelViewerDragging = false;
          this.cosmeticsPreviewDragging = false;

@@ -5,6 +5,7 @@ import ru.white.alt.AccountData;
 import ru.white.alt.AltManager;
 import ru.white.lang.LanguageManager;
 import ru.white.utils.MinecraftAccessor;
+import ru.white.utils.MouseButtonConverter;
 import ru.white.utils.animation.Animator;
 import ru.white.utils.animation.EasingFunctions;
 import ru.white.utils.math.ColorUtils;
@@ -476,7 +477,7 @@ public class AltManagerScreen extends Screen implements MinecraftAccessor {
    public boolean mouseClicked(MouseButtonEvent var1, boolean var2) {
       float var3 = (float)(var1.x() / (double)this.scaleFix);
       float var4 = (float)(var1.y() / (double)this.scaleFix);
-      if (var1.button() != 0) {
+      if (MouseButtonConverter.fromSdl(var1.button()) != 0) {
          return super.mouseClicked(var1, var2);
       } else {
          boolean var5 = this.settingsOpen && RenderMathUtils.isHovered(var3, var4, this.sideX, this.sideY, this.sideW, this.sideH);

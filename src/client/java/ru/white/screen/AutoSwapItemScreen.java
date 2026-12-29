@@ -5,6 +5,7 @@ import ru.white.alt.AccountData;
 import ru.white.module.impl.combat.AutoSwapModule;
 import ru.white.utils.ItemRendererUtils;
 import ru.white.utils.MinecraftAccessor;
+import ru.white.utils.MouseButtonConverter;
 import ru.white.utils.math.ColorUtils;
 import ru.white.utils.render.DrawUtils;
 import ru.white.utils.render.font.FontRegistry;
@@ -172,7 +173,7 @@ public class AutoSwapItemScreen extends Screen {
    public boolean mouseClicked(MouseButtonEvent var1, boolean var2) {
       double var3 = var1.x() / (double)this.scaleFix;
       double var5 = var1.y() / (double)this.scaleFix;
-      if (var1.button() != 0) {
+      if (MouseButtonConverter.fromSdl(var1.button()) != 0) {
          return super.mouseClicked(var1, var2);
       } else {
          float var7 = this.panelX();

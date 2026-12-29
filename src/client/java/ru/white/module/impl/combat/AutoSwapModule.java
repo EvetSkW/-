@@ -13,6 +13,7 @@ import ru.white.module.api.settings.impl.ModeSetting;
 import ru.white.screen.AutoSwapItemScreen;
 import ru.white.screen.AutoSwapRadialMenu;
 import ru.white.utils.InventoryUtils;
+import ru.white.utils.MouseButtonConverter;
 import ru.white.utils.math.SimpleTimer;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.EnvType;
@@ -61,7 +62,7 @@ public class AutoSwapModule extends Module {
          return false;
       } else {
          long var2 = mc.getWindow().handle();
-         return var1 >= 0 && var1 <= 7 ? (SDLMouse.SDL_GetMouseState(null, null) & (1 << var1)) != 0 : InputConstants.isKeyDown(var1);
+         return var1 >= 0 && var1 <= 7 ? (SDLMouse.SDL_GetMouseState(null, null) & MouseButtonConverter.sdlMask(var1)) != 0 : InputConstants.isKeyDown(var1);
       }
    }
 

@@ -36,6 +36,7 @@ import ru.white.module.impl.player.LockSlotModule;
 import ru.white.inventorypreset.PresetManagerScreen;
 import ru.white.inventorypreset.InventoryPresetManager;
 import ru.white.module.impl.utils.UnHookModule;
+import ru.white.utils.MouseButtonConverter;
 import ru.white.utils.render.ChestSortRenderer;
 import ru.white.module.impl.utils.ItemScrollerModule;
 
@@ -87,7 +88,7 @@ public abstract class MixinHandledScreen<T extends AbstractContainerMenu> extend
    private void clickPresetUi(MouseButtonEvent var1, boolean var2, CallbackInfoReturnable<Boolean> var3) {
       if (UnHookModule.unhooked) return;
 
-      if (((Object)this) instanceof InventoryScreen && this.minecraft != null && var1.button() == 0 && MoluchClient.get() != null) {
+      if (((Object)this) instanceof InventoryScreen && this.minecraft != null && MouseButtonConverter.fromSdl(var1.button()) == 0 && MoluchClient.get() != null) {
          InventoryPresetManager var4 = MoluchClient.get().inventoryPresetManager();
          if (var4 != null && !var4.activePreset().isEmpty()) {
             HandledScreenAccessor var5 = (HandledScreenAccessor)this;
@@ -142,7 +143,7 @@ public abstract class MixinHandledScreen<T extends AbstractContainerMenu> extend
    )
    private void clickChestSortUi(MouseButtonEvent var1, boolean var2, CallbackInfoReturnable<Boolean> var3) {
       if (this.minecraft != null
-              && var1.button() == 0
+              && MouseButtonConverter.fromSdl(var1.button()) == 0
               && MoluchClient.get() != null
               && MoluchClient.get().chestSortManager() != null) {
          if (ChestSortRenderer.mouseClicked((AbstractContainerScreen<?>)(Object)this, var1.x(), var1.y())) {

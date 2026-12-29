@@ -3,6 +3,7 @@ package ru.white.screen;
 import ru.white.module.impl.combat.AutoSwapModule;
 import ru.white.utils.ItemRendererUtils;
 import ru.white.utils.MinecraftAccessor;
+import ru.white.utils.MouseButtonConverter;
 import ru.white.utils.animation.AnimationEasing;
 import ru.white.utils.animation.Animator;
 import ru.white.utils.animation.EaseOutQuad;
@@ -317,7 +318,7 @@ public class AutoSwapRadialMenu extends Screen {
    }
 
    public boolean mouseClicked(MouseButtonEvent var1, boolean var2) {
-      if (var1.button() == 1) {
+      if (MouseButtonConverter.fromSdl(var1.button()) == 1) {
          int var3 = this.computeHoveredSlot(var1.x(), var1.y());
          if (var3 >= 0) {
             MinecraftAccessor.mc.gui.setScreen(new AutoSwapItemScreen(this.module, var3, this));

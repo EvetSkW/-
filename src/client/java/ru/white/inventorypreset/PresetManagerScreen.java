@@ -3,6 +3,7 @@ package ru.white.inventorypreset;
 import ru.white.MoluchClient;
 import ru.white.alt.AccountData;
 import ru.white.utils.MinecraftAccessor;
+import ru.white.utils.MouseButtonConverter;
 import ru.white.utils.animation.AnimationEasing;
 import ru.white.utils.animation.Animator;
 import ru.white.utils.animation.EaseOutQuad;
@@ -326,7 +327,7 @@ public final class PresetManagerScreen extends Screen implements MinecraftAccess
    }
 
    public boolean mouseClicked(MouseButtonEvent var1, boolean var2) {
-      if (var1.button() != 0) {
+      if (MouseButtonConverter.fromSdl(var1.button()) != 0) {
          return super.mouseClicked(var1, var2);
       } else {
          float var3 = (float)(var1.x() / (double)this.scaleFix);

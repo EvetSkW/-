@@ -11,6 +11,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 
 import ru.white.utils.animation.Animator;
 import ru.white.utils.animation.EasingFunctions;
+import ru.white.utils.MouseButtonConverter;
 import ru.white.utils.math.RenderMathUtils;
 import ru.white.utils.render.DrawUtils;
 import ru.white.utils.render.font.FontRegistry;
@@ -108,7 +109,7 @@ public class UnHookAlertScreen extends Screen {
     public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
         float mx = (float) (click.x() / scaleFix);
         float my = (float) (click.y() / scaleFix);
-        if (click.button() == 0) {
+        if (MouseButtonConverter.fromSdl(click.button()) == 0) {
             if (RenderMathUtils.isHovered(mx, my, btnX, btnY, btnW, btnH)) {
                 this.onClose();
                 return true;

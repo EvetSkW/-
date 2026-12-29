@@ -1,6 +1,7 @@
 package ru.white.mixin;
 
 import ru.white.MoluchClient;
+import ru.white.utils.MouseButtonConverter;
 import ru.white.utils.math.ColorUtils;
 import ru.white.utils.render.DrawUtils;
 import ru.white.utils.render.Render2D;
@@ -111,7 +112,7 @@ public class InventoryScreenMixin {
    private void onMouseClicked(MouseButtonEvent var1, CallbackInfoReturnable<Boolean> var2) {
       if (UnHookModule.unhooked) return;
 
-      if (var1.button() == 0) {
+      if (MouseButtonConverter.fromSdl(var1.button()) == 0) {
          if (this.hovered) {
             Minecraft var3 = Minecraft.getInstance();
             if (var3.player != null && var3.gameMode != null) {

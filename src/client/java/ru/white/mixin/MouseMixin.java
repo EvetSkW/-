@@ -22,6 +22,7 @@ import ru.white.manager.event_impl.MouseButtonEvent;
 import ru.white.screen.GuiEditor;
 import ru.white.screen.GuiEditorRegistry;
 import ru.white.manager.event_impl.RotationLookEvent;
+import ru.white.utils.MouseButtonConverter;
 
 @Environment(EnvType.CLIENT)
 @Mixin({MouseHandler.class})
@@ -40,14 +41,17 @@ public class MouseMixin {
          var6.rawMouseButton(
             this.editorMouseX(this.minecraft.mouseHandler.xpos()),
             this.editorMouseY(this.minecraft.mouseHandler.ypos()),
-            var3.button(),
+            MouseButtonConverter.fromSdl(var3.button()),
             var4 == 1
          );
       }
 
       if (var4 == 1 && this.minecraft.gui.screen() == null || var4 == 1 && this.minecraft.gui.screen() instanceof ChatScreen) {
-         KeyPressEvent var7 = new KeyPressEvent(var3.input());
-         var7.hook();
+         int key = MouseButtonConverter.fromSdl(var3.input());
+         if (key >= 0) {
+            KeyPressEvent var7 = new KeyPressEvent(key);
+            var7.hook();
+         }
       }
 
       if (var4 == 1 && this.minecraft.gui.screen() == null || var4 == 1 && this.minecraft.gui.screen() instanceof ChatScreen) {
@@ -56,7 +60,7 @@ public class MouseMixin {
          double var11 = var17 * (double)this.minecraft.getWindow().getGuiScaledWidth() / (double)this.minecraft.getWindow().getScreenWidth();
          double var13 = var9 * (double)this.minecraft.getWindow().getGuiScaledHeight() / (double)this.minecraft.getWindow().getScreenHeight();
          Screen var15 = this.minecraft.gui.screen();
-         MouseButtonEvent var16 = new MouseButtonEvent(var3.button(), var4, var3.modifiers(), var15, var11, var13);
+         MouseButtonEvent var16 = new MouseButtonEvent(MouseButtonConverter.fromSdl(var3.button()), var4, var3.modifiers(), var15, var11, var13);
          var16.hook();
       }
 
@@ -65,7 +69,7 @@ public class MouseMixin {
          if (var18.gui.screen() != null) {
             double var8 = var18.mouseHandler.xpos() * (double)var18.getWindow().getGuiScaledWidth() / (double)var18.getWindow().getScreenWidth();
             double var10 = var18.mouseHandler.ypos() * (double)var18.getWindow().getGuiScaledHeight() / (double)var18.getWindow().getScreenHeight();
-            new MouseClickedEvent(var8, var10, var3.button(), var18.gui.screen()).hook();
+            new MouseClickedEvent(var8, var10, MouseButtonConverter.fromSdl(var3.button()), var18.gui.screen()).hook();
          }
       }
    }
