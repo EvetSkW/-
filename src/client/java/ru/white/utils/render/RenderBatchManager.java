@@ -43,12 +43,17 @@ public final class RenderBatchManager {
       scissor = null;
    }
 
-   private static void applyScissor(RenderPass var0) {
+   private static boolean applyScissor(RenderPass var0) {
       if (scissor == null) {
          var0.disableScissor();
-      } else {
-         var0.enableScissor(scissor[0], scissor[1], scissor[2], scissor[3]);
+         return true;
       }
+      if (scissor[2] <= 0 || scissor[3] <= 0) {
+         var0.disableScissor();
+         return false;
+      }
+      var0.enableScissor(scissor[0], scissor[1], scissor[2], scissor[3]);
+      return true;
    }
 
    public static void setEnabled(boolean var0) {
@@ -96,8 +101,9 @@ public final class RenderBatchManager {
                   var25.setUniform("DynamicTransforms", var23);
 
                   for (RenderBatchManager.MoluchClient var8 : var0) {
-                     applyScissor(var25);
-                     var8.drawBatch(var25);
+                     if (applyScissor(var25)) {
+                        var8.drawBatch(var25);
+                     }
                   }
                } catch (Throwable var19) {
                   if (var25 != null) {
@@ -158,8 +164,9 @@ public final class RenderBatchManager {
             try {
                RenderSystem.bindDefaultUniforms(var5);
                var5.setUniform("DynamicTransforms", var4);
-               applyScissor(var5);
-               var0.drawBatch(var5);
+               if (applyScissor(var5)) {
+                  var0.drawBatch(var5);
+               }
             } catch (Throwable var13) {
                if (var5 != null) {
                   try {
