@@ -7,7 +7,6 @@ import java.util.Map;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -149,17 +148,6 @@ public abstract class MixinHandledScreen<T extends AbstractContainerMenu> extend
          if (ChestSortRenderer.mouseClicked((AbstractContainerScreen<?>)(Object)this, var1.x(), var1.y())) {
             var3.setReturnValue(true);
          }
-      }
-   }
-
-   @Inject(
-           method = {"extractRenderState"},
-           at = {@At("HEAD")}
-   )
-   private void renderChestSortUi(GuiGraphicsExtractor var1, int var2, int var3, float var4, CallbackInfo var5) {
-      AbstractContainerScreen var6 = (AbstractContainerScreen)((Object)this);
-      if (this.minecraft != null && var6 instanceof AbstractContainerScreen && !(var6 instanceof InventoryScreen)) {
-         ChestSortRenderer.render(var1, var6, var2, var3);
       }
    }
 

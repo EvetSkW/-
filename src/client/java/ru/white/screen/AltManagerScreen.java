@@ -107,17 +107,25 @@ public class AltManagerScreen extends Screen implements MinecraftAccessor {
       this.alpha.run(1.0, 0.5, EasingFunctions.BACK_OUT);
    }
 
+   public void removed() {
+      mc.textInputManager().stopTextInput(this);
+      super.removed();
+   }
+
    public void extractBackground(GuiGraphicsExtractor var1, int var2, int var3, float var4) {
    }
 
    public void extractRenderState(GuiGraphicsExtractor var1, int var2, int var3, float var4) {
+   }
+
+   public void renderOverlay(GuiGraphicsExtractor var1, int var2, int var3, float var4) {
+      float var5 = 2.0F;
+      float var6 = (float)mc.getWindow().getGuiScale();
+      this.scaleFix = var5 / var6;
       this.mouseX = (float)var2 / this.scaleFix;
       this.mouseY = (float)var3 / this.scaleFix;
       this.alpha.update();
       this.settingsAnim.update();
-      float var5 = 2.0F;
-      float var6 = (float)mc.getWindow().getGuiScale();
-      this.scaleFix = var5 / var6;
       int var7 = (int)((float)mc.getWindow().getGuiScaledWidth() / this.scaleFix);
       int var8 = (int)((float)mc.getWindow().getGuiScaledHeight() / this.scaleFix);
       if (var1 != null) {
@@ -395,6 +403,15 @@ public class AltManagerScreen extends Screen implements MinecraftAccessor {
       Render2D.endOverlay();
       if (var1 != null) {
          var1.pose().popMatrix();
+      }
+      this.updateTextInput();
+   }
+
+   private void updateTextInput() {
+      if (this.inputFocused || this.baseFocused) {
+         mc.textInputManager().startTextInput(this);
+      } else {
+         mc.textInputManager().stopTextInput(this);
       }
    }
 

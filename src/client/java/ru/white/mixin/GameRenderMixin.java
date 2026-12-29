@@ -35,12 +35,15 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import ru.white.module.impl.render.WorldTweaks;
 import ru.white.screen.AutoSwapItemScreen;
 import ru.white.screen.AutoSwapRadialMenu;
+import ru.white.screen.AltManagerScreen;
 import ru.white.screen.HandEditorScreen;
 import ru.white.screen.MainMenuScreen;
 import ru.white.screen.UnHookAlertScreen;
 import ru.white.screen.UnHookConfirmScreen;
 import ru.white.screen.HudLayoutEditor;
 import ru.white.inventorypreset.InventoryPresetHud;
+import ru.white.inventorypreset.PresetManagerScreen;
+import ru.white.utils.render.ChestSortRenderer;
 import ru.white.utils.render.DrawUtils;
 import ru.white.utils.render.Render2D;
 import ru.white.utils.render.ScreenBlur;
@@ -142,9 +145,17 @@ public abstract class GameRenderMixin {
       )}
    )
    private void afterMenuGuiRender(CallbackInfo var1) {
-      // if (this.minecraft.gui.overlay() == null && this.minecraft.gui.screen() instanceof MainMenuScreen var2) {
-      //    var2.renderOverlay(null);
-      // }
+      if (this.minecraft.gui.overlay() == null) {
+         Screen var2 = this.minecraft.gui.screen();
+         if (var2 instanceof MainMenuScreen var3) {
+            var3.renderOverlay(null);
+         } else if (var2 instanceof AltManagerScreen var4) {
+            int var5 = (int)this.minecraft.mouseHandler.getScaledXPos(this.minecraft.getWindow());
+            int var6 = (int)this.minecraft.mouseHandler.getScaledYPos(this.minecraft.getWindow());
+            float var7 = this.minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+            var4.renderOverlay(null, var5, var6, var7);
+         }
+      }
    }
 
    @Inject(
@@ -185,6 +196,22 @@ public abstract class GameRenderMixin {
 
                   if (this.minecraft.gui.screen() instanceof AutoSwapRadialMenu var8) {
                      var8.renderOverlay(var7, var4, var5, var6);
+                  }
+
+                  if (this.minecraft.gui.screen() instanceof AltManagerScreen var8) {
+                     var8.renderOverlay(var7, var4, var5, var6);
+                  }
+
+                  if (this.minecraft.gui.screen() instanceof PresetManagerScreen var8) {
+                     var8.renderOverlay(var7, var4, var5, var6);
+                  }
+
+                  if (this.minecraft.gui.screen() instanceof InventoryScreenOverlay var8) {
+                     var8.renderClientOverlay(var7, var4, var5, var6);
+                  }
+
+                  if (this.minecraft.gui.screen() instanceof AbstractContainerScreen<?> var8) {
+                     ChestSortRenderer.render(var7, var8, var4, var5);
                   }
 
                   if (this.minecraft.gui.screen() instanceof InventoryScreen) {
@@ -231,7 +258,9 @@ public abstract class GameRenderMixin {
          || var1 instanceof UnHookConfirmScreen
          || var1 instanceof UnHookAlertScreen
          || var1 instanceof AutoSwapItemScreen
-         || var1 instanceof AutoSwapRadialMenu) {
+         || var1 instanceof AutoSwapRadialMenu
+         || var1 instanceof AltManagerScreen
+         || var1 instanceof PresetManagerScreen) {
          return true;
       } else if (var1 instanceof ChatScreen) {
          return true;

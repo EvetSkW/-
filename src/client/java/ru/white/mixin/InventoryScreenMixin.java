@@ -26,7 +26,7 @@ import ru.white.module.impl.player.LockSlotModule;
 
 @Environment(EnvType.CLIENT)
 @Mixin({InventoryScreen.class})
-public class InventoryScreenMixin {
+public class InventoryScreenMixin implements InventoryScreenOverlay {
 
    @Unique
    private static final String LABEL = "Выкинуть всё";
@@ -58,35 +58,31 @@ public class InventoryScreenMixin {
    private void onRender(GuiGraphicsExtractor var1, int var2, int var3, float var4, CallbackInfo var5) {
       if (UnHookModule.unhooked) return;
 
-      InventoryScreen var6 = (InventoryScreen)(Object)this;
-      Minecraft var7 = Minecraft.getInstance();
-      if (var7.player != null) {
-         float f = 2.0F / (float)var7.getWindow().getGuiScale();
+      this.updateButton(var2, var3);
+   }
 
-         this.btnX = ((HandledScreenAccessor)var6).getScreenX() + BTN_OFFSET_X;
-         this.btnY = ((HandledScreenAccessor)var6).getScreenY() + BTN_OFFSET_Y;
-         this.btnW = Math.max(40.0F, FontRegistry.sf_regular.getWidth(LABEL, TEXT_SIZE) * f + 14.0F);
-         this.btnH = ROW_H;
-         this.hovered = var2 >= this.btnX && var2 < this.btnX + this.btnW
-                 && var3 >= this.btnY && var3 < this.btnY + this.btnH;
+   @Override
+   public void renderClientOverlay(GuiGraphicsExtractor var1, int var2, int var3, float var4) {
+      if (UnHookModule.unhooked) return;
 
-         float x = this.btnX / f;
-         float y = this.btnY / f;
-         float w = this.btnW / f;
-         float h = this.btnH / f;
-
+      Minecraft var5 = Minecraft.getInstance();
+      if (var5.player != null) {
+         this.updateButton(var2, var3);
+         float var6 = 2.0F / (float)var5.getWindow().getGuiScale();
+         float x = this.btnX / var6;
+         float y = this.btnY / var6;
+         float w = this.btnW / var6;
+         float h = this.btnH / var6;
          float px = x - 3.5F;
          float py = y - 3.0F;
          float pw = w + 7.0F;
          float ph = h + 6.0F;
 
          Render2D.beginOverlay();
-
          DrawUtils.Shape.glow(px, py, pw, ph - 0.5F, ColorUtils.getColor(0, 0.18F), 8.0F, 15.0F, 1.0F);
          DrawUtils.Blur.blur(px, py, pw, ph, 1.0F, PANEL_RADIUS, ColorUtils.multAlpha(ColorUtils.multDark(ColorUtils.background(), 0.6F), 1.0F));
          DrawUtils.Blur.glass(px, py, pw, ph, 0.32F, PANEL_RADIUS, 155.0F, 24.0F);
          DrawUtils.Shape.outline(px, py, pw, ph, 0.5F, ColorUtils.replAlpha(ColorUtils.client(), 0.4F), PANEL_RADIUS);
-
          DrawUtils.Shape.rect(
                  x, y, w, h,
                  this.hovered ? ColorUtils.replAlpha(ColorUtils.client(), 0.3F) : ColorUtils.getColor(255, 0.14F),
@@ -103,9 +99,20 @@ public class InventoryScreenMixin {
                  TEXT_SIZE,
                  ColorUtils.getColor(255, this.hovered ? 0.95F : 0.75F)
          );
-
          Render2D.endOverlay();
       }
+   }
+
+   @Unique
+   private void updateButton(int var1, int var2) {
+      InventoryScreen var3 = (InventoryScreen)(Object)this;
+      float var4 = 2.0F / (float)Minecraft.getInstance().getWindow().getGuiScale();
+      this.btnX = ((HandledScreenAccessor)var3).getScreenX() + BTN_OFFSET_X;
+      this.btnY = ((HandledScreenAccessor)var3).getScreenY() + BTN_OFFSET_Y;
+      this.btnW = Math.max(40.0F, FontRegistry.sf_regular.getWidth(LABEL, TEXT_SIZE) * var4 + 14.0F);
+      this.btnH = ROW_H;
+      this.hovered = var1 >= this.btnX && var1 < this.btnX + this.btnW
+              && var2 >= this.btnY && var2 < this.btnY + this.btnH;
    }
 
    @Inject(method = {"mouseReleased"}, at = {@At("HEAD")}, cancellable = true)

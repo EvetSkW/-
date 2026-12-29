@@ -22,9 +22,9 @@ public class TitleScreenMixin {
       at = {@At("HEAD")}
    )
    private void onInit(CallbackInfo var1) {
-      // if (!MoluchClient.get().moduleManager().get(UnHookModule.class).isEnabled()) {
-      //    Minecraft.getInstance().gui.setScreen(new MainMenuScreen());
-      // }
+      if (!MoluchClient.get().moduleManager().get(UnHookModule.class).isEnabled()) {
+         Minecraft.getInstance().gui.setScreen(new MainMenuScreen());
+      }
    }
 }
 

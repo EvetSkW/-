@@ -72,10 +72,18 @@ public final class PresetManagerScreen extends Screen implements MinecraftAccess
       this.openAnim.run(1.0, 0.25, EasingFunctions.SINE_OUT);
    }
 
+   public void removed() {
+      mc.textInputManager().stopTextInput(this);
+      super.removed();
+   }
+
    public void extractBackground(GuiGraphicsExtractor var1, int var2, int var3, float var4) {
    }
 
    public void extractRenderState(GuiGraphicsExtractor var1, int var2, int var3, float var4) {
+   }
+
+   public void renderOverlay(GuiGraphicsExtractor var1, int var2, int var3, float var4) {
       float var5 = 2.0F;
       float var6 = (float)mc.getWindow().getGuiScale();
       this.scaleFix = var5 / var6;
@@ -179,6 +187,15 @@ public final class PresetManagerScreen extends Screen implements MinecraftAccess
 
       this.renderPreview(var1, var10, var30, var9, var2, var3);
       Render2D.endOverlay();
+      this.updateTextInput();
+   }
+
+   private void updateTextInput() {
+      if (this.focused) {
+         mc.textInputManager().startTextInput(this);
+      } else {
+         mc.textInputManager().stopTextInput(this);
+      }
    }
 
    private void drawInput(FontHelper var1, float var2, float var3, float var4, float var5) {
