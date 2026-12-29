@@ -1,7 +1,7 @@
 package ru.white.utils.math;
 
-import ru.white.MoluchClient;
 import ru.white.alt.AltManager;
+import ru.white.module.impl.render.AspectRatioModule;
 import ru.white.utils.MinecraftAccessor;
 import ru.white.utils.render.DrawUtils;
 
@@ -29,7 +29,15 @@ public final class ProjectionUtils implements MinecraftAccessor {
       float viewDistance = mc.options.getEffectiveRenderDistance() * 64.0F;
       float cloudDistance = mc.options.cloudRange().get() * 16.0F;
       float aspectRatio = (float)mc.getWindow().getWidth() / (float)mc.getWindow().getHeight();
-      return new Matrix4f().perspective(fov * 0.017453292F, aspectRatio, (float)NEAR_PLANE, Math.max(viewDistance, cloudDistance));
+      Matrix4f projection = new Matrix4f().perspective(fov * 0.017453292F, aspectRatio, (float)NEAR_PLANE, Math.max(viewDistance, cloudDistance));
+      if (ru.white.MoluchClient.get() != null && ru.white.MoluchClient.get().moduleManager() != null) {
+         AspectRatioModule module = ru.white.MoluchClient.get().moduleManager().get(AspectRatioModule.class);
+         if (module != null) {
+            module.apply(projection);
+         }
+      }
+
+      return projection;
    }
 
    public static Vec3 worldSpaceToScreenSpace(Vec3 var0) {

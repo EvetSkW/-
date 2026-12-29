@@ -39,6 +39,7 @@ public final class RainShaderPipeline {
          .withVertexFormat(null, PrimitiveTopology.TRIANGLES)
          .withUniform("RainData", UniformType.UNIFORM_BUFFER)
          .withSampler("SceneSampler")
+         .withColorWrite(true)
          .withDepthTestFunction(CompareOp.ALWAYS_PASS)
          .withDepthWrite(false)
          .withCull(false)

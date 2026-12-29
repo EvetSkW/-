@@ -17,7 +17,9 @@ import net.minecraft.client.renderer.state.level.FirstPersonHandsAndItemsRenderS
 import net.minecraft.client.renderer.state.level.PlayerRenderState;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.CrossbowItem;
+import net.minecraft.world.item.SwingAnimationType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import org.spongepowered.asm.mixin.Mixin;
@@ -236,13 +238,22 @@ public abstract class HeldItemRendererMixin {
       FirstPersonHandsAndItemsRenderer renderer,
       PoseStack pose,
       HumanoidArm arm,
-      float progress
+      float progress,
+      @Local(argsOnly = true) PlayerRenderState playerState,
+      @Local(argsOnly = true) InteractionHand hand
    ) {
       if (arm != Minecraft.getInstance().player.getMainArm()) {
          return true;
       } else {
          SwingAnimationModule module = SwingAnimationModule.get();
-         return module != null && module.isEnabled() && module.auraCheck() ? module.swingMode.is("Отключено") : true;
+         if (module == null || !module.isEnabled() || !module.auraCheck() || module.swingMode.is("Отключено")) {
+            return true;
+         } else if (playerState == null || playerState.avatarRenderState == null) {
+            return true;
+         } else {
+            LivingEntity.SwingDescription swing = playerState.avatarRenderState.currentSwing;
+            return swing == null || swing.hand() != hand || swing.animation().type() != SwingAnimationType.WHACK;
+         }
       }
    }
 

@@ -8,6 +8,7 @@ import ru.white.utils.MinecraftAccessor;
 import ru.white.utils.MouseButtonConverter;
 import ru.white.utils.math.ColorUtils;
 import ru.white.utils.render.DrawUtils;
+import ru.white.utils.render.Render2D;
 import ru.white.utils.render.font.FontRegistry;
 
 import java.util.ArrayList;
@@ -112,6 +113,7 @@ public class AutoSwapItemScreen extends Screen {
       this.scaleFix = 2.0F / (float)MinecraftAccessor.mc.getWindow().getGuiScale();
       var2 = (int)((float)var2 / this.scaleFix);
       var3 = (int)((float)var3 / this.scaleFix);
+      Render2D.beginOverlay();
       this.refreshItems();
       float var5 = this.panelX();
       float var6 = this.panelY();
@@ -167,6 +169,7 @@ public class AutoSwapItemScreen extends Screen {
       float var28 = FontRegistry.sf_regular.getWidth("Сброс", 6.0F);
       FontRegistry.sf_regular
          .draw("Сброс", var24 + (44.0F - var28) / 2.0F, var26 + 3.5F, 6.0F, ColorUtils.getColor(255, var27 ? 0.9F : 0.45F));
+      Render2D.endOverlay();
       super.extractRenderState(var1, var2, var3, var4);
    }
 

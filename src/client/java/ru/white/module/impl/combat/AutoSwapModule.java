@@ -47,7 +47,7 @@ public class AutoSwapModule extends Module {
    private final BoolSetting onlyEnchanted = new BoolSetting(this, "Только Зач. Тотем", false)
       .setVisible(() -> this.mode.is("Двойной"));
    private final BoolSetting tripleAnimations = new BoolSetting(this, "Анимации тройного", true)
-      .setVisible(() -> this.mode.is("РўСЂРѕР№РЅРѕР№"));
+      .setVisible(() -> this.mode.is("Тройной"));
    private boolean swap;
    private boolean hand;
    private final SimpleTimer swapWatch = new SimpleTimer();

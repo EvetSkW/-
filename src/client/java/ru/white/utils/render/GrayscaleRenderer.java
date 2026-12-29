@@ -48,6 +48,7 @@ public class GrayscaleRenderer {
          .withVertexFormat(null, PrimitiveTopology.TRIANGLES)
          .withUniform("GrayscaleData", UniformType.UNIFORM_BUFFER)
          .withSampler("Sampler0")
+         .withColorWrite(true)
          .withDepthTestFunction(CompareOp.ALWAYS_PASS)
          .withDepthWrite(false)
          .withCull(false)

@@ -47,7 +47,8 @@ public abstract class CameraMixin {
       at = {@At("HEAD")}
    )
    private void onUpdateHead(float partialTick, CallbackInfo ci) {
-      this.night$inverseView = this.detached && Minecraft.getInstance().options.getCameraType().isMirrored();
+      this.night$inverseView = !Minecraft.getInstance().options.getCameraType().isFirstPerson()
+         && Minecraft.getInstance().options.getCameraType().isMirrored();
       if (this.entity != null) {
          this.night$originalYaw = this.entity.getViewYRot(partialTick);
          this.night$originalPitch = this.entity.getViewXRot(partialTick);

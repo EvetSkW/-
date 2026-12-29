@@ -144,7 +144,7 @@ public class ScanWorldModule extends Module {
          var6.setScanlineColor(new Color(var3, var4, var5, 90));
          var6.render(
             var1.getMatrixStack().last().pose(),
-            ru.white.utils.math.ProjectionUtils.getProjectionMatrix(((Integer)mc.options.fov().get()).floatValue())
+            var1.getProjectionMatrix()
          );
       }
    }

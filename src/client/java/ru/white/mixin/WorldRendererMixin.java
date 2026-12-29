@@ -47,7 +47,7 @@ public class WorldRendererMixin {
    ) {
       PoseStack pose = new PoseStack();
       pose.mulPose(new Matrix4f(cameraState.viewRotationMatrix));
-      new WorldRenderEvent(pose, cameraState.cameraEntityPartialTicks).hook();
+      new WorldRenderEvent(pose, cameraState.cameraEntityPartialTicks, cameraState.projectionMatrix).hook();
       ShaderESP.getInstance().customFboReference = this.entityOutlineTarget;
       if (ShaderESP.getInstance().isEnabled()) {
          ShaderESP.getInstance().onRender3D();

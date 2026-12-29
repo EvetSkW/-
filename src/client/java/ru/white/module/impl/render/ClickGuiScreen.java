@@ -673,6 +673,14 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
       }
    }
 
+   private void updateTextInput() {
+      if (searchActive || this.panelInputActive || this.renameActive || this.activeString != null) {
+         mc.textInputManager().startTextInput(this);
+      } else {
+         mc.textInputManager().stopTextInput(this);
+      }
+   }
+
    private List<String> multiNames(MultiBoolSetting var1) {
       ArrayList var2 = new ArrayList();
 
@@ -699,6 +707,7 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
       selectedTheme = ru.white.MoluchClient.get().guiManager().getCurrentTheme();
       preSelectedTheme = ru.white.MoluchClient.get().guiManager().getCurrentTheme();
       themes = ThemeManager.get().getThemes().toArray(Theme[]::new);
+      this.updateTextInput();
    }
 
    public void extractBackground(GuiGraphicsExtractor var1, int var2, int var3, float var4) {
@@ -834,6 +843,7 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
 
    public void extractRenderState(GuiGraphicsExtractor var1, int var2, int var3, float var4) {
       this.closeCheck();
+      this.updateTextInput();
       this.glomalAnim.update();
       var2 = (int)((float)var2 / this.scaleFix);
       var3 = (int)((float)var3 / this.scaleFix);
@@ -3232,6 +3242,7 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
 
    public void removed() {
       GuiEditorRegistry.closeAll();
+      mc.textInputManager().stopTextInput(this);
       super.removed();
    }
 
@@ -3244,6 +3255,12 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
    }
 
    public boolean mouseClicked(MouseButtonEvent var1, boolean var2) {
+      boolean result = this.mouseClickedInternal(var1, var2);
+      this.updateTextInput();
+      return result;
+   }
+
+   private boolean mouseClickedInternal(MouseButtonEvent var1, boolean var2) {
       int mouseButton = MouseButtonConverter.fromSdl(var1.button());
       float var3 = (float)((int)(var1.x() / (double)this.scaleFix));
       float var4 = (float)((int)(var1.y() / (double)this.scaleFix));

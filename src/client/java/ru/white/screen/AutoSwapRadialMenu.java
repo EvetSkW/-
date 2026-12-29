@@ -9,6 +9,7 @@ import ru.white.utils.animation.Animator;
 import ru.white.utils.animation.EaseOutQuad;
 import ru.white.utils.animation.EasingDirection;
 import ru.white.utils.animation.EasingFunctions;
+import ru.white.utils.render.Render2D;
 import ru.white.utils.render.font.FontRegistry;
 
 import net.fabricmc.api.EnvType;
@@ -203,6 +204,7 @@ public class AutoSwapRadialMenu extends Screen {
             var53.run();
          }
       } else {
+         Render2D.beginOverlay();
          float var5 = alpha.getOutput();
          float var6 = this.cx();
          float var7 = this.cy();
@@ -310,6 +312,7 @@ public class AutoSwapRadialMenu extends Screen {
 
          FontRegistry.sf_regular
             .drawCentered(var55, var6 / this.scaleFix, var7 / this.scaleFix + this.OUTER_R + 16.0F, 8.5F, argb(255, 255, 255, 0.55F * var5));
+         Render2D.endOverlay();
          super.extractRenderState(var1, var2, var3, var4);
       }
    }

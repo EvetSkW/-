@@ -47,6 +47,7 @@ public final class FogBlurPipeline {
          .withSampler("DepthTex")
          .withSampler("MinecraftTex")
          .withSampler("BlurTex")
+         .withColorWrite(true)
          .withDepthTestFunction(CompareOp.ALWAYS_PASS)
          .withDepthWrite(false)
          .withCull(false)
