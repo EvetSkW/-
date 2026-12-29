@@ -5,6 +5,7 @@ import ru.white.command.AbstractCommand;
 import ru.white.manager.event_impl.KeyPressEvent;
 import ru.white.manager.events.orbit.PriorityAnnotation;
 import ru.white.utils.ChatMessageUtils;
+import ru.white.utils.KeyCodeConverter;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -202,7 +203,7 @@ public final class MacroCommand extends AbstractCommand {
 
    private static int parseKey(String var0) {
       try {
-         return InputConstants.getKey("key.keyboard." + var0.toLowerCase(Locale.ROOT)).getValue();
+         return KeyCodeConverter.fromSdl(InputConstants.getKey("key.keyboard." + var0.toLowerCase(Locale.ROOT)).getValue());
       } catch (Exception var2) {
          return -1;
       }
@@ -210,7 +211,7 @@ public final class MacroCommand extends AbstractCommand {
 
    private static String keyName(int var0) {
       try {
-         return Type.KEYBOARD.getOrCreate(var0).getName().replace("key.keyboard.", "");
+         return Type.KEYBOARD.getOrCreate(KeyCodeConverter.toSdl(var0)).getName().replace("key.keyboard.", "");
       } catch (Exception var2) {
          return "?";
       }

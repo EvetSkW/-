@@ -4,6 +4,7 @@ import ru.white.MoluchClient;
 import ru.white.command.AbstractCommand;
 import ru.white.module.api.Module;
 import ru.white.utils.ChatMessageUtils;
+import ru.white.utils.KeyCodeConverter;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.InputConstants.Key;
 import com.mojang.blaze3d.platform.InputConstants.Type;
@@ -75,7 +76,7 @@ public class BindCommand extends AbstractCommand {
    private static int parseKey(String var0) {
       try {
          Key var1 = InputConstants.getKey("key.keyboard." + var0);
-         return var1.getValue();
+         return KeyCodeConverter.fromSdl(var1.getValue());
       } catch (Exception var2) {
          return -1;
       }
@@ -83,7 +84,7 @@ public class BindCommand extends AbstractCommand {
 
    private static String keyName(int var0) {
       try {
-         return Type.KEYBOARD.getOrCreate(var0).getDisplayName().getString();
+         return Type.KEYBOARD.getOrCreate(KeyCodeConverter.toSdl(var0)).getDisplayName().getString();
       } catch (Exception var2) {
          return "?";
       }

@@ -23,6 +23,7 @@ import ru.white.theme.Theme;
 import ru.white.theme.ThemeColors;
 import ru.white.theme.ThemeManager;
 import ru.white.utils.ClickGuiDots;
+import ru.white.utils.KeyCodeConverter;
 import ru.white.utils.KeyName;
 import ru.white.utils.MinecraftAccessor;
 import ru.white.utils.animation.AnimationEasing;
@@ -3700,7 +3701,7 @@ public class ClickGuiScreen extends Screen implements MinecraftAccessor {
    }
 
    public boolean keyPressed(KeyEvent var1) {
-      int var2 = var1.key();
+      int var2 = KeyCodeConverter.fromSdl(var1.key());
       GuiEditor var3 = GuiEditorRegistry.active();
       if (var3 != null) {
          boolean var6 = var3.keyPressed(var2);

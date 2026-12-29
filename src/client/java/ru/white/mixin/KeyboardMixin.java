@@ -13,6 +13,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import ru.white.manager.event_impl.KeyPressEvent;
+import ru.white.utils.KeyCodeConverter;
 
 @Environment(EnvType.CLIENT)
 @Mixin({KeyboardHandler.class})
@@ -28,7 +29,7 @@ public class KeyboardMixin {
    )
    private void onKey(long var1, int var3, KeyEvent var4, CallbackInfo var5) {
       Screen var6 = this.minecraft.gui.screen();
-      int var7 = var4.key();
+      int var7 = KeyCodeConverter.fromSdl(var4.key());
 
       if (var7 != -1 && var7 != 0) {
          if (var7 < 0 || var7 > 7) {
