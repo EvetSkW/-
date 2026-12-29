@@ -168,62 +168,65 @@ public abstract class GameRenderMixin {
       )}
    )
    private void afterGuiRender(CallbackInfo var1) {
-      if (this.minecraft.level != null && this.minecraft.player != null) {
-         if (!this.isLoadingScreen(this.minecraft.gui.screen())) {
-            if (this.minecraft.gui.overlay() == null) {
-               if (this.shouldRenderOnTop(this.minecraft.gui.screen())) {
-                  GuiRenderState guiRenderState = this.gameRenderState.guiRenderState;
-                  guiRenderState.reset();
-                  int var4 = (int)this.minecraft.mouseHandler.getScaledXPos(this.minecraft.getWindow());
-                  int var5 = (int)this.minecraft.mouseHandler.getScaledYPos(this.minecraft.getWindow());
-                  DeltaTracker deltaTracker = this.minecraft.getDeltaTracker();
-                  float var6 = deltaTracker.getGameTimeDeltaPartialTick(false);
-                  GuiGraphicsExtractor var7 = new GuiGraphicsExtractor(this.minecraft, guiRenderState, var4, var5);
-                  if (this.minecraft.gui.screen() instanceof ClickGuiScreen var8) {
-                     var8.renderOverlay(var7, deltaTracker);
-                  }
-
-                  if (this.minecraft.gui.screen() instanceof UnHookConfirmScreen var8) {
-                     var8.renderOverlay(var7, var4, var5, var6);
-                  }
-
-                  if (this.minecraft.gui.screen() instanceof UnHookAlertScreen var8) {
-                     var8.renderOverlay(var7, var4, var5, var6);
-                  }
-
-                  if (this.minecraft.gui.screen() instanceof AutoSwapItemScreen var8) {
-                     var8.renderOverlay(var7, var4, var5, var6);
-                  }
-
-                  if (this.minecraft.gui.screen() instanceof AutoSwapRadialMenu var8) {
-                     var8.renderOverlay(var7, var4, var5, var6);
-                  }
-
-                  if (this.minecraft.gui.screen() instanceof AltManagerScreen var8) {
-                     var8.renderOverlay(var7, var4, var5, var6);
-                  }
-
-                  if (this.minecraft.gui.screen() instanceof PresetManagerScreen var8) {
-                     var8.renderOverlay(var7, var4, var5, var6);
-                  }
-
-                  if (this.minecraft.gui.screen() instanceof InventoryScreenOverlay var8) {
-                     var8.renderClientOverlay(var7, var4, var5, var6);
-                  }
-
-                  if (this.minecraft.gui.screen() instanceof AbstractContainerScreen<?> var8) {
-                     ChestSortRenderer.render(var7, var8, var4, var5);
-                  }
-
-                  if (this.minecraft.gui.screen() instanceof InventoryScreen) {
-                     InventoryPresetHud.render(var7, var4, var5);
-                  }
-
-                  this.guiRenderer.render();
-               }
-            }
-         }
+      if (this.minecraft.level == null || this.minecraft.player == null) {
+         return;
       }
+
+      Screen screen = this.minecraft.gui.screen();
+      if (screen == null || screen instanceof ChatScreen || this.isLoadingScreen(screen)
+              || this.minecraft.gui.overlay() != null || !this.shouldRenderOnTop(screen)) {
+         return;
+      }
+
+      GuiRenderState guiRenderState = this.gameRenderState.guiRenderState;
+      guiRenderState.reset();
+      int var4 = (int)this.minecraft.mouseHandler.getScaledXPos(this.minecraft.getWindow());
+      int var5 = (int)this.minecraft.mouseHandler.getScaledYPos(this.minecraft.getWindow());
+      DeltaTracker deltaTracker = this.minecraft.getDeltaTracker();
+      float var6 = deltaTracker.getGameTimeDeltaPartialTick(false);
+      GuiGraphicsExtractor var7 = new GuiGraphicsExtractor(this.minecraft, guiRenderState, var4, var5);
+      if (screen instanceof ClickGuiScreen var8) {
+         var8.renderOverlay(var7, deltaTracker);
+      }
+
+      if (screen instanceof UnHookConfirmScreen var8) {
+         var8.renderOverlay(var7, var4, var5, var6);
+      }
+
+      if (screen instanceof UnHookAlertScreen var8) {
+         var8.renderOverlay(var7, var4, var5, var6);
+      }
+
+      if (screen instanceof AutoSwapItemScreen var8) {
+         var8.renderOverlay(var7, var4, var5, var6);
+      }
+
+      if (screen instanceof AutoSwapRadialMenu var8) {
+         var8.renderOverlay(var7, var4, var5, var6);
+      }
+
+      if (screen instanceof AltManagerScreen var8) {
+         var8.renderOverlay(var7, var4, var5, var6);
+      }
+
+      if (screen instanceof PresetManagerScreen var8) {
+         var8.renderOverlay(var7, var4, var5, var6);
+      }
+
+      if (screen instanceof InventoryScreenOverlay var8) {
+         var8.renderClientOverlay(var7, var4, var5, var6);
+      }
+
+      if (screen instanceof AbstractContainerScreen<?> var8) {
+         ChestSortRenderer.render(var7, var8, var4, var5);
+      }
+
+      if (screen instanceof InventoryScreen) {
+         InventoryPresetHud.render(var7, var4, var5);
+      }
+
+      MoluchClient.get().render2D().flushAll();
+      this.guiRenderer.render();
    }
 
    @ModifyExpressionValue(

@@ -266,6 +266,10 @@ public class HudSettingsModule extends Module {
 
     @PriorityAnnotation
     public void onDisplayEvent(RenderContextEvent var1) {
+        if (mc.gui.screen() != null && !(mc.gui.screen() instanceof ChatScreen) && !(mc.gui.screen() instanceof ClickGuiScreen)) {
+            return;
+        }
+
         if (mc.player != null && mc.level != null && this.isEnabled()) {
             boolean var2 = mc.gui.screen() instanceof ChatScreen;
             if (!var2) {
