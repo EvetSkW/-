@@ -33,6 +33,8 @@ import org.spongepowered.asm.mixin.injection.At.Shift;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import ru.white.module.impl.render.WorldTweaks;
+import ru.white.screen.AutoSwapItemScreen;
+import ru.white.screen.AutoSwapRadialMenu;
 import ru.white.screen.HandEditorScreen;
 import ru.white.screen.MainMenuScreen;
 import ru.white.screen.UnHookAlertScreen;
@@ -177,6 +179,14 @@ public abstract class GameRenderMixin {
                      var8.renderOverlay(var7, var4, var5, var6);
                   }
 
+                  if (this.minecraft.gui.screen() instanceof AutoSwapItemScreen var8) {
+                     var8.renderOverlay(var7, var4, var5, var6);
+                  }
+
+                  if (this.minecraft.gui.screen() instanceof AutoSwapRadialMenu var8) {
+                     var8.renderOverlay(var7, var4, var5, var6);
+                  }
+
                   if (this.minecraft.gui.screen() instanceof InventoryScreen) {
                      InventoryPresetHud.render(var7, var4, var5);
                   }
@@ -217,7 +227,11 @@ public abstract class GameRenderMixin {
    private boolean shouldRenderOnTop(Screen var1) {
       if (var1 == null) {
          return true;
-      } else if (var1 instanceof ClickGuiScreen || var1 instanceof UnHookConfirmScreen || var1 instanceof UnHookAlertScreen) {
+      } else if (var1 instanceof ClickGuiScreen
+         || var1 instanceof UnHookConfirmScreen
+         || var1 instanceof UnHookAlertScreen
+         || var1 instanceof AutoSwapItemScreen
+         || var1 instanceof AutoSwapRadialMenu) {
          return true;
       } else if (var1 instanceof ChatScreen) {
          return true;

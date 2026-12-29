@@ -111,6 +111,12 @@ public class AutoSwapItemScreen extends Screen {
 
    public void extractRenderState(GuiGraphicsExtractor var1, int var2, int var3, float var4) {
       this.scaleFix = 2.0F / (float)MinecraftAccessor.mc.getWindow().getGuiScale();
+      this.refreshItems();
+      super.extractRenderState(var1, var2, var3, var4);
+   }
+
+   public void renderOverlay(GuiGraphicsExtractor var1, int var2, int var3, float var4) {
+      this.scaleFix = 2.0F / (float)MinecraftAccessor.mc.getWindow().getGuiScale();
       var2 = (int)((float)var2 / this.scaleFix);
       var3 = (int)((float)var3 / this.scaleFix);
       Render2D.beginOverlay();

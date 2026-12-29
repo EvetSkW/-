@@ -194,6 +194,12 @@ public class AutoSwapRadialMenu extends Screen {
    public void extractRenderState(GuiGraphicsExtractor var1, int var2, int var3, float var4) {
       this.scaleFix = 2.0F / (float)MinecraftAccessor.mc.getWindow().getGuiScale();
       this.hoveredSlot = this.computeHoveredSlot((double)var2, (double)var3);
+      super.extractRenderState(var1, var2, var3, var4);
+   }
+
+   public void renderOverlay(GuiGraphicsExtractor var1, int var2, int var3, float var4) {
+      this.scaleFix = 2.0F / (float)MinecraftAccessor.mc.getWindow().getGuiScale();
+      this.hoveredSlot = this.computeHoveredSlot((double)var2, (double)var3);
       if ((this.exit || this.closingAfterSelection) && alpha.isDone()) {
          Runnable var53 = this.closeAction;
          this.closeAction = null;

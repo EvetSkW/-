@@ -20,9 +20,11 @@ import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.SwingAnimationType;
+import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
@@ -226,6 +228,46 @@ public abstract class HeldItemRendererMixin {
       }
    }
 
+   @ModifyExpressionValue(
+      method = {"submitArmWithItem"},
+      at = {@At(
+         value = "FIELD",
+         target = "Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;currentSwing:Lnet/minecraft/world/entity/LivingEntity$SwingDescription;"
+      )}
+   )
+   private LivingEntity.SwingDescription white$useIdleSwingAnimation(
+      LivingEntity.SwingDescription original,
+      @Local(argsOnly = true) PlayerRenderState playerState,
+      @Local(argsOnly = true) InteractionHand hand,
+      @Local(argsOnly = true) ItemStack stack
+   ) {
+      return original != null ? original : this.night$effectiveSwing(playerState, hand, stack);
+   }
+
+   @Unique
+   private LivingEntity.SwingDescription night$effectiveSwing(
+      PlayerRenderState playerState, InteractionHand hand, ItemStack stack
+   ) {
+      if (playerState == null || playerState.avatarRenderState == null) {
+         return null;
+      } else {
+         LivingEntity.SwingDescription swing = playerState.avatarRenderState.currentSwing;
+         if (swing != null) {
+            return swing;
+         } else {
+            SwingAnimationModule module = SwingAnimationModule.get();
+            if (module == null || !module.isEnabled() || !module.auraCheck() || module.swingMode.is("Отключено")) {
+               return null;
+            } else {
+               SwingAnimation animation = stack.getAttackAnimation();
+               return animation.type() == SwingAnimationType.WHACK
+                  ? new LivingEntity.SwingDescription(hand, animation, animation.duration())
+                  : null;
+            }
+         }
+      }
+   }
+
    @WrapWithCondition(
       method = {"submitArmWithItem"},
       at = {@At(
@@ -240,7 +282,8 @@ public abstract class HeldItemRendererMixin {
       HumanoidArm arm,
       float progress,
       @Local(argsOnly = true) PlayerRenderState playerState,
-      @Local(argsOnly = true) InteractionHand hand
+      @Local(argsOnly = true) InteractionHand hand,
+      @Local(argsOnly = true) ItemStack stack
    ) {
       if (arm != Minecraft.getInstance().player.getMainArm()) {
          return true;
@@ -251,7 +294,7 @@ public abstract class HeldItemRendererMixin {
          } else if (playerState == null || playerState.avatarRenderState == null) {
             return true;
          } else {
-            LivingEntity.SwingDescription swing = playerState.avatarRenderState.currentSwing;
+            LivingEntity.SwingDescription swing = this.night$effectiveSwing(playerState, hand, stack);
             return swing == null || swing.hand() != hand || swing.animation().type() != SwingAnimationType.WHACK;
          }
       }
