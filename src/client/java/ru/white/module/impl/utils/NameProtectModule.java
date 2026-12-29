@@ -1,6 +1,6 @@
 package ru.white.module.impl.utils;
 
-import ru.white.SkuikDLC;
+import ru.white.MoluchClient;
 import ru.white.manager.event_impl.ChatReplaceEvent;
 import ru.white.manager.events.orbit.PriorityAnnotation;
 import ru.white.module.api.Module;
@@ -37,7 +37,7 @@ public class NameProtectModule extends Module {
    }
 
    private void replaceFriendNames(ChatReplaceEvent var1) {
-      SkuikDLC.get().friendManager().getFriends().forEach(var1x -> var1.replaceText(var1x, "Friend"));
+      MoluchClient.get().friendManager().getFriends().forEach(var1x -> var1.replaceText(var1x, "Friend"));
    }
 }
 

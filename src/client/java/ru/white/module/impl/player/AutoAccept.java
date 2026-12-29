@@ -1,6 +1,6 @@
 package ru.white.module.impl.player;
 
-import ru.white.SkuikDLC;
+import ru.white.MoluchClient;
 import ru.white.manager.event_impl.PacketEvent;
 import ru.white.manager.event_impl.TickEvent;
 import ru.white.manager.events.orbit.PriorityAnnotation;
@@ -67,7 +67,7 @@ public class AutoAccept extends Module {
             } else {
                String var9 = var4.toLowerCase();
 
-               for (String var7 : SkuikDLC.get().friendManager().getFriends()) {
+               for (String var7 : MoluchClient.get().friendManager().getFriends()) {
                   if (var9.contains(var7.toLowerCase())) {
                      this.canAccept = true;
                      break;
@@ -143,7 +143,7 @@ public class AutoAccept extends Module {
    }
 
    private boolean checkFriend(String var1) {
-      return !this.onlyFriends.getValue() ? true : SkuikDLC.get().friendManager().isFriend(var1);
+      return !this.onlyFriends.getValue() ? true : MoluchClient.get().friendManager().isFriend(var1);
    }
 
    private String extractName(String var1, String var2) {

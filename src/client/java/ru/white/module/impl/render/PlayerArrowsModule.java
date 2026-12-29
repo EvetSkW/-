@@ -1,6 +1,6 @@
 package ru.white.module.impl.render;
 
-import ru.white.SkuikDLC;
+import ru.white.MoluchClient;
 import ru.white.manager.event_impl.CooldownTickEvent;
 import ru.white.manager.event_impl.RenderContextEvent;
 import ru.white.manager.events.orbit.PriorityAnnotation;
@@ -75,7 +75,7 @@ public class PlayerArrowsModule extends Module {
                   float var18 = (float)Math.toRadians((double)var17);
                   float var19 = var9 - var13 * (float)Math.sin((double)var18);
                   float var20 = var10 + var13 * (float)Math.cos((double)var18);
-                  SkuikDLC.get()
+                  MoluchClient.get()
                      .render2D()
                      .getTexturePipeline()
                      .drawGlowTexture(
@@ -107,8 +107,8 @@ public class PlayerArrowsModule extends Module {
    }
 
    private static boolean isFriend(AbstractClientPlayer var0) {
-      return SkuikDLC.get().friendManager().isFriend(var0.getName().getString())
-         || SkuikDLC.get().friendManager().isFriend(var0.getScoreboardName());
+      return MoluchClient.get().friendManager().isFriend(var0.getName().getString())
+         || MoluchClient.get().friendManager().isFriend(var0.getScoreboardName());
    }
 
    private static float getAngle(Entity var0, float var1) {

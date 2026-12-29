@@ -6,7 +6,7 @@ import com.google.gson.JsonObject;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
-import ru.white.SkuikDLC;
+import ru.white.MoluchClient;
 import ru.white.config.ConfigManager;
 import ru.white.module.api.Module;
 import ru.white.module.api.ModuleCategory;
@@ -71,9 +71,9 @@ public class UnHookModule extends Module {
    }
 
    public static void confirmEnable(boolean deep) {
-      if (SkuikDLC.get() == null || SkuikDLC.get().moduleManager() == null) return;
+      if (MoluchClient.get() == null || MoluchClient.get().moduleManager() == null) return;
 
-      UnHookModule module = SkuikDLC.get().moduleManager().get(UnHookModule.class);
+      UnHookModule module = MoluchClient.get().moduleManager().get(UnHookModule.class);
       if (module == null) return;
 
       confirmed = true;
@@ -100,7 +100,7 @@ public class UnHookModule extends Module {
             resourcePackFolder = new File(minecraftPath, "resourcepacks");
          }
 
-         for (Module m : SkuikDLC.get().moduleManager().values()) {
+         for (Module m : MoluchClient.get().moduleManager().values()) {
             if (m == this) continue;
             if (m.isEnabled()) m.setEnabled(false, false);
             if (deepMode) m.setKey(-1);
@@ -139,7 +139,7 @@ public class UnHookModule extends Module {
       savedModules.clear();
       savedKeys.clear();
 
-      for (Module m : SkuikDLC.get().moduleManager().values()) {
+      for (Module m : MoluchClient.get().moduleManager().values()) {
          if (m == this) continue;
          savedKeys.put(m.getName(), m.getKey());
          if (m.isEnabled()) savedModules.add(m);
@@ -147,14 +147,14 @@ public class UnHookModule extends Module {
 
       createBackup();
 
-      for (Module m : SkuikDLC.get().moduleManager().values()) {
+      for (Module m : MoluchClient.get().moduleManager().values()) {
          if (m == this) continue;
          if (m.isEnabled()) m.setEnabled(false, false);
          if (deepMode) m.setKey(-1);
       }
 
-      if (deepMode && SkuikDLC.get().configManager() != null) {
-         SkuikDLC.get().configManager().saveZeroConfig();
+      if (deepMode && MoluchClient.get().configManager() != null) {
+         MoluchClient.get().configManager().saveZeroConfig();
       }
 
       applyPrefix('!');
@@ -178,14 +178,14 @@ public class UnHookModule extends Module {
 
       applyPrefix('.');
 
-      ConfigManager cfg = SkuikDLC.get() != null ? SkuikDLC.get().configManager() : null;
+      ConfigManager cfg = MoluchClient.get() != null ? MoluchClient.get().configManager() : null;
 
       if (savedModules.isEmpty() && cfg != null) {
          cfg.load(ConfigManager.AUTO_CONFIG);
       }
 
       for (Map.Entry<String, Integer> entry : savedKeys.entrySet()) {
-         Module m = SkuikDLC.get().moduleManager().get(entry.getKey());
+         Module m = MoluchClient.get().moduleManager().get(entry.getKey());
          if (m != null && !(m instanceof UnHookModule)) {
             m.setKey(entry.getValue());
          }
@@ -218,8 +218,8 @@ public class UnHookModule extends Module {
    }
 
    private void applyPrefix(char prefix) {
-      if (SkuikDLC.get() != null && SkuikDLC.get().commandManager() != null) {
-         SkuikDLC.get().commandManager().setPrefix(prefix);
+      if (MoluchClient.get() != null && MoluchClient.get().commandManager() != null) {
+         MoluchClient.get().commandManager().setPrefix(prefix);
       }
    }
 
@@ -232,9 +232,9 @@ public class UnHookModule extends Module {
 
    public static void createBackup() {
       try {
-         if (SkuikDLC.get() == null || SkuikDLC.get().configManager() == null) return;
+         if (MoluchClient.get() == null || MoluchClient.get().configManager() == null) return;
 
-         Path configDir = SkuikDLC.get().configManager().getConfigDir();
+         Path configDir = MoluchClient.get().configManager().getConfigDir();
          Files.createDirectories(configDir);
          Path backupFile = configDir.resolve("backup.json");
 
@@ -265,8 +265,8 @@ public class UnHookModule extends Module {
 
    public static void deleteBackup() {
       try {
-         if (SkuikDLC.get() == null || SkuikDLC.get().configManager() == null) return;
-         Path backupFile = SkuikDLC.get().configManager().getConfigDir().resolve("backup.json");
+         if (MoluchClient.get() == null || MoluchClient.get().configManager() == null) return;
+         Path backupFile = MoluchClient.get().configManager().getConfigDir().resolve("backup.json");
          Files.deleteIfExists(backupFile);
       } catch (Exception ignored) {
       }

@@ -1,6 +1,6 @@
 package ru.white.mixin;
 
-import ru.white.SkuikDLC;
+import ru.white.MoluchClient;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import net.fabricmc.api.EnvType;
@@ -17,7 +17,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import ru.white.module.impl.render.CustomModel;
 import ru.white.module.impl.render.ShaderESP;
 import ru.white.module.impl.player.NoPushModule;
-import ru.white.SkuikDLC;
+import ru.white.MoluchClient;
 import ru.white.utils.MinecraftAccessor;
 import ru.white.module.impl.combat.HitBoxesModule;
 
@@ -47,8 +47,8 @@ public class EntityMixin implements MinecraftAccessor {
          if (HitBoxesModule.get().isEnabled()) {
             if (var2 instanceof Player var3
                && (
-                  SkuikDLC.get().friendManager().isFriend(var3.getName().getString())
-                     || SkuikDLC.get().friendManager().isFriend(var3.getScoreboardName())
+                  MoluchClient.get().friendManager().isFriend(var3.getName().getString())
+                     || MoluchClient.get().friendManager().isFriend(var3.getScoreboardName())
                )) {
                return;
             }
@@ -89,8 +89,8 @@ public class EntityMixin implements MinecraftAccessor {
       if (var2 != null && var2.isEnabled()) {
           Entity var3 = ((Entity)(Object)this);
           if (var3 instanceof Player var4) {
-            if (SkuikDLC.get().friendManager().isFriend(var4.getName().getString())
-               || SkuikDLC.get().friendManager().isFriend(var4.getScoreboardName())) {
+            if (MoluchClient.get().friendManager().isFriend(var4.getName().getString())
+               || MoluchClient.get().friendManager().isFriend(var4.getScoreboardName())) {
                var1.setReturnValue(5635925);
             }
          }

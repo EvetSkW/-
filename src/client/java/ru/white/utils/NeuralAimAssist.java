@@ -1,6 +1,6 @@
 package ru.white.utils;
 
-import ru.white.SkuikDLC;
+import ru.white.MoluchClient;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;

@@ -1,7 +1,7 @@
 package ru.white.utils;
 
 import ru.white.utils.render.StagedImmediateRenderer;
-import ru.white.SkuikDLC;
+import ru.white.MoluchClient;
 import ru.white.alt.AccountData;
 import ru.white.manager.event_impl.CooldownTickEvent;
 import ru.white.manager.event_impl.EmptyBaseEvent;
@@ -769,17 +769,17 @@ public class TargetESP extends HudScreenAccessor {
       if (AttackAura.get().isEnabled() && AttackAura.target != null) {
          return AttackAura.target;
       } else {
-         TriggerBot var1 = ru.white.SkuikDLC.get()
+         TriggerBot var1 = ru.white.MoluchClient.get()
             .moduleManager()
             .get(TriggerBot.class);
          if (var1.isEnabled() && TriggerBot.targets != null) {
             return TriggerBot.targets;
          } else {
-            LegitAuraModule var2 = ru.white.SkuikDLC.get().moduleManager().get(LegitAuraModule.class);
+            LegitAuraModule var2 = ru.white.MoluchClient.get().moduleManager().get(LegitAuraModule.class);
             if (var2 != null && var2.isEnabled() && LegitAuraModule.target != null) {
                return LegitAuraModule.target;
             } else {
-               AimAssistModule var3 = ru.white.SkuikDLC.get().moduleManager().get(AimAssistModule.class);
+               AimAssistModule var3 = ru.white.MoluchClient.get().moduleManager().get(AimAssistModule.class);
                return var3.isEnabled() ? AimAssistModule.target : null;
             }
          }

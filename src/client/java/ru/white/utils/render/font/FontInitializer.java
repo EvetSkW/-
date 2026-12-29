@@ -1,6 +1,6 @@
 package ru.white.utils.render.font;
 
-import ru.white.SkuikDLC;
+import ru.white.MoluchClient;
 import ru.white.utils.DebugLog;
 
 import net.fabricmc.api.EnvType;
@@ -19,7 +19,7 @@ public class FontInitializer {
          ClientTickEvents.END_CLIENT_TICK.register((EndTick)var0 -> {
             if (!initialized && var0.getResourceManager() != null && var0.getWindow() != null) {
                try {
-                  FontManager var1 = SkuikDLC.get().render2D().getFontRenderer();
+                  FontManager var1 = MoluchClient.get().render2D().getFontRenderer();
                   if (var1 != null) {
                      if (!var1.isInitialized()) {
                         var1.initialize();

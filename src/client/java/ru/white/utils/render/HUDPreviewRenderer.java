@@ -1,6 +1,6 @@
 package ru.white.utils.render;
 
-import ru.white.SkuikDLC;
+import ru.white.MoluchClient;
 import ru.white.alt.AccountData;
 import ru.white.manager.event_impl.RenderContextEvent;
 import ru.white.module.api.settings.HudElementSetting;

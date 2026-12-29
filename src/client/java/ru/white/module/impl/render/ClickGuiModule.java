@@ -1,6 +1,6 @@
 package ru.white.module.impl.render;
 
-import ru.white.SkuikDLC;
+import ru.white.MoluchClient;
 import ru.white.manager.event_impl.KeyPressEvent;
 import ru.white.manager.events.orbit.PriorityAnnotation;
 import ru.white.module.api.Module;
@@ -42,7 +42,7 @@ public class ClickGuiModule extends Module {
    @PriorityAnnotation
    public void onKey(KeyPressEvent var1) {
       if (var1.getKey() == this.getKey()) {
-         mc.gui.setScreen(SkuikDLC.get.clickGuiScreen());
+         mc.gui.setScreen(MoluchClient.get.clickGuiScreen());
       }
    }
 }

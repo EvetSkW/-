@@ -1,6 +1,6 @@
 package ru.white.utils.render.font;
 
-import ru.white.SkuikDLC;
+import ru.white.MoluchClient;
 import ru.white.utils.math.ColorUtils;
 import ru.white.utils.math.TextFormatUtils;
 
@@ -16,11 +16,11 @@ public class FontHelper {
    }
 
    public void draw(String var1, float var2, float var3, float var4, int var5) {
-      SkuikDLC.get().render2D().getFontRenderer().drawText(this.name, var1, var2, var3, var4, var5);
+      MoluchClient.get().render2D().getFontRenderer().drawText(this.name, var1, var2, var3, var4, var5);
    }
 
    public void drawCentered(String var1, float var2, float var3, float var4, int var5) {
-      SkuikDLC.get().render2D().getFontRenderer().drawCenteredText(this.name, var1, var2, var3, var4, var5);
+      MoluchClient.get().render2D().getFontRenderer().drawCenteredText(this.name, var1, var2, var3, var4, var5);
    }
 
    public void drawCenterGradient(String var1, float var2, float var3, float var4, int var5, int var6) {
@@ -111,15 +111,15 @@ public class FontHelper {
    }
 
    public float getWidth(String var1, float var2) {
-      return SkuikDLC.get().render2D().getFontRenderer().getTextWidth(this.name, var1, var2);
+      return MoluchClient.get().render2D().getFontRenderer().getTextWidth(this.name, var1, var2);
    }
 
    public void drawFadingText(String var1, float var2, float var3, float var4, int var5, float var6) {
-      SkuikDLC.get().render2D().getFontRenderer().drawTextFading(this.name, var1, var2, var3, var6, var4, var5);
+      MoluchClient.get().render2D().getFontRenderer().drawTextFading(this.name, var1, var2, var3, var6, var4, var5);
    }
 
    public void drawFadingTextReverse(String var1, float var2, float var3, float var4, int var5, float var6) {
-      SkuikDLC.get().render2D().getFontRenderer().drawTextFadingReverse(this.name, var1, var2, var3, var6, var4, var5);
+      MoluchClient.get().render2D().getFontRenderer().drawTextFadingReverse(this.name, var1, var2, var3, var6, var4, var5);
    }
 
    public void drawWrappedText(String var1, float var2, float var3, float var4, int var5, float var6) {
@@ -167,11 +167,11 @@ public class FontHelper {
    }
 
    public void drawRightAlignFadeLeft(String var1, float var2, float var3, float var4, int var5, float var6) {
-      SkuikDLC.get().render2D().getFontRenderer().drawTextRightAlignFadeLeft(this.name, var1, var2, var3, var6, var4, var5);
+      MoluchClient.get().render2D().getFontRenderer().drawTextRightAlignFadeLeft(this.name, var1, var2, var3, var6, var4, var5);
    }
 
    public float getHeight(float var1) {
-      return SkuikDLC.get().render2D().getFontRenderer().getLineHeight(this.name, var1);
+      return MoluchClient.get().render2D().getFontRenderer().getLineHeight(this.name, var1);
    }
 
    public String getName() {

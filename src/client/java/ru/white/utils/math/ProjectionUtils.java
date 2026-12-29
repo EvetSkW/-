@@ -1,6 +1,6 @@
 package ru.white.utils.math;
 
-import ru.white.SkuikDLC;
+import ru.white.MoluchClient;
 import ru.white.alt.AltManager;
 import ru.white.utils.MinecraftAccessor;
 import ru.white.utils.render.DrawUtils;

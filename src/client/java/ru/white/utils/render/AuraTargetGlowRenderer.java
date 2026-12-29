@@ -1,6 +1,6 @@
 package ru.white.utils.render;
 
-import ru.white.SkuikDLC;
+import ru.white.MoluchClient;
 
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import com.mojang.renderpearl.api.pipeline.BlendFactor;

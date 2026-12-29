@@ -1,6 +1,6 @@
 package ru.white.module.impl.combat;
 
-import ru.white.SkuikDLC;
+import ru.white.MoluchClient;
 import ru.white.manager.event_impl.TickEvent;
 import ru.white.manager.events.orbit.PriorityAnnotation;
 import ru.white.module.api.Module;
@@ -173,7 +173,7 @@ public class TriggerBot extends Module {
             return false;
          }
 
-         if (SkuikDLC.get().friendManager().isFriend(var2.getName().getString()) && !this.friend.getValue()) {
+         if (MoluchClient.get().friendManager().isFriend(var2.getName().getString()) && !this.friend.getValue()) {
             return false;
          }
 

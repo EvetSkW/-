@@ -1,6 +1,6 @@
 package ru.white.mixin;
 
-import ru.white.SkuikDLC;
+import ru.white.MoluchClient;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
-import ru.white.SkuikDLC;
+import ru.white.MoluchClient;
 import ru.white.manager.event_impl.SoundPlayEvent;
 
 @Environment(EnvType.CLIENT)
@@ -24,7 +24,7 @@ public class SoundSystemMixin {
    )
    private void onPlay(SoundInstance var1, CallbackInfoReturnable<Object> var2) {
       if (var1 != null) {
-         SkuikDLC.eventHandler().post(new SoundPlayEvent(var1));
+         MoluchClient.eventHandler().post(new SoundPlayEvent(var1));
       }
    }
 
@@ -35,7 +35,7 @@ public class SoundSystemMixin {
    )
    private void onPlayDelayed(SoundInstance var1, int var2, CallbackInfo var3) {
       if (var1 != null) {
-         SkuikDLC.eventHandler().post(new SoundPlayEvent(var1));
+         MoluchClient.eventHandler().post(new SoundPlayEvent(var1));
       }
    }
 }

@@ -1,6 +1,6 @@
 package ru.white.utils.render;
 
-import ru.white.SkuikDLC;
+import ru.white.MoluchClient;
 import ru.white.alt.AccountData;
 import ru.white.module.api.settings.HudElementSetting;
 import ru.white.module.impl.render.ClickGuiModule;
@@ -27,7 +27,7 @@ public final class HudPanelDrawer {
    public static void draw(float var0, float var1, float var2, float var3, float var4, float var5, Integer var6) {
       if (!(var2 <= 0.0F) && !(var3 <= 0.0F) && !(var5 <= 0.0F)) {
          float var7 = Math.min(1.0F, var5);
-         ClickGuiModule var8 = ru.white.SkuikDLC.get().moduleManager().get(ClickGuiModule.class);
+         ClickGuiModule var8 = ru.white.MoluchClient.get().moduleManager().get(ClickGuiModule.class);
          boolean var9 = var8 != null && var8.hudEffect.is("Искажение") && !HudPanelDrawer.MoluchClient.isWaterOverlay();
          boolean var10 = var8 != null && var8.hudEffect.is("Блюр");
          int var11 = var6 == null
@@ -56,7 +56,7 @@ public final class HudPanelDrawer {
 
    public static void drawChip(float var0, float var1, float var2, float var3, float var4, float var5) {
       if (!(var2 <= 0.0F) && !(var3 <= 0.0F) && !(var5 <= 0.0F)) {
-         ClickGuiModule var6 = ru.white.SkuikDLC.get().moduleManager().get(ClickGuiModule.class);
+         ClickGuiModule var6 = ru.white.MoluchClient.get().moduleManager().get(ClickGuiModule.class);
          boolean var7 = var6 != null && var6.hudEffect.is("Искажение") && !HudPanelDrawer.MoluchClient.isWaterOverlay();
          boolean var8 = var6 != null && var6.hudEffect.is("Блюр");
          int var9 = ColorUtils.replAlpha(ColorUtils.background(), 0.34F * Math.min(1.0F, var5));
@@ -76,7 +76,7 @@ public final class HudPanelDrawer {
 
    public static void drawTrack(float var0, float var1, float var2, float var3, float var4, float var5) {
       if (!(var2 <= 0.0F) && !(var3 <= 0.0F) && !(var5 <= 0.0F)) {
-         ClickGuiModule var6 = ru.white.SkuikDLC.get().moduleManager().get(ClickGuiModule.class);
+         ClickGuiModule var6 = ru.white.MoluchClient.get().moduleManager().get(ClickGuiModule.class);
          boolean var7 = var6 != null && var6.hudEffect.is("Искажение") && !HudPanelDrawer.MoluchClient.isWaterOverlay();
          boolean var8 = var6 != null && var6.hudEffect.is("Блюр");
          int var9 = ColorUtils.replAlpha(ColorUtils.background(), 0.58F * Math.min(1.0F, var5));

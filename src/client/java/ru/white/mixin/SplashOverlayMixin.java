@@ -1,6 +1,6 @@
 package ru.white.mixin;
 
-import ru.white.SkuikDLC;
+import ru.white.MoluchClient;
 import ru.white.alt.AccountData;
 
 import com.mojang.blaze3d.systems.RenderSystem;

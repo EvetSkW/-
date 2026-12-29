@@ -1,6 +1,6 @@
 package ru.white.module.api;
 
-import ru.white.SkuikDLC;
+import ru.white.MoluchClient;
 import ru.white.module.api.settings.Setting;
 import ru.white.module.impl.render.HudSettingsModule;
 import ru.white.utils.MinecraftAccessor;
@@ -116,11 +116,11 @@ public abstract class Module implements MinecraftAccessor {
    }
 
    private void eventEnable() {
-      SkuikDLC.eventHandler().subscribe(this);
+      MoluchClient.eventHandler().subscribe(this);
    }
 
    private void eventDisable() {
-      SkuikDLC.eventHandler().unsubscribe(this);
+      MoluchClient.eventHandler().unsubscribe(this);
    }
 
    private void superEnable() {

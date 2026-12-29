@@ -1,6 +1,6 @@
 package ru.white.module.impl.player;
 
-import ru.white.SkuikDLC;
+import ru.white.MoluchClient;
 import ru.white.alt.AccountData;
 import ru.white.manager.event_impl.EmptyBaseEvent;
 import ru.white.manager.event_impl.TickEvent;
@@ -115,7 +115,7 @@ public class WorldUseTrackerModule extends Module {
                );
             }
 
-            SkuikDLC.get().render2D().flushAll();
+            MoluchClient.get().render2D().flushAll();
             float var21 = var19 + 3.5F;
             float var22 = var20 + 6.0F - 3.65F;
 

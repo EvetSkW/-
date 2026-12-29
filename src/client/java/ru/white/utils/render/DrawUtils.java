@@ -1,6 +1,6 @@
 package ru.white.utils.render;
 
-import ru.white.SkuikDLC;
+import ru.white.MoluchClient;
 import ru.white.alt.AccountData;
 import ru.white.alt.AltManager;
 import ru.white.manager.ChestSortManager;
@@ -195,7 +195,7 @@ public static final class Shape {
       public static void roundedCircleProgress(GuiGraphicsExtractor var0, float var1, float var2, float var3, float var4, float var5, int var6, int var7, int var8) {
          var5 = Math.max(0.0F, Math.min(1.0F, var5));
          if (!(var3 <= 0.0F) && !(var4 <= 0.0F)) {
-            Render2D var9 = ru.white.SkuikDLC.get().render2D();
+            Render2D var9 = ru.white.MoluchClient.get().render2D();
             var9.flushAll();
             var9.getCircleProgressPipeline().draw(var1, var2, var3, var4, 1.0F, var6);
             if (var5 > 0.0F) {

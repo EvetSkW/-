@@ -1,7 +1,7 @@
 package ru.white.module.impl.render;
 
 import ru.white.utils.render.StagedImmediateRenderer;
-import ru.white.SkuikDLC;
+import ru.white.MoluchClient;
 import ru.white.alt.AccountData;
 import ru.white.manager.event_impl.CooldownTickEvent;
 import ru.white.manager.event_impl.EmptyBaseEvent;
@@ -155,7 +155,7 @@ public class EntityEspModule extends Module {
                      boolean var10000;
                      label28: {
                         if (var4 instanceof Player var8
-                           && SkuikDLC.get().friendManager().isFriend(var8.getName().getString())) {
+                           && MoluchClient.get().friendManager().isFriend(var8.getName().getString())) {
                            var10000 = true;
                            break label28;
                         }
@@ -226,7 +226,7 @@ public class EntityEspModule extends Module {
             var21 = var12.maxX - var3.getX() + var6 + var13 - var5.x;
             var23 = var12.maxY - var3.getY() + var8 + var13 - var5.y;
             var25 = var12.maxZ - var3.getZ() + var10 + var13 - var5.z;
-            if (var3 instanceof AbstractClientPlayer var28 && SkuikDLC.get().friendManager().isFriend(var28.getScoreboardName())) {
+            if (var3 instanceof AbstractClientPlayer var28 && MoluchClient.get().friendManager().isFriend(var28.getScoreboardName())) {
                var10000 = ColorUtils.GREEN;
                break label23;
             }

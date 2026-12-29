@@ -1,6 +1,6 @@
 package ru.white.manager.rotation;
 
-import ru.white.SkuikDLC;
+import ru.white.MoluchClient;
 import ru.white.screen.HudLayoutEditor;
 import ru.white.utils.EmptyHudScreenAccessor;
 import ru.white.utils.FreeLookController;
@@ -20,7 +20,7 @@ public final class ComponentManager extends HashMap<Class<? extends HudScreenAcc
          new HudLayoutEditor(),
          new EmptyHudScreenAccessor()
       );
-      this.values().forEach(var0 -> SkuikDLC.eventHandler().subscribe(var0));
+      this.values().forEach(var0 -> MoluchClient.eventHandler().subscribe(var0));
    }
 
    public void add(HudScreenAccessor... var1) {
@@ -31,7 +31,7 @@ public final class ComponentManager extends HashMap<Class<? extends HudScreenAcc
 
    public void unregister(HudScreenAccessor... var1) {
       for (HudScreenAccessor var5 : var1) {
-         SkuikDLC.eventHandler().unsubscribe(var5);
+         MoluchClient.eventHandler().unsubscribe(var5);
          this.remove(var5.getClass());
       }
    }

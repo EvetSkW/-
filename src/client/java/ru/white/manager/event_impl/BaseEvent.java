@@ -1,6 +1,6 @@
 package ru.white.manager.event_impl;
 
-import ru.white.SkuikDLC;
+import ru.white.MoluchClient;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -12,7 +12,7 @@ public class BaseEvent {
    }
 
    public void hook() {
-      SkuikDLC.eventHandler().post(this);
+      MoluchClient.eventHandler().post(this);
    }
 }
 

@@ -1,6 +1,6 @@
 package ru.white.utils;
 
-import ru.white.SkuikDLC;
+import ru.white.MoluchClient;
 import ru.white.manager.event_impl.AttackAuraListener;
 import ru.white.manager.rotation.RotationState;
 import ru.white.module.impl.combat.AttackAura;

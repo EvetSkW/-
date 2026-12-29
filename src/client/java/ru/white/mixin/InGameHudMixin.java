@@ -1,6 +1,6 @@
 package ru.white.mixin;
 
-import ru.white.SkuikDLC;
+import ru.white.MoluchClient;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -23,7 +23,7 @@ import ru.white.module.impl.render.NoRenderModule;
 import ru.white.utils.render.ScreenBlur;
 import ru.white.module.impl.render.ClickGuiModule;
 import ru.white.manager.event_impl.RenderContextEvent;
-import ru.white.SkuikDLC;
+import ru.white.MoluchClient;
 import ru.white.module.impl.render.HudSettingsModule;
 import ru.white.utils.render.Render2D;
 import ru.white.module.impl.render.BoardSpoofer;
@@ -45,25 +45,25 @@ public abstract class InGameHudMixin {
             Render2D.beginOverlay();
             var1.pose().pushMatrix();
             RenderContextEvent var6 = new RenderContextEvent(var1, var2.getGameTimeDeltaPartialTick(false));
-            ClickGuiModule var7 = SkuikDLC.get().moduleManager().get(ClickGuiModule.class);
+            ClickGuiModule var7 = MoluchClient.get().moduleManager().get(ClickGuiModule.class);
             boolean var8 = var7 != null && var7.hudEffect.is("Искажение");
             boolean var9 = var7 != null && var7.hudEffect.is("Блюр");
             if (var8 || var9) {
                ScreenBlur.capture(1);
             }
 
-            SkuikDLC.get().componentManager().get(HudLayoutEditor.class).post(var1.pose());
+            MoluchClient.get().componentManager().get(HudLayoutEditor.class).post(var1.pose());
             var6.hook();
-            SkuikDLC.get().render2D().flushAll();
-            SkuikDLC.get().render2D().getFontRenderer().flush();
+            MoluchClient.get().render2D().flushAll();
+            MoluchClient.get().render2D().getFontRenderer().flush();
             if (var5 instanceof ChatScreen) {
-               HudSettingsModule var10 = SkuikDLC.get().moduleManager().get(HudSettingsModule.class);
+               HudSettingsModule var10 = MoluchClient.get().moduleManager().get(HudSettingsModule.class);
                if (var10 != null) {
-                  SkuikDLC.get().render2D().flushAll();
-                  SkuikDLC.get().render2D().getFontRenderer().flush();
+                  MoluchClient.get().render2D().flushAll();
+                  MoluchClient.get().render2D().getFontRenderer().flush();
                   var10.elementPopup.render(var1);
-                  SkuikDLC.get().render2D().flushAll();
-                  SkuikDLC.get().render2D().getFontRenderer().flush();
+                  MoluchClient.get().render2D().flushAll();
+                  MoluchClient.get().render2D().getFontRenderer().flush();
                }
             }
 
@@ -146,7 +146,7 @@ public abstract class InGameHudMixin {
       cancellable = true
    )
    private void onRenderHotbar(GuiGraphicsExtractor var1, DeltaTracker var2, CallbackInfo var3) {
-      HudSettingsModule var4 = SkuikDLC.get().moduleManager().get(HudSettingsModule.class);
+      HudSettingsModule var4 = MoluchClient.get().moduleManager().get(HudSettingsModule.class);
       if (var4 != null && var4.isEnabled() && var4.element.getValue("Hotbar")) {
          var3.cancel();
       }
@@ -161,7 +161,7 @@ public abstract class InGameHudMixin {
       index = 0
    )
    private Component spoofBoardEntry(Component var1) {
-      BoardSpoofer var2 = SkuikDLC.get().moduleManager().get(BoardSpoofer.class);
+      BoardSpoofer var2 = MoluchClient.get().moduleManager().get(BoardSpoofer.class);
       if (var2 != null && var2.isEnabled()) {
          try {
             return var2.replace(var1);

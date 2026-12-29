@@ -1,6 +1,6 @@
 package ru.white.utils.math;
 
-import ru.white.SkuikDLC;
+import ru.white.MoluchClient;
 
 import dev.redstones.mediaplayerinfo.IMediaSession;
 import dev.redstones.mediaplayerinfo.MediaInfo;

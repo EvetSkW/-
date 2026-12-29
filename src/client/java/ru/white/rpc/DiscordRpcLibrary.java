@@ -1,6 +1,6 @@
 package ru.white.rpc;
 
-import ru.white.SkuikDLC;
+import ru.white.MoluchClient;
 
 import com.sun.jna.Library;
 import com.sun.jna.Native;

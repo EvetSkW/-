@@ -1,6 +1,6 @@
 package ru.white.utils.render;
 
-import ru.white.SkuikDLC;
+import ru.white.MoluchClient;
 import ru.white.alt.AccountData;
 
 import net.fabricmc.api.EnvType;
@@ -33,13 +33,13 @@ public final class ChestSortRenderer {
 
     public static void render(GuiGraphicsExtractor drawContext, AbstractContainerScreen<?> handledScreen, int n, int n2) {
         Minecraft minecraftClient = Minecraft.getInstance();
-        if (ru.white.SkuikDLC.get() == null || ru.white.SkuikDLC.get().chestSortManager() == null) {
+        if (ru.white.MoluchClient.get() == null || ru.white.MoluchClient.get().chestSortManager() == null) {
             return;
         }
         if (!(handledScreen instanceof ContainerScreen) && !(handledScreen instanceof ShulkerBoxScreen)) {
             return;
         }
-        ChestSortManager ChestSortManager2 = ru.white.SkuikDLC.get().chestSortManager();
+        ChestSortManager ChestSortManager2 = ru.white.MoluchClient.get().chestSortManager();
         float f = 2.0f / (float)minecraftClient.getWindow().getGuiScale();
         ru.white.utils.render.ChestSortRenderer.MoluchClient[] MoluchClientArray = ChestSortRenderer.rowRects(handledScreen, ChestSortManager2, f);
         ru.white.utils.render.ChestSortRenderer.MoluchClient MoluchClient2 = ChestSortRenderer.panelRect(MoluchClientArray);
@@ -75,13 +75,13 @@ public final class ChestSortRenderer {
     }
 
     public static boolean mouseClicked(AbstractContainerScreen<?> handledScreen, double d, double d2) {
-        if (ru.white.SkuikDLC.get() == null || ru.white.SkuikDLC.get().chestSortManager() == null) {
+        if (ru.white.MoluchClient.get() == null || ru.white.MoluchClient.get().chestSortManager() == null) {
             return false;
         }
         if (!(handledScreen instanceof ContainerScreen) && !(handledScreen instanceof ShulkerBoxScreen)) {
             return false;
         }
-        ChestSortManager ChestSortManager2 = ru.white.SkuikDLC.get().chestSortManager();
+        ChestSortManager ChestSortManager2 = ru.white.MoluchClient.get().chestSortManager();
         float f = 2.0f / (float)Minecraft.getInstance().getWindow().getGuiScale();
         for (int i = 0; i < BUTTONS.length; ++i) {
             if (!ChestSortRenderer.contains(ChestSortRenderer.rowRects(handledScreen, ChestSortManager2, f)[i], (float)d, (float)d2)) continue;

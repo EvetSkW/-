@@ -1,6 +1,6 @@
 package ru.white.manager.rotation;
 
-import ru.white.SkuikDLC;
+import ru.white.MoluchClient;
 import ru.white.manager.event_impl.CooldownTickEvent;
 import ru.white.manager.events.orbit.PriorityAnnotation;
 import ru.white.utils.FreeLookController;

@@ -1,6 +1,6 @@
 package ru.white.module.impl.combat;
 
-import ru.white.SkuikDLC;
+import ru.white.MoluchClient;
 import ru.white.manager.event_impl.AttackTargetEvent;
 import ru.white.manager.events.orbit.PriorityAnnotation;
 import ru.white.module.api.Module;
@@ -19,7 +19,7 @@ import net.fabricmc.api.Environment;
 public class NoFriendDamageModule extends Module {
    @PriorityAnnotation
    public void onEvent(AttackTargetEvent var1) {
-      if (SkuikDLC.get().friendManager().isFriend(var1.getTarget().getName().getString())) {
+      if (MoluchClient.get().friendManager().isFriend(var1.getTarget().getName().getString())) {
          var1.cancel();
       }
    }

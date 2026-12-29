@@ -1,6 +1,6 @@
 package ru.white.mixin;
 
-import ru.white.SkuikDLC;
+import ru.white.MoluchClient;
 import ru.white.utils.math.ColorUtils;
 import ru.white.utils.render.DrawUtils;
 import ru.white.utils.render.Render2D;
@@ -117,7 +117,7 @@ public class InventoryScreenMixin {
             if (var3.player != null && var3.gameMode != null) {
                int var4 = var3.player.containerMenu.containerId;
                int var5 = var3.player.containerMenu.slots.size();
-               LockSlotModule var6 = SkuikDLC.get().moduleManager().get(LockSlotModule.class);
+               LockSlotModule var6 = MoluchClient.get().moduleManager().get(LockSlotModule.class);
 
                for (int var7 = 0; var7 < var5; var7++) {
                   if (((Slot)var3.player.containerMenu.slots.get(var7)).hasItem()

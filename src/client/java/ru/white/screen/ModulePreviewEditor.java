@@ -1,6 +1,6 @@
 package ru.white.screen;
 
-import ru.white.SkuikDLC;
+import ru.white.MoluchClient;
 import ru.white.alt.AccountData;
 import ru.white.lang.LanguageManager;
 import ru.white.module.api.Module;
@@ -107,8 +107,8 @@ public final class ModulePreviewEditor implements GuiEditor, MinecraftAccessor {
    @Override
    public void saveAndExit() {
       if (this.active) {
-         if (SkuikDLC.get() != null && SkuikDLC.get().configManager() != null) {
-            SkuikDLC.get().configManager().autoSave();
+         if (MoluchClient.get() != null && MoluchClient.get().configManager() != null) {
+            MoluchClient.get().configManager().autoSave();
          }
 
          this.deactivate();
@@ -273,7 +273,7 @@ public final class ModulePreviewEditor implements GuiEditor, MinecraftAccessor {
          float var7 = this.visibility.get() * var5;
          this.drawBand(0.0F, 0.0F, var1, 62.0F, var7, true);
          this.drawBand(0.0F, var2 - 62.0F, var1, 62.0F, var7, false);
-         SkuikDLC.get().render2D().flushAll();
+         MoluchClient.get().render2D().flushAll();
          FontRegistry.sf_regular
             .drawCentered(
                LanguageManager.tr("Предпоказ") + " — " + this.module.getBigName(),

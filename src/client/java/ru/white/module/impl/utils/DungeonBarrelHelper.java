@@ -1,7 +1,7 @@
 package ru.white.module.impl.utils;
 
 import ru.white.utils.render.StagedImmediateRenderer;
-import ru.white.SkuikDLC;
+import ru.white.MoluchClient;
 import ru.white.command.impl.GpsCommand;
 import ru.white.manager.ToastManager;
 import ru.white.manager.event_impl.CooldownTickEvent;
@@ -169,7 +169,7 @@ public class DungeonBarrelHelper extends Module {
             float var5 = var4.getRemainingSeconds();
             if (var5 <= 30.0F && var5 > 0.0F) {
                if (!this.gpsNotified.contains(var3)) {
-                  if (ru.white.SkuikDLC.get().commandManager().getCommand("gps") instanceof GpsCommand var6) {
+                  if (ru.white.MoluchClient.get().commandManager().getCommand("gps") instanceof GpsCommand var6) {
                      var6.setTarget((float)var3.getX(), (float)var3.getZ());
                   }
 

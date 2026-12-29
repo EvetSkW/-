@@ -1,6 +1,6 @@
 package ru.white.module.impl.render;
 
-import ru.white.SkuikDLC;
+import ru.white.MoluchClient;
 import ru.white.manager.event_impl.ChatReplaceEvent;
 import ru.white.manager.event_impl.CooldownTickEvent;
 import ru.white.manager.event_impl.EmptyBaseEvent;
@@ -99,7 +99,7 @@ public class NameTagModule extends Module {
                if (this.targets.getValue("Игроков")
                   && (var4.getCustomName() == null || !var4.getCustomName().getString().startsWith("Ghost_"))
                   && (this.targets.getValue("Невидимых") || !var4.isInvisible())
-                  && (this.targets.getValue("Друзей") || !SkuikDLC.get().friendManager().isFriend(var4.getName().getString()))
+                  && (this.targets.getValue("Друзей") || !MoluchClient.get().friendManager().isFriend(var4.getName().getString()))
                   && (this.targets.getValue("Голых игроков") || hasArmor(var4))) {
                   this.entities.add(var3);
                }
@@ -133,11 +133,11 @@ public class NameTagModule extends Module {
                   String var12 = "";
                   boolean var13 = false;
                   if (var5 instanceof Player var14) {
-                     var13 = SkuikDLC.get().friendManager().isFriend(var14.getName().getString())
-                        || SkuikDLC.get().friendManager().isFriend(var14.getScoreboardName());
-                     String var17 = SkuikDLC.get().moduleManager().get(NameProtectModule.class).isEnabled()
-                           && SkuikDLC.get().moduleManager().get(NameProtectModule.class).friends.getValue()
-                           && SkuikDLC.get().friendManager().isFriend(var14.getScoreboardName())
+                     var13 = MoluchClient.get().friendManager().isFriend(var14.getName().getString())
+                        || MoluchClient.get().friendManager().isFriend(var14.getScoreboardName());
+                     String var17 = MoluchClient.get().moduleManager().get(NameProtectModule.class).isEnabled()
+                           && MoluchClient.get().moduleManager().get(NameProtectModule.class).friends.getValue()
+                           && MoluchClient.get().friendManager().isFriend(var14.getScoreboardName())
                         ? "Friend"
                         : toColoredString(var14.getDisplayName()).replace("⚡", "");
                      var12 = this.buildLivingLabel(var17.replace(mc.player.getName().getString(), "SkuikDLC"), var14);
@@ -299,7 +299,7 @@ public class NameTagModule extends Module {
    }
 
    private boolean shouldUseScreenEffects() {
-      ClickGuiModule var1 = SkuikDLC.get().moduleManager().get(ClickGuiModule.class);
+      ClickGuiModule var1 = MoluchClient.get().moduleManager().get(ClickGuiModule.class);
       return var1 != null && (var1.hudEffect.is("Блюр") || var1.hudEffect.is("Искажение"));
    }
 

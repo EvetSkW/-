@@ -1,6 +1,6 @@
 package ru.white.module.api;
 
-import ru.white.SkuikDLC;
+import ru.white.MoluchClient;
 
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
@@ -14,13 +14,13 @@ public final class ModuleRegistry {
    public static <T extends Module> T get(Class<T> var0) {
       return (T)var0.cast(
          instanceModules.computeIfAbsent(
-            var0, var0x -> SkuikDLC.get().moduleManager().get((Class<? extends Module>)var0x)
+            var0, var0x -> MoluchClient.get().moduleManager().get((Class<? extends Module>)var0x)
          )
       );
    }
 
    public static <T extends Module> T get(String var0) {
-      return SkuikDLC.get().moduleManager().get(var0);
+      return MoluchClient.get().moduleManager().get(var0);
    }
 
       private ModuleRegistry() {

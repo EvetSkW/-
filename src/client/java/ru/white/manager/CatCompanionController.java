@@ -1,6 +1,6 @@
 package ru.white.manager;
 
-import ru.white.SkuikDLC;
+import ru.white.MoluchClient;
 import ru.white.module.impl.combat.AttackAura;
 import ru.white.module.impl.combat.CriticalsModule;
 import ru.white.utils.aura.CombatUtils;

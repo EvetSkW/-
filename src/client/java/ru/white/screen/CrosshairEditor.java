@@ -1,6 +1,6 @@
 package ru.white.screen;
 
-import ru.white.SkuikDLC;
+import ru.white.MoluchClient;
 import ru.white.alt.AccountData;
 import ru.white.lang.LanguageManager;
 import ru.white.module.api.settings.GridSetting;
@@ -63,8 +63,8 @@ public final class CrosshairEditor implements GuiEditor, MinecraftAccessor {
    @Override
    public void saveAndExit() {
       if (this.active) {
-         if (SkuikDLC.get() != null && SkuikDLC.get().configManager() != null) {
-            SkuikDLC.get().configManager().autoSave();
+         if (MoluchClient.get() != null && MoluchClient.get().configManager() != null) {
+            MoluchClient.get().configManager().autoSave();
          }
 
          this.deactivate();
@@ -97,7 +97,7 @@ public final class CrosshairEditor implements GuiEditor, MinecraftAccessor {
             this.visibility.update();
             float var7 = this.visibility.get() * var5;
             DrawUtils.Shape.rect(0.0F, 0.0F, var1, var2, ColorUtils.getColor(0, 0.55F * var7));
-            SkuikDLC.get().render2D().flushAll();
+            MoluchClient.get().render2D().flushAll();
             FontRegistry.sf_regular
                .drawCentered(
                   LanguageManager.tr("Редактор прицела"), var1 / 2.0F, 16.0F, 8.0F, ColorUtils.getColor(240, var7)

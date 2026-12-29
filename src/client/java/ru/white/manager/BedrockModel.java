@@ -1,6 +1,6 @@
 package ru.white.manager;
 
-import ru.white.SkuikDLC;
+import ru.white.MoluchClient;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;

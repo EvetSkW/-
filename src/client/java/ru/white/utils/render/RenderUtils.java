@@ -1,6 +1,6 @@
 package ru.white.utils.render;
 
-import ru.white.SkuikDLC;
+import ru.white.MoluchClient;
 import ru.white.theme.ThemeColors;
 import ru.white.utils.math.ColorUtils;
 
@@ -17,7 +17,7 @@ public final class RenderUtils {
    }
 
    private static Render2D r2d() {
-      return SkuikDLC.get().render2D();
+      return MoluchClient.get().render2D();
    }
 
    public static void flush() {

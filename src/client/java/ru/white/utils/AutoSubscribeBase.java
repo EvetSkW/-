@@ -1,6 +1,6 @@
 package ru.white.utils;
 
-import ru.white.SkuikDLC;
+import ru.white.MoluchClient;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -8,7 +8,7 @@ import net.fabricmc.api.Environment;
 @Environment(EnvType.CLIENT)
 public abstract class AutoSubscribeBase {
    public AutoSubscribeBase() {
-      SkuikDLC.eventHandler().subscribe(this);
+      MoluchClient.eventHandler().subscribe(this);
    }
 }
 

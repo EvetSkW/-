@@ -1,6 +1,6 @@
 package ru.white.module.impl.render;
 
-import ru.white.SkuikDLC;
+import ru.white.MoluchClient;
 
 import java.util.ArrayList;
 import java.util.List;

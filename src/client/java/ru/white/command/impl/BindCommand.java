@@ -1,6 +1,6 @@
 package ru.white.command.impl;
 
-import ru.white.SkuikDLC;
+import ru.white.MoluchClient;
 import ru.white.command.AbstractCommand;
 import ru.white.module.api.Module;
 import ru.white.utils.ChatMessageUtils;
@@ -28,7 +28,7 @@ public class BindCommand extends AbstractCommand {
       } else if (var1[0].equalsIgnoreCase("help")) {
          this.showHelp();
       } else if (var1[0].equalsIgnoreCase("clear")) {
-         SkuikDLC.get()
+         MoluchClient.get()
             .moduleManager()
             .values()
             .stream()
@@ -36,7 +36,7 @@ public class BindCommand extends AbstractCommand {
             .forEach(var0 -> var0.setKey(-1));
          ChatMessageUtils.addChatMessage("§aВсе бинды модулей очищены");
       } else if (var1[0].equalsIgnoreCase("list")) {
-         List<?> var6 = SkuikDLC.get().moduleManager().values().stream().filter(var0 -> var0.getKey() > 0).collect(Collectors.toList());
+         List<?> var6 = MoluchClient.get().moduleManager().values().stream().filter(var0 -> var0.getKey() > 0).collect(Collectors.toList());
          if (var6.isEmpty()) {
             ChatMessageUtils.addChatMessage("§7Ни один модуль не забинжен");
          } else {
@@ -50,7 +50,7 @@ public class BindCommand extends AbstractCommand {
          if (var1.length < 3) {
             ChatMessageUtils.addChatMessage("Использование: .bind add <модуль> <клавиша>");
          } else {
-            Module var3 = SkuikDLC.get().moduleManager().getModule(var1[var2]);
+            Module var3 = MoluchClient.get().moduleManager().getModule(var1[var2]);
             if (var3 == null) {
                ChatMessageUtils.addChatMessage("§cМодуль §f" + var1[var2] + "§c не найден");
             } else {
@@ -115,7 +115,7 @@ public class BindCommand extends AbstractCommand {
       } else if (var2[0].equalsIgnoreCase("add")) {
          if (var2.length <= 2) {
             String var6 = var2.length == 2 ? var2[1].toLowerCase() : "";
-            return SkuikDLC.get()
+            return MoluchClient.get()
                .moduleManager()
                .values()
                .stream()

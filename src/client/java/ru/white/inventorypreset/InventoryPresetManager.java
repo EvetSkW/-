@@ -1,6 +1,6 @@
 package ru.white.inventorypreset;
 
-import ru.white.SkuikDLC;
+import ru.white.MoluchClient;
 import ru.white.alt.AccountData;
 import ru.white.alt.AltManager;
 import ru.white.module.impl.utils.UnHookModule;
@@ -74,7 +74,7 @@ public final class InventoryPresetManager {
 
     public void init() {
         this.loadAll();
-        ru.white.SkuikDLC.eventHandler().subscribe(this);
+        ru.white.MoluchClient.eventHandler().subscribe(this);
     }
 
     public List<InventoryPreset> presets() {

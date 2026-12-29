@@ -1,6 +1,6 @@
 package ru.white.module.impl.combat;
 
-import ru.white.SkuikDLC;
+import ru.white.MoluchClient;
 import ru.white.manager.ToastManager;
 import ru.white.manager.event_impl.AttackTargetEvent;
 import ru.white.manager.event_impl.EmptyBaseEvent;

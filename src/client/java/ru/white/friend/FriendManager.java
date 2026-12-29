@@ -1,6 +1,6 @@
 package ru.white.friend;
 
-import ru.white.SkuikDLC;
+import ru.white.MoluchClient;
 import ru.white.manager.event_impl.EmptyBaseEvent;
 import ru.white.manager.events.orbit.PriorityAnnotation;
 
@@ -31,7 +31,7 @@ public class FriendManager {
 
    public void init() {
       this.load();
-      SkuikDLC.eventHandler().subscribe(this);
+      MoluchClient.eventHandler().subscribe(this);
    }
 
    @PriorityAnnotation

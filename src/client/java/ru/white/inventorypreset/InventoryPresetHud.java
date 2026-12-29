@@ -1,6 +1,6 @@
 package ru.white.inventorypreset;
 
-import ru.white.SkuikDLC;
+import ru.white.MoluchClient;
 import ru.white.module.impl.utils.UnHookModule;
 import ru.white.utils.math.ColorUtils;
 import ru.white.utils.render.DrawUtils;
@@ -32,9 +32,9 @@ public final class InventoryPresetHud {
       if (UnHookModule.unhooked) return;
 
       Minecraft var3 = Minecraft.getInstance();
-      if (SkuikDLC.get() != null && SkuikDLC.get().inventoryPresetManager() != null) {
+      if (MoluchClient.get() != null && MoluchClient.get().inventoryPresetManager() != null) {
          if (var3.gui.screen() instanceof AbstractContainerScreen var4) {
-            InventoryPresetManager var25 = SkuikDLC.get().inventoryPresetManager();
+            InventoryPresetManager var25 = MoluchClient.get().inventoryPresetManager();
             HandledScreenAccessor var6 = (HandledScreenAccessor)var4;
             int var7 = var6.getScreenX();
             int var8 = var6.getScreenY();

@@ -1,6 +1,6 @@
 package ru.white.utils.taskript;
 
-import ru.white.SkuikDLC;
+import ru.white.MoluchClient;
 import ru.white.alt.AccountData;
 import ru.white.alt.AltManager;
 import ru.white.manager.ChestSortManager;

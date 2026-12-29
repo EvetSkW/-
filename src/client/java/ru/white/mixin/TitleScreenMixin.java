@@ -1,6 +1,6 @@
 package ru.white.mixin;
 
-import ru.white.SkuikDLC;
+import ru.white.MoluchClient;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import ru.white.module.impl.utils.UnHookModule;
-import ru.white.SkuikDLC;
+import ru.white.MoluchClient;
 import ru.white.screen.MainMenuScreen;
 
 @Environment(EnvType.CLIENT)
@@ -22,9 +22,9 @@ public class TitleScreenMixin {
       at = {@At("HEAD")}
    )
    private void onInit(CallbackInfo var1) {
-      // if (!SkuikDLC.get().moduleManager().get(UnHookModule.class).isEnabled()) {
-      //    Minecraft.getInstance().gui.setScreen(new MainMenuScreen());
-      // }
+      if (!MoluchClient.get().moduleManager().get(UnHookModule.class).isEnabled()) {
+         Minecraft.getInstance().gui.setScreen(new MainMenuScreen());
+      }
    }
 }
 

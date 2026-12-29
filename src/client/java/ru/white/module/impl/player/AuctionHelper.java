@@ -1,6 +1,6 @@
 package ru.white.module.impl.player;
 
-import ru.white.SkuikDLC;
+import ru.white.MoluchClient;
 import ru.white.manager.event_impl.CooldownTickEvent;
 import ru.white.manager.event_impl.KeyPressEvent;
 import ru.white.manager.events.orbit.PriorityAnnotation;

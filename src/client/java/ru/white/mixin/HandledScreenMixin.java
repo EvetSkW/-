@@ -1,6 +1,6 @@
 package ru.white.mixin;
 
-import ru.white.SkuikDLC;
+import ru.white.MoluchClient;
 import ru.white.alt.AccountData;
 import ru.white.module.impl.utils.UnHookModule;
 
@@ -141,9 +141,9 @@ public abstract class HandledScreenMixin {
       if (UnHookModule.unhooked) return;
 
       if (((Object)this) instanceof InventoryScreen
-              && SkuikDLC.get() != null
-              && SkuikDLC.get().inventoryPresetManager() != null) {
-         InventoryPresetManager var6 = SkuikDLC.get().inventoryPresetManager();
+              && MoluchClient.get() != null
+              && MoluchClient.get().inventoryPresetManager() != null) {
+         InventoryPresetManager var6 = MoluchClient.get().inventoryPresetManager();
          InventoryPreset var7 = var6.activePreset().orElse(null);
          if (var7 != null) {
             int var8 = InventoryPresetManager.screenToLogicalSlot(var2.index);

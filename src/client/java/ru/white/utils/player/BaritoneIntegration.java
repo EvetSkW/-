@@ -1,6 +1,6 @@
 package ru.white.utils.player;
 
-import ru.white.SkuikDLC;
+import ru.white.MoluchClient;
 import ru.white.utils.DebugLog;
 
 import java.lang.reflect.Constructor;

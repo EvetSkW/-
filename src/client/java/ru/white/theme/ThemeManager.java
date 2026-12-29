@@ -1,6 +1,6 @@
 package ru.white.theme;
 
-import ru.white.SkuikDLC;
+import ru.white.MoluchClient;
 import ru.white.utils.math.ColorUtils;
 
 import com.google.gson.Gson;

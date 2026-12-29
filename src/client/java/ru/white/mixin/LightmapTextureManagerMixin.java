@@ -1,6 +1,6 @@
 package ru.white.mixin;
 
-import ru.white.SkuikDLC;
+import ru.white.MoluchClient;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import ru.white.module.impl.render.NoRenderModule;
-import ru.white.SkuikDLC;
+import ru.white.MoluchClient;
 import ru.white.module.impl.render.GammaModule;
 
 @Environment(EnvType.CLIENT)
@@ -26,8 +26,8 @@ public class LightmapTextureManagerMixin {
       )
    )
    private float night$getGammaValue(Double var1) {
-      if (SkuikDLC.get() != null) {
-         GammaModule var2 = SkuikDLC.get().moduleManager().get(GammaModule.class);
+      if (MoluchClient.get() != null) {
+         GammaModule var2 = MoluchClient.get().moduleManager().get(GammaModule.class);
          if (var2 != null && var2.isEnabled()) {
             return 200.0F;
          }

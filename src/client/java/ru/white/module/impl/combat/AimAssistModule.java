@@ -1,6 +1,6 @@
 package ru.white.module.impl.combat;
 
-import ru.white.SkuikDLC;
+import ru.white.MoluchClient;
 import ru.white.manager.event_impl.RenderContextEvent;
 import ru.white.manager.event_impl.RotationLookEvent;
 import ru.white.manager.event_impl.TickEvent;
@@ -828,7 +828,7 @@ public class AimAssistModule extends Module {
          }
 
          if (!this.friend.getValue()
-                 && SkuikDLC.get().friendManager().isFriend(playerEntity.getName().getString())) {
+                 && MoluchClient.get().friendManager().isFriend(playerEntity.getName().getString())) {
             return false;
          }
       } else if (!this.mobs.getValue()) {
