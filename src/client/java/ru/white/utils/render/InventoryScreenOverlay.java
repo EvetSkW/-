@@ -1,4 +1,4 @@
-package ru.white.mixin;
+package ru.white.utils.render;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;

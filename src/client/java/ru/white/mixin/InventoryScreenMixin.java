@@ -5,6 +5,7 @@ import ru.white.utils.MouseButtonConverter;
 import ru.white.utils.math.ColorUtils;
 import ru.white.utils.render.DrawUtils;
 import ru.white.utils.render.Render2D;
+import ru.white.utils.render.InventoryScreenOverlay;
 import ru.white.utils.render.font.FontRegistry;
 import ru.white.module.impl.utils.UnHookModule;
 

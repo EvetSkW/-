@@ -45,6 +45,7 @@ import ru.white.inventorypreset.InventoryPresetHud;
 import ru.white.inventorypreset.PresetManagerScreen;
 import ru.white.utils.render.ChestSortRenderer;
 import ru.white.utils.render.DrawUtils;
+import ru.white.utils.render.InventoryScreenOverlay;
 import ru.white.utils.render.Render2D;
 import ru.white.utils.render.ScreenBlur;
 import ru.white.module.impl.render.NoRenderModule;
