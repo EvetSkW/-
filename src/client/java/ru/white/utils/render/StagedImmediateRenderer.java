@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexSorting;
 import com.mojang.renderpearl.api.commands.CommandEncoder;
 import com.mojang.renderpearl.api.commands.RenderPass;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -26,8 +27,11 @@ public final class StagedImmediateRenderer implements AutoCloseable {
    public VertexConsumer getBuffer(RenderType renderType) {
       StagedVertexBuffer.Draw draw = this.draws.get(renderType);
       if (draw == null) {
-         VertexSorting sorting = renderType.sortOnUpload() ? RenderSystem.getProjectionType().vertexSorting() : null;
-         draw = this.buffer.appendDraw(renderType.format(), renderType.primitiveTopology(), sorting);
+         PrimitiveTopology topology = renderType.primitiveTopology();
+         VertexSorting sorting = renderType.sortOnUpload() && topology == PrimitiveTopology.QUADS
+            ? RenderSystem.getProjectionType().vertexSorting()
+            : null;
+         draw = this.buffer.appendDraw(renderType.format(), topology, sorting);
          this.draws.put(renderType, draw);
          this.preparedTypes.put(renderType, renderType.prepare());
       }

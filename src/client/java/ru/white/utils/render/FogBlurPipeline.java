@@ -25,12 +25,18 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
+import org.joml.Vector4f;
 import org.lwjgl.system.MemoryUtil;
 
 @Environment(EnvType.CLIENT)
 public final class FogBlurPipeline {
    private static final int UNIFORM_SIZE = 256;
    private static final float NEAR = 0.05F;
+   private static final Vector4f COLOR_MODULATOR = new Vector4f(1.0F, 1.0F, 1.0F, 1.0F);
+   private static final Vector3f MODEL_OFFSET = new Vector3f(0.0F, 0.0F, 0.0F);
+   private static final Matrix4f TEXTURE_MATRIX = new Matrix4f();
    private static final RenderPipeline PIPELINE = RenderPipelines.register(
       ru.white.utils.render.RenderPipelineFactory.builder(new Snippet[]{ru.white.utils.render.RenderPipelineFactory.MATRICES_PROJECTION_SNIPPET})
          .withLocation(Identifier.fromNamespaceAndPath("client", "pipeline/fog_blur"))
@@ -86,6 +92,9 @@ public final class FogBlurPipeline {
                   writeUniforms(0.05F, var14, var0, var1, var2, var3, var4, var5, var6);
                   GpuBufferSlice var15 = uniformBuffer.slice(0L, 256L);
                   var11.writeToBuffer(var15, uniformData);
+                  GpuBufferSlice dynamicTransforms = RenderSystem.getDynamicUniforms().writeTransform(
+                     RenderSystem.getModelViewMatrixCopy(), COLOR_MODULATOR, MODEL_OFFSET, TEXTURE_MATRIX
+                  );
 
                   try {
                      RenderPass var16 = var11.createRenderPass(() -> "client:fog_blur", var8.getColorTextureView(), Optional.empty());
@@ -97,6 +106,8 @@ public final class FogBlurPipeline {
                         var16.setUniform("DepthTex", var12, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
                         var16.setUniform("MinecraftTex", colorCopyView, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
                         var16.setUniform("BlurTex", var13, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+                        RenderSystem.bindDefaultUniforms(var16);
+                        var16.setUniform("DynamicTransforms", dynamicTransforms);
                         var16.setUniform("FogData", var15);
                         var16.draw(6, 1, 0, 0);
                         var17 = true;

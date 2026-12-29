@@ -272,11 +272,7 @@ public abstract class GameRenderMixin {
 
    @Inject(
       method = {"renderItemInHand"},
-      at = {@At(
-         value = "INVOKE",
-         target = "Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher;renderAllFeatures(Lcom/mojang/renderpearl/api/commands/RenderPass;Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher$PreparedFrame;)V",
-         shift = Shift.AFTER
-      )}
+      at = {@At("RETURN")}
    )
    private void captureHandsForEditor(
       CameraRenderState cameraRenderState, PlayerRenderState playerRenderState, GpuTextureView gpuTextureView, CallbackInfo var2
