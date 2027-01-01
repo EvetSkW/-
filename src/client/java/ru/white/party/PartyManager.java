@@ -90,6 +90,7 @@ public class PartyManager implements MinecraftAccessor {
     private final List<PartyMember> members = new CopyOnWriteArrayList<>();
     private final List<PartyMarker> markers = new CopyOnWriteArrayList<>();
     private final Set<String> knownMarkerIds = ConcurrentHashMap.newKeySet();
+    private final Set<String> pendingMarkerIds = ConcurrentHashMap.newKeySet();
 
     private Thread syncThread;
     private volatile boolean running = false;
@@ -159,6 +160,7 @@ public class PartyManager implements MinecraftAccessor {
                 this.leaderUsername = username;
                 this.leaderUid = uid;
                 this.knownMarkerIds.clear();
+                this.pendingMarkerIds.clear();
                 this.markers.clear();
                 this.members.clear();
 
@@ -203,6 +205,7 @@ public class PartyManager implements MinecraftAccessor {
                 this.currentPartyCode = cleanCode;
                 this.isLeader = false;
                 this.knownMarkerIds.clear();
+                this.pendingMarkerIds.clear();
 
                 if (resp.has("leader") && resp.get("leader").isJsonObject()) {
                     JsonObject lObj = resp.getAsJsonObject("leader");
@@ -303,10 +306,20 @@ public class PartyManager implements MinecraftAccessor {
         }
 
         final String code = currentPartyCode;
-        new Thread(() -> {
-            String username = getUsername();
-            String uid = getUid();
+        final String username = getUsername();
+        final String uid = getUid();
+        final String dimension = getDimension();
+        final String localId = UUID.randomUUID().toString();
+        final PartyMarker localMarker = new PartyMarker(
+                localId, username, uid, x, y, z, dimension,
+                System.currentTimeMillis(), durationSec * 1000L
+        );
+        pendingMarkerIds.add(localId);
+        knownMarkerIds.add(localId);
+        markers.removeIf(existing -> existing.id.equals(localId));
+        markers.add(localMarker);
 
+        new Thread(() -> {
             JsonObject req = new JsonObject();
             req.addProperty("code", code);
             req.addProperty("username", username);
@@ -314,12 +327,15 @@ public class PartyManager implements MinecraftAccessor {
             req.addProperty("x", x);
             req.addProperty("y", y);
             req.addProperty("z", z);
-            req.addProperty("dimension", getDimension());
+            req.addProperty("dimension", dimension);
             req.addProperty("duration", durationSec);
 
             JsonObject resp = sendRequest("/marker", req);
             if (resp == null || !resp.has("success") || !resp.get("success").getAsBoolean()
                     || !resp.has("marker") || !resp.get("marker").isJsonObject()) {
+                pendingMarkerIds.remove(localId);
+                knownMarkerIds.remove(localId);
+                markers.removeIf(existing -> existing.id.equals(localId));
                 String error = resp != null && resp.has("error") ? resp.get("error").getAsString() : "Party API unavailable";
                 ChatMessageUtils.addChatMessage("§6[Party] §cНе удалось создать метку: §f" + error);
                 notify("Не удалось создать метку: " + error, true, 4000);
@@ -335,12 +351,14 @@ public class PartyManager implements MinecraftAccessor {
                     mObj.has("x") ? mObj.get("x").getAsDouble() : x,
                     mObj.has("y") ? mObj.get("y").getAsDouble() : y,
                     mObj.has("z") ? mObj.get("z").getAsDouble() : z,
-                    mObj.has("dimension") ? mObj.get("dimension").getAsString() : getDimension(),
+                    mObj.has("dimension") ? mObj.get("dimension").getAsString() : dimension,
                     mObj.has("createdAt") ? mObj.get("createdAt").getAsLong() : System.currentTimeMillis(),
                     mObj.has("durationMs") ? mObj.get("durationMs").getAsLong() : durationSec * 1000L
             );
+            pendingMarkerIds.remove(localId);
+            knownMarkerIds.remove(localId);
             knownMarkerIds.add(mId);
-            markers.removeIf(existing -> existing.id.equals(marker.id));
+            markers.removeIf(existing -> existing.id.equals(localId) || existing.id.equals(mId));
             markers.add(marker);
 
             notify(username + " (" + uid + ") создал метку на X: " + (int)x + " Y: " + (int)y + " Z: " + (int)z, false, 4000);
@@ -456,6 +474,11 @@ public class PartyManager implements MinecraftAccessor {
 
     private void parseMarkers(JsonArray arr) {
         List<PartyMarker> newMarkers = new ArrayList<>();
+        for (PartyMarker existing : markers) {
+            if (pendingMarkerIds.contains(existing.id) && !existing.isExpired()) {
+                newMarkers.add(existing);
+            }
+        }
         String myUsername = getUsername();
 
         for (JsonElement el : arr) {
@@ -496,6 +519,7 @@ public class PartyManager implements MinecraftAccessor {
         this.members.clear();
         this.markers.clear();
         this.knownMarkerIds.clear();
+        this.pendingMarkerIds.clear();
     }
 
     private static void notify(String text, boolean warning, long duration) {

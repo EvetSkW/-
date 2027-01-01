@@ -36,6 +36,7 @@ import java.util.List;
 public class Party extends Module {
 
     public static Party INSTANCE;
+    private long lastMarkerPlacement;
 
     public final BoolSetting markers = new BoolSetting(this, "Метки", true);
     public final KeybindSetting markerBind = new KeybindSetting(this, "Бинд метки", GLFW.GLFW_KEY_M);
@@ -72,6 +73,9 @@ public class Party extends Module {
 
     private void triggerMarkerPlacement() {
         if (mc.player == null || mc.world == null) return;
+        long now = System.currentTimeMillis();
+        if (now - lastMarkerPlacement < 500L) return;
+        lastMarkerPlacement = now;
 
         Vec3d targetPos;
         HitResult hit = mc.crosshairTarget;
