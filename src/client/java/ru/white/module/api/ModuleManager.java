@@ -76,6 +76,7 @@ import ru.white.module.impl.render.MoggEffectModule;
 import ru.white.module.impl.render.NameTagModule;
 import ru.white.module.impl.render.NoRenderModule;
 import ru.white.module.impl.render.OptimizationModule;
+import ru.white.module.impl.render.Party;
 import ru.white.module.impl.render.PlayerArrowsModule;
 import ru.white.module.impl.render.ScanWorldModule;
 import ru.white.module.impl.render.SeeInvisibles;
@@ -104,7 +105,6 @@ import ru.white.module.impl.utils.FakePlayerModule;
 import ru.white.module.impl.utils.IrcChatModule;
 import ru.white.module.impl.utils.ItemScrollerModule;
 import ru.white.module.impl.utils.NameProtectModule;
-import ru.white.module.impl.utils.PartyManager;
 import ru.white.module.impl.utils.UnHookModule;
 import ru.white.module.impl.utils.WardenChestHelper;
 
@@ -128,7 +128,7 @@ public final class ModuleManager extends LinkedHashMap<Class<? extends Module>, 
               new MaceHelper(), new AntiBotModule(), new TriggerBot(), new UseTrackerModule(),
               new SprintModule(), new NoSlow(), new SpiderModule(), new NoWebModule(),
               new WaterSpeedModule(), new Speed(), new AirStuckModule(), new ClickGuiModule(),
-              new PlayerArrowsModule(), new EntityEspModule(), new TargetEspModule(), new NameTagModule(),
+              new Party(), new PlayerArrowsModule(), new EntityEspModule(), new TargetEspModule(), new NameTagModule(),
               new NoRenderModule(), new BoardSpoofer(), new SwingAnimationModule(), new GlassHandsModule(),
               new GlassBlock(), new ShaderESP(), new ShaderSkyModule(), new WorldTweaks(),
               new OptimizationModule(), new CustomSwordsModule(), new HpCounterModule(), new HitIndicatorModule(),

@@ -10,6 +10,7 @@ import ru.white.command.impl.GpsCommand;
 import ru.white.command.impl.LyricsCommand;
 import ru.white.command.impl.MacroCommand;
 import ru.white.command.impl.NeuroAimCommand;
+import ru.white.command.impl.PartyCommand;
 import ru.white.command.impl.PrefixCommand;
 import ru.white.command.impl.SpectatorCommand;
 import ru.white.command.impl.WardenCommand;
@@ -42,6 +43,7 @@ public class CommandManager {
       this.register(new SpectatorCommand());
       this.register(new ClanCommand());
       this.register(new NeuroAimCommand());
+      this.register(new PartyCommand());
       this.register(new MacroCommand());
       this.register(new WardenCommand());
       this.register(new AutoDanjCommand());

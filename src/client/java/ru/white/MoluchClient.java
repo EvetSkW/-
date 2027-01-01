@@ -12,6 +12,7 @@ import ru.white.manager.rotation.ComponentManager;
 import ru.white.module.api.ModuleManager;
 import ru.white.module.impl.render.ClickGuiScreen;
 import ru.white.module.impl.utils.UnHookModule;
+import ru.white.party.PartyManager;
 import ru.white.rpc.DiscordRPC;
 import ru.white.utils.Initializer;
 import ru.white.utils.player.BaritoneIntegration;
@@ -42,6 +43,7 @@ public class MoluchClient implements ClientModInitializer {
    private CommandManager commandManager;
    private ConfigManager configManager;
    private FriendManager friendManager;
+   private PartyManager partyManager;
    private InventoryPresetManager inventoryPresetManager;
    private ChestSortManager chestSortManager;
    private final DiscordRPC rpc = new DiscordRPC();
@@ -84,6 +86,8 @@ public class MoluchClient implements ClientModInitializer {
       this.configManager.setup();
       this.friendManager = new FriendManager();
       this.friendManager.init();
+      this.partyManager = new PartyManager();
+      this.partyManager.init();
       this.inventoryPresetManager = new InventoryPresetManager();
       this.inventoryPresetManager.init();
       this.chestSortManager = new ChestSortManager();
@@ -160,6 +164,10 @@ public class MoluchClient implements ClientModInitializer {
 
       public FriendManager friendManager() {
       return this.friendManager;
+   }
+
+      public PartyManager partyManager() {
+      return this.partyManager;
    }
 
       public InventoryPresetManager inventoryPresetManager() {
