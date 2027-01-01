@@ -374,16 +374,20 @@ public class PartyManager implements MinecraftAccessor {
     }
 
     private void syncLoop() {
+        long delay = 300L;
         while (running) {
             try {
-                Thread.sleep(600L);
+                Thread.sleep(delay);
             } catch (InterruptedException ignored) {
                 break;
             }
 
-            if (currentPartyCode == null || mc.player == null) continue;
+            if (currentPartyCode == null || mc.player == null) {
+                delay = 300L;
+                continue;
+            }
             markers.removeIf(PartyMarker::isExpired);
-            syncParty();
+            delay = syncParty() ? 300L : 250L;
         }
     }
 
@@ -404,7 +408,7 @@ public class PartyManager implements MinecraftAccessor {
             req.addProperty("z", mc.player.getZ());
             req.addProperty("dimension", getDimension());
 
-            JsonObject resp = sendRequest("/sync", req);
+            JsonObject resp = sendRequest("/sync", req, 1000);
             if (resp == null) {
                 reportSyncError("нет ответа от API");
                 return false;
@@ -560,10 +564,14 @@ public class PartyManager implements MinecraftAccessor {
     }
 
     private JsonObject sendRequest(String endpoint, JsonObject body) {
-        JsonObject result = sendSingleHttp(PRIMARY_API_URL + endpoint, body, 2500);
+        return sendRequest(endpoint, body, 2500);
+    }
+
+    private JsonObject sendRequest(String endpoint, JsonObject body, int timeout) {
+        JsonObject result = sendSingleHttp(PRIMARY_API_URL + endpoint, body, timeout);
         if (result != null || LOCAL_API_URL.isEmpty()) return result;
 
-        return sendSingleHttp(LOCAL_API_URL + endpoint, body, 1500);
+        return sendSingleHttp(LOCAL_API_URL + endpoint, body, Math.min(timeout, 1500));
     }
 
     private JsonObject sendSingleHttp(String urlStr, JsonObject body, int timeout) {
