@@ -12,9 +12,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import ru.white.utils.render.ChinaHatFeatureRenderer;
-import ru.white.utils.render.CustomCarFeatureRenderer;
 import ru.white.utils.render.FpvDroneFeatureRenderer;
-import ru.white.utils.render.SantaHatFeatureRenderer;
 import ru.white.utils.render.WheelchairFeatureRenderer;
 import ru.white.module.impl.render.NameTagModule;
 
@@ -30,8 +28,6 @@ public class MixinPlayerEntityRenderer {
       var4.addFeature(new ChinaHatFeatureRenderer(var4));
       var4.addFeature(new WheelchairFeatureRenderer(var4));
       var4.addFeature(new FpvDroneFeatureRenderer(var4));
-      var4.addFeature(new SantaHatFeatureRenderer(var4));
-      var4.addFeature(new CustomCarFeatureRenderer(var4));
    }
 
    @Inject(
