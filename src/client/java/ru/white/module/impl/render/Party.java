@@ -182,7 +182,7 @@ public class Party extends Module {
                 Vec3d screen = ProjectionUtils.worldSpaceToScreenSpace(renderPos);
                 if (screen.z <= 0 || screen.z >= 1) continue;
 
-                String text = marker.creatorUsername + " " + TextFormatUtils.getColor(ThemeColors.getDarkTextColor(1)) + "[" + marker.creatorUid + "] " + (int) dist + "м";
+                String text = marker.creatorUsername + " " + TextFormatUtils.getColor(ThemeColors.getDarkTextColor(1)) + (int) dist + "м";
 
                 float wr = font.getWidth(text, fontSize) + 10F;
                 float h = 13F;
