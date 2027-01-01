@@ -93,8 +93,10 @@ public class PartyManager implements MinecraftAccessor {
     private final Set<String> pendingMarkerIds = ConcurrentHashMap.newKeySet();
 
     private Thread syncThread;
+    private Thread longPollThread;
     private volatile boolean running = false;
     private volatile long lastSyncError;
+    private volatile String markerCursor;
 
     public PartyManager() {
         instance = this;
@@ -107,6 +109,10 @@ public class PartyManager implements MinecraftAccessor {
         syncThread = new Thread(this::syncLoop, "Party-Sync-Worker");
         syncThread.setDaemon(true);
         syncThread.start();
+
+        longPollThread = new Thread(this::longPollLoop, "Party-Long-Poll-Worker");
+        longPollThread.setDaemon(true);
+        longPollThread.start();
     }
 
     public boolean isInParty() {
@@ -161,6 +167,7 @@ public class PartyManager implements MinecraftAccessor {
                 this.leaderUid = uid;
                 this.knownMarkerIds.clear();
                 this.pendingMarkerIds.clear();
+                this.markerCursor = null;
                 this.markers.clear();
                 this.members.clear();
 
@@ -206,6 +213,7 @@ public class PartyManager implements MinecraftAccessor {
                 this.isLeader = false;
                 this.knownMarkerIds.clear();
                 this.pendingMarkerIds.clear();
+                this.markerCursor = null;
 
                 if (resp.has("leader") && resp.get("leader").isJsonObject()) {
                     JsonObject lObj = resp.getAsJsonObject("leader");
@@ -360,6 +368,7 @@ public class PartyManager implements MinecraftAccessor {
             knownMarkerIds.add(mId);
             markers.removeIf(existing -> existing.id.equals(localId) || existing.id.equals(mId));
             markers.add(marker);
+            syncParty();
 
             notify(username + " (" + uid + ") создал метку на X: " + (int)x + " Y: " + (int)y + " Z: " + (int)z, false, 4000);
             ChatMessageUtils.addChatMessage("§6[Party] §dМетка установлена на X: §f" + (int)x + " §dY: §f" + (int)y + " §dZ: §f" + (int)z);
@@ -391,7 +400,64 @@ public class PartyManager implements MinecraftAccessor {
         }
     }
 
-    private boolean syncParty() {
+    private void longPollLoop() {
+        while (running && !Thread.currentThread().isInterrupted()) {
+            final String code = currentPartyCode;
+            if (code == null || mc.player == null) {
+                if (!sleepLongPoll(500L)) break;
+                continue;
+            }
+
+            try {
+                JsonObject req = new JsonObject();
+                req.addProperty("code", code);
+                req.addProperty("username", getUsername());
+                req.addProperty("uid", getUid());
+                if (markerCursor != null) {
+                    req.addProperty("lastMarkerETag", markerCursor);
+                }
+
+                JsonObject resp = sendRequest("/watch", req, 20000);
+                if (!code.equals(currentPartyCode)) continue;
+                if (resp == null) {
+                    if (!sleepLongPoll(1000L)) break;
+                    continue;
+                }
+                if (resp.has("disbanded") && resp.get("disbanded").getAsBoolean()) {
+                    resetPartyState();
+                    continue;
+                }
+                if (!resp.has("success") || !resp.get("success").getAsBoolean()) {
+                    if (!sleepLongPoll(1000L)) break;
+                    continue;
+                }
+                if (resp.has("markerETag")) {
+                    markerCursor = resp.get("markerETag").getAsString();
+                }
+                if (resp.has("timeout") && resp.get("timeout").getAsBoolean()) {
+                    continue;
+                }
+                if (!syncParty()) {
+                    markerCursor = null;
+                    if (!sleepLongPoll(250L)) break;
+                }
+            } catch (Throwable ignored) {
+                if (!sleepLongPoll(1000L)) break;
+            }
+        }
+    }
+
+    private boolean sleepLongPoll(long millis) {
+        try {
+            Thread.sleep(millis);
+            return true;
+        } catch (InterruptedException ignored) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
+    }
+
+    private synchronized boolean syncParty() {
         final String code = currentPartyCode;
         if (code == null || mc.player == null) return false;
 
@@ -524,6 +590,7 @@ public class PartyManager implements MinecraftAccessor {
         this.markers.clear();
         this.knownMarkerIds.clear();
         this.pendingMarkerIds.clear();
+        this.markerCursor = null;
     }
 
     private static void notify(String text, boolean warning, long duration) {
@@ -571,7 +638,7 @@ public class PartyManager implements MinecraftAccessor {
         JsonObject result = sendSingleHttp(PRIMARY_API_URL + endpoint, body, timeout);
         if (result != null || LOCAL_API_URL.isEmpty()) return result;
 
-        return sendSingleHttp(LOCAL_API_URL + endpoint, body, Math.min(timeout, 1500));
+        return sendSingleHttp(LOCAL_API_URL + endpoint, body, timeout);
     }
 
     private JsonObject sendSingleHttp(String urlStr, JsonObject body, int timeout) {
