@@ -18,7 +18,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 public class PartyManager implements MinecraftAccessor {
 
     private static final String PRIMARY_API_URL = System.getProperty("party.apiUrl", "https://skuikdlc.netlify.app/api/v1/party");
-    private static final String LOCAL_API_URL = System.getProperty("party.localApiUrl", "http://localhost:8081/api/v1/party");
+    private static final String LOCAL_API_URL = System.getProperty("party.localApiUrl", "");
     private static final Gson GSON = new Gson();
 
     private static PartyManager instance;
@@ -165,22 +165,10 @@ public class PartyManager implements MinecraftAccessor {
                     parseMembers(resp.getAsJsonObject("party").getAsJsonArray("members"));
                 }
             } else {
-                // Local fallback mode when website endpoint is pending deployment
-                code = String.valueOf((int) (100000 + Math.random() * 900000));
-                this.currentPartyCode = code;
-                this.isLeader = true;
-                this.leaderUsername = username;
-                this.leaderUid = uid;
-                this.knownMarkerIds.clear();
-                this.markers.clear();
-                this.members.clear();
-                this.members.add(new PartyMember(
-                        username, uid, "",
-                        mc.player != null ? mc.player.getX() : 0,
-                        mc.player != null ? mc.player.getY() : 0,
-                        mc.player != null ? mc.player.getZ() : 0,
-                        getDimension(), System.currentTimeMillis(), true
-                ));
+                String error = resp != null && resp.has("error") ? resp.get("error").getAsString() : "Party API unavailable";
+                ChatMessageUtils.addChatMessage("§6[Party] §cНе удалось создать пати: §f" + error);
+                notify("Не удалось создать пати: " + error, true, 4000);
+                return;
             }
 
             ChatMessageUtils.addChatMessage("§6[Party] §aПати успешно создано! Код: §f" + code);
@@ -234,21 +222,9 @@ public class PartyManager implements MinecraftAccessor {
                 ChatMessageUtils.addChatMessage("§6[Party] §aВы успешно подключились к пати §f" + cleanCode + "§a!");
                 notify("Подключено к пати: " + cleanCode, false, 4000);
             } else {
-                // Local fallback join
-                this.currentPartyCode = cleanCode;
-                this.isLeader = false;
-                this.knownMarkerIds.clear();
-                this.members.clear();
-                this.members.add(new PartyMember(
-                        username, uid, "",
-                        mc.player != null ? mc.player.getX() : 0,
-                        mc.player != null ? mc.player.getY() : 0,
-                        mc.player != null ? mc.player.getZ() : 0,
-                        getDimension(), System.currentTimeMillis(), false
-                ));
-
-                ChatMessageUtils.addChatMessage("§6[Party] §aВы успешно подключились к пати §f" + cleanCode + "§a!");
-                notify("Подключено к пати: " + cleanCode, false, 4000);
+                String error = resp != null && resp.has("error") ? resp.get("error").getAsString() : "Party API unavailable";
+                ChatMessageUtils.addChatMessage("§6[Party] §cНе удалось подключиться к пати: §f" + error);
+                notify("Не удалось подключиться к пати: " + error, true, 4000);
             }
         }, "Party-Join-Thread").start();
     }
@@ -333,22 +309,30 @@ public class PartyManager implements MinecraftAccessor {
             req.addProperty("duration", durationSec);
 
             JsonObject resp = sendRequest("/marker", req);
-            String mId = UUID.randomUUID().toString().substring(0, 8);
-            if (resp != null && resp.has("marker")) {
-                JsonObject mObj = resp.getAsJsonObject("marker");
-                if (mObj.has("id")) mId = mObj.get("id").getAsString();
+            if (resp == null || !resp.has("success") || !resp.get("success").getAsBoolean()
+                    || !resp.has("marker") || !resp.get("marker").isJsonObject()) {
+                String error = resp != null && resp.has("error") ? resp.get("error").getAsString() : "Party API unavailable";
+                ChatMessageUtils.addChatMessage("§6[Party] §cНе удалось создать метку: §f" + error);
+                notify("Не удалось создать метку: " + error, true, 4000);
+                return;
             }
 
-            knownMarkerIds.add(mId);
-            markers.add(new PartyMarker(
+            JsonObject mObj = resp.getAsJsonObject("marker");
+            String mId = mObj.has("id") ? mObj.get("id").getAsString() : UUID.randomUUID().toString().substring(0, 8);
+            PartyMarker marker = new PartyMarker(
                     mId,
-                    username,
-                    uid,
-                    x, y, z,
-                    getDimension(),
-                    System.currentTimeMillis(),
-                    durationSec * 1000L
-            ));
+                    mObj.has("creatorUsername") ? mObj.get("creatorUsername").getAsString() : username,
+                    mObj.has("creatorUid") ? mObj.get("creatorUid").getAsString() : uid,
+                    mObj.has("x") ? mObj.get("x").getAsDouble() : x,
+                    mObj.has("y") ? mObj.get("y").getAsDouble() : y,
+                    mObj.has("z") ? mObj.get("z").getAsDouble() : z,
+                    mObj.has("dimension") ? mObj.get("dimension").getAsString() : getDimension(),
+                    mObj.has("createdAt") ? mObj.get("createdAt").getAsLong() : System.currentTimeMillis(),
+                    mObj.has("durationMs") ? mObj.get("durationMs").getAsLong() : durationSec * 1000L
+            );
+            knownMarkerIds.add(mId);
+            markers.removeIf(existing -> existing.id.equals(marker.id));
+            markers.add(marker);
 
             notify(username + " (" + uid + ") создал метку на X: " + (int)x + " Y: " + (int)y + " Z: " + (int)z, false, 4000);
             ChatMessageUtils.addChatMessage("§6[Party] §dМетка установлена на X: §f" + (int)x + " §dY: §f" + (int)y + " §dZ: §f" + (int)z);
@@ -493,19 +477,24 @@ public class PartyManager implements MinecraftAccessor {
     }
 
     public String getUsername() {
-        if (mc.player != null) {
-            String name = mc.player.getName().getString();
-            if (name != null && !name.isEmpty()) return name;
-        }
         try {
             String name = mc.getSession().getUsername();
             if (name != null && !name.isEmpty()) return name;
         } catch (Throwable ignored) {
         }
+        if (mc.player != null) {
+            String name = mc.player.getName().getString();
+            if (name != null && !name.isEmpty()) return name;
+        }
         return "User";
     }
 
     public String getUid() {
+        try {
+            UUID uuid = mc.getSession().getUuidOrNull();
+            if (uuid != null) return uuid.toString();
+        } catch (Throwable ignored) {
+        }
         if (mc.player != null) {
             return mc.player.getUuid().toString();
         }
@@ -518,11 +507,9 @@ public class PartyManager implements MinecraftAccessor {
     }
 
     private JsonObject sendRequest(String endpoint, JsonObject body) {
-        // 1. Try primary URL (https://exclusivedlc.fun/api/v1/party)
         JsonObject result = sendSingleHttp(PRIMARY_API_URL + endpoint, body, 2500);
-        if (result != null) return result;
+        if (result != null || LOCAL_API_URL.isEmpty()) return result;
 
-        // 2. Try local fallback URL (http://localhost:8081/api/v1/party)
         return sendSingleHttp(LOCAL_API_URL + endpoint, body, 1500);
     }
 
