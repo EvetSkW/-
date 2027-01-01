@@ -93,6 +93,7 @@ public class PartyManager implements MinecraftAccessor {
 
     private Thread syncThread;
     private volatile boolean running = false;
+    private volatile long lastSyncError;
 
     public PartyManager() {
         instance = this;
@@ -279,11 +280,19 @@ public class PartyManager implements MinecraftAccessor {
             return;
         }
 
-        ChatMessageUtils.addChatMessage("§6[Party] §7Участников в пати §f" + currentPartyCode + " §7(§f" + members.size() + "§7):");
-        for (PartyMember m : members) {
-            String leaderBadge = m.isLeader ? " §a[Создатель]" : "";
-            ChatMessageUtils.addChatMessage("§8 · §d" + m.username + " §7[UID: §f" + m.uid + "§7]" + leaderBadge);
-        }
+        final String code = currentPartyCode;
+        new Thread(() -> {
+            if (mc.player != null && !syncParty()) {
+                ChatMessageUtils.addChatMessage("§6[Party] §cНе удалось обновить список пати. Проверь ошибку синхронизации.");
+                return;
+            }
+
+            ChatMessageUtils.addChatMessage("§6[Party] §7Участников в пати §f" + code + " §7(§f" + members.size() + "§7):");
+            for (PartyMember m : members) {
+                String leaderBadge = m.isLeader ? " §a[Создатель]" : "";
+                ChatMessageUtils.addChatMessage("§8 · §d" + m.username + " §7[UID: §f" + m.uid + "§7]" + leaderBadge);
+            }
+        }, "Party-List-Thread").start();
     }
 
     public void placeMarker(double x, double y, double z, long durationSec) {
@@ -355,51 +364,71 @@ public class PartyManager implements MinecraftAccessor {
             }
 
             if (currentPartyCode == null || mc.player == null) continue;
-
-            // Remove locally expired markers
             markers.removeIf(PartyMarker::isExpired);
-
-            try {
-                String username = getUsername();
-                String uid = getUid();
-
-                JsonObject req = new JsonObject();
-                req.addProperty("code", currentPartyCode);
-                req.addProperty("username", username);
-                req.addProperty("uid", uid);
-                req.addProperty("x", mc.player.getX());
-                req.addProperty("y", mc.player.getY());
-                req.addProperty("z", mc.player.getZ());
-                req.addProperty("dimension", getDimension());
-
-                JsonObject resp = sendRequest("/sync", req);
-                if (resp != null) {
-                    if (resp.has("disbanded") && resp.get("disbanded").getAsBoolean()) {
-                        resetPartyState();
-                        ChatMessageUtils.addChatMessage("§6[Party] §cПати было распущено или удалено!");
-                        notify("Пати распущено", true, 4000);
-                        continue;
-                    }
-
-                    if (resp.has("success") && resp.get("success").getAsBoolean()) {
-                        if (resp.has("leader") && resp.get("leader").isJsonObject()) {
-                            JsonObject lObj = resp.getAsJsonObject("leader");
-                            this.leaderUsername = lObj.has("username") ? lObj.get("username").getAsString() : "";
-                            this.leaderUid = lObj.has("uid") ? lObj.get("uid").getAsString() : "";
-                            this.isLeader = this.leaderUsername.equalsIgnoreCase(username);
-                        }
-
-                        if (resp.has("members") && resp.get("members").isJsonArray()) {
-                            parseMembers(resp.getAsJsonArray("members"));
-                        }
-
-                        if (resp.has("markers") && resp.get("markers").isJsonArray()) {
-                            parseMarkers(resp.getAsJsonArray("markers"));
-                        }
-                    }
-                }
-            } catch (Throwable ignored) {}
+            syncParty();
         }
+    }
+
+    private boolean syncParty() {
+        final String code = currentPartyCode;
+        if (code == null || mc.player == null) return false;
+
+        try {
+            String username = getUsername();
+            String uid = getUid();
+
+            JsonObject req = new JsonObject();
+            req.addProperty("code", code);
+            req.addProperty("username", username);
+            req.addProperty("uid", uid);
+            req.addProperty("x", mc.player.getX());
+            req.addProperty("y", mc.player.getY());
+            req.addProperty("z", mc.player.getZ());
+            req.addProperty("dimension", getDimension());
+
+            JsonObject resp = sendRequest("/sync", req);
+            if (resp == null) {
+                reportSyncError("нет ответа от API");
+                return false;
+            }
+            if (!code.equals(currentPartyCode)) return false;
+            if (resp.has("disbanded") && resp.get("disbanded").getAsBoolean()) {
+                resetPartyState();
+                ChatMessageUtils.addChatMessage("§6[Party] §cПати было распущено или удалено!");
+                notify("Пати распущено", true, 4000);
+                return false;
+            }
+            if (!resp.has("success") || !resp.get("success").getAsBoolean()) {
+                reportSyncError(resp.has("error") ? resp.get("error").getAsString() : "ошибка API");
+                return false;
+            }
+
+            if (resp.has("leader") && resp.get("leader").isJsonObject()) {
+                JsonObject lObj = resp.getAsJsonObject("leader");
+                this.leaderUsername = lObj.has("username") ? lObj.get("username").getAsString() : "";
+                this.leaderUid = lObj.has("uid") ? lObj.get("uid").getAsString() : "";
+                this.isLeader = this.leaderUsername.equalsIgnoreCase(username);
+            }
+
+            if (resp.has("members") && resp.get("members").isJsonArray()) {
+                parseMembers(resp.getAsJsonArray("members"));
+            }
+            if (resp.has("markers") && resp.get("markers").isJsonArray()) {
+                parseMarkers(resp.getAsJsonArray("markers"));
+            }
+            return true;
+        } catch (Throwable throwable) {
+            String message = throwable.getMessage() == null ? throwable.getClass().getSimpleName() : throwable.getMessage();
+            reportSyncError(message);
+            return false;
+        }
+    }
+
+    private void reportSyncError(String error) {
+        long now = System.currentTimeMillis();
+        if (now - lastSyncError < 10000L) return;
+        lastSyncError = now;
+        ChatMessageUtils.addChatMessage("§6[Party] §cОшибка синхронизации: §f" + error);
     }
 
     private void parseMembers(JsonArray arr) {
