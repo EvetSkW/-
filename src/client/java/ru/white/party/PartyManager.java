@@ -17,7 +17,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 public class PartyManager implements MinecraftAccessor {
 
-    private static final String PRIMARY_API_URL = System.getProperty("party.apiUrl", "https://exclusivedlc.fun/api/v1/party");
+    private static final String PRIMARY_API_URL = System.getProperty("party.apiUrl", "https://skuikdlc.netlify.app/api/v1/party");
     private static final String LOCAL_API_URL = System.getProperty("party.localApiUrl", "http://localhost:8081/api/v1/party");
     private static final Gson GSON = new Gson();
 
