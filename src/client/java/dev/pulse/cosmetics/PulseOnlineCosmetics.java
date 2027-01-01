@@ -223,10 +223,6 @@ public final class PulseOnlineCosmetics {
             return false;
         }
         try {
-            ru.white.module.impl.render.Cosmetics mod = ru.white.module.impl.render.Cosmetics.getInstance();
-            if (mod != null && !mod.pulseFriends.getValue()) {
-                return false;
-            }
             if (ru.white.MoluchClient.get() != null && ru.white.MoluchClient.get().friendManager() != null) {
                 if (player.getName() != null && ru.white.MoluchClient.get().friendManager().isFriend(player.getName().getString())) {
                     return true;
@@ -248,36 +244,55 @@ public final class PulseOnlineCosmetics {
             return null;
         }
         Entity entity = client.world.getEntityById(entityId);
-        if (!(entity instanceof AbstractClientPlayerEntity)) {
-            return null;
-        }
-        AbstractClientPlayerEntity player = (AbstractClientPlayerEntity)entity;
-        if (player.isInvisible()) {
+        if (!(entity instanceof AbstractClientPlayerEntity player) || player.isInvisible()) {
             return null;
         }
         if (player == client.player) {
             return CosmeticSelection.getEntry(category);
         }
-        if (isFriend(player)) {
+        return this.entryFromRemote(player, category);
+    }
+
+    public CosmeticEntry entryFor(UUID uuid, CosmeticCategory category) {
+        if (uuid == null) {
+            return null;
+        }
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client == null || client.world == null) {
+            return null;
+        }
+        if (client.player != null && client.player.getUuid().equals(uuid)) {
             return CosmeticSelection.getEntry(category);
+        }
+        Entity entity = client.world.getPlayerByUuid(uuid);
+        if (entity instanceof AbstractClientPlayerEntity player) {
+            return this.entryFromRemote(player, category);
         }
         return null;
     }
 
-    public CosmeticEntry entryFor(UUID uuid, CosmeticCategory category) {
-        if (uuid != null) {
-            MinecraftClient client = MinecraftClient.getInstance();
-            if (client != null && client.world != null) {
-                if (client.player != null && client.player.getUuid().equals(uuid)) {
-                    return CosmeticSelection.getEntry(category);
-                }
-                Entity player = client.world.getPlayerByUuid(uuid);
-                if (player instanceof AbstractClientPlayerEntity clientPlayer && isFriend(clientPlayer)) {
-                    return CosmeticSelection.getEntry(category);
-                }
-            }
+    private CosmeticEntry entryFromRemote(AbstractClientPlayerEntity player, CosmeticCategory category) {
+        RemoteSelection selection = this.remote.get(player.getUuid());
+        if (selection == null || !selection.equipped() || !this.canView(player, selection)) {
+            return null;
         }
-        return null;
+        int id = selection.id(category);
+        if (id < 0) {
+            return null;
+        }
+        CosmeticEntry entry = CosmeticCatalog.byId(id);
+        return entry != null && entry.category() == category ? entry : null;
+    }
+
+    private boolean canView(AbstractClientPlayerEntity player, RemoteSelection selection) {
+        String visibility = selection.visibility();
+        if (ru.white.module.impl.render.Cosmetics.VISIBILITY_SELF.equalsIgnoreCase(visibility)) {
+            return false;
+        }
+        if (!ru.white.module.impl.render.Cosmetics.VISIBILITY_ALL.equalsIgnoreCase(visibility)) {
+            return isFriend(player);
+        }
+        return true;
     }
 
     public void publishGraffiti(String action, String serverKey, String dimension, BlockPos pos, Direction face, int graffitiId) {
@@ -336,11 +351,16 @@ public final class PulseOnlineCosmetics {
             return;
         }
         JsonObject body = new JsonObject();
+        ru.white.module.impl.render.Cosmetics mod = ru.white.module.impl.render.Cosmetics.getInstance();
+        String visibility = mod != null ? mod.visibility.getValue() : ru.white.module.impl.render.Cosmetics.VISIBILITY_FRIENDS;
+        boolean equipped = mod != null && mod.isEnabled() && this.hasAnyLocalSelection()
+                && !ru.white.module.impl.render.Cosmetics.VISIBILITY_SELF.equalsIgnoreCase(visibility);
         body.addProperty("clientId", this.clientId);
         body.addProperty("playerUuid", client.player.getUuid().toString());
         body.addProperty("source", "pulse");
-        body.addProperty("cosmetic", this.encodeLocal());
-        body.addProperty("equipped", Boolean.valueOf(this.hasAnyLocalSelection()));
+        body.addProperty("cosmetic", this.encodeLocal(visibility));
+        body.addProperty("visibility", visibility);
+        body.addProperty("equipped", Boolean.valueOf(equipped));
         try {
             this.request("/api/cosmetics/state", body);
         }
@@ -349,8 +369,8 @@ public final class PulseOnlineCosmetics {
         }
     }
 
-    private String encodeLocal() {
-        return String.join((CharSequence)"|", Integer.toString(CosmeticSelection.get(CosmeticCategory.WINGS)), Integer.toString(CosmeticSelection.get(CosmeticCategory.CAPE)), Integer.toString(CosmeticSelection.get(CosmeticCategory.HAT)), Integer.toString(CosmeticSelection.get(CosmeticCategory.BODYWEAR)), Integer.toString(CosmeticSelection.get(CosmeticCategory.PET)));
+    private String encodeLocal(String visibility) {
+        return String.join((CharSequence)"|", Integer.toString(CosmeticSelection.get(CosmeticCategory.WINGS)), Integer.toString(CosmeticSelection.get(CosmeticCategory.CAPE)), Integer.toString(CosmeticSelection.get(CosmeticCategory.HAT)), Integer.toString(CosmeticSelection.get(CosmeticCategory.BODYWEAR)), Integer.toString(CosmeticSelection.get(CosmeticCategory.PET)), visibility == null ? "" : visibility);
     }
 
     private boolean hasAnyLocalSelection() {
@@ -383,7 +403,7 @@ public final class PulseOnlineCosmetics {
                         if (!element.isJsonObject() || (state = element.getAsJsonObject()).has("source") && !"pulse".equals(state.get("source").getAsString())) continue;
                         UUID uuid2 = UUID.fromString(state.get("playerUuid").getAsString());
                         returned.add(uuid2);
-                        this.putIfNewer(uuid2, PulseOnlineCosmetics.decode(state.get("cosmetic").getAsString(), state.get("equipped").getAsBoolean(), state.get("updatedAt").getAsLong()));
+                        this.putIfNewer(uuid2, PulseOnlineCosmetics.decode(state));
                     }
                 }
                 requested.stream().filter(uuid -> !returned.contains(uuid)).forEach(this.remote::remove);
@@ -548,7 +568,7 @@ public final class PulseOnlineCosmetics {
     private void acceptEvent(JsonObject state) {
         try {
             UUID uuid = UUID.fromString(state.get("playerUuid").getAsString());
-            RemoteSelection decoded = PulseOnlineCosmetics.decode(state.get("cosmetic").getAsString(), state.get("equipped").getAsBoolean(), state.get("updatedAt").getAsLong());
+            RemoteSelection decoded = PulseOnlineCosmetics.decode(state);
             MinecraftClient client = MinecraftClient.getInstance();
             if (client != null) {
                 client.execute(() -> this.putIfNewer(uuid, decoded));
@@ -667,8 +687,15 @@ public final class PulseOnlineCosmetics {
         this.remote.compute(uuid, (key, old) -> old == null || next.updatedAt >= old.updatedAt ? next : old);
     }
 
-    private static RemoteSelection decode(String encoded, boolean equipped, long updatedAt) {
+    private static RemoteSelection decode(JsonObject state) {
+        String encoded = state.has("cosmetic") ? state.get("cosmetic").getAsString() : null;
+        boolean equipped = state.has("equipped") && state.get("equipped").getAsBoolean();
+        long updatedAt = state.has("updatedAt") ? state.get("updatedAt").getAsLong() : 0L;
+        String visibility = state.has("visibility") ? state.get("visibility").getAsString() : null;
         String[] parts = encoded == null ? new String[]{} : encoded.split("\\|", -1);
+        if ((visibility == null || visibility.isBlank()) && parts.length > 5) {
+            visibility = parts[5];
+        }
         int[] ids = new int[]{-1, -1, -1, -1, -1};
         for (int i = 0; i < Math.min(ids.length, parts.length); ++i) {
             try {
@@ -679,7 +706,7 @@ public final class PulseOnlineCosmetics {
                 // empty catch block
             }
         }
-        return new RemoteSelection(ids, equipped, updatedAt);
+        return new RemoteSelection(ids, equipped, updatedAt, visibility);
     }
 
     private static String loadClientId() {
@@ -709,7 +736,7 @@ public final class PulseOnlineCosmetics {
     private PulseOnlineCosmetics() {
     }
 
-    private record RemoteSelection(int[] ids, boolean equipped, long updatedAt) {
+    private record RemoteSelection(int[] ids, boolean equipped, long updatedAt, String visibility) {
         int id(CosmeticCategory category) {
             int index = switch (category) {
                 case CosmeticCategory.WINGS -> 0;

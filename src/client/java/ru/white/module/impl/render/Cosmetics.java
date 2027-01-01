@@ -12,6 +12,8 @@ import ru.white.module.api.ModuleInfoAnnotation;
 import ru.white.module.api.settings.BoolSetting;
 import ru.white.module.api.settings.impl.ButtonSetting;
 import ru.white.module.api.settings.MultiBoolSetting;
+import ru.white.module.api.settings.impl.ModeSetting;
+import dev.pulse.cosmetics.PulseOnlineCosmetics;
 import ru.white.module.api.settings.FloatSetting;
 import ru.white.module.impl.render.models.FpvDroneController;
 import ru.white.module.impl.render.models.FpvDroneModel;
@@ -41,7 +43,13 @@ public class Cosmetics extends Module {
     }
 
 
-    public final BoolSetting pulseFriends = new BoolSetting(this, "cosmetics на друзей", true);
+    public static final String VISIBILITY_FRIENDS = "Друзьям";
+    public static final String VISIBILITY_ALL = "Всем";
+    public static final String VISIBILITY_SELF = "Только мне";
+
+    public final ModeSetting visibility = new ModeSetting(this, "Показывать косметику",
+            VISIBILITY_FRIENDS, VISIBILITY_ALL, VISIBILITY_SELF)
+            .onAction(() -> PulseOnlineCosmetics.getInstance().publishLocalState());
 
     public final ButtonSetting openMenu = new ButtonSetting(this, "Открыть меню косметики", this::openCosmeticsScreen);
 
@@ -127,8 +135,15 @@ public class Cosmetics extends Module {
     }
 
     @Override
+    protected void onEnable() {
+        super.onEnable();
+        PulseOnlineCosmetics.getInstance().publishLocalState();
+    }
+
+    @Override
     public void onDisable() {
         super.onDisable();
+        PulseOnlineCosmetics.getInstance().publishLocalState();
         if (droneController != null) {
             droneController.reset();
         }
