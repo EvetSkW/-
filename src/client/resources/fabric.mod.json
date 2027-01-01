@@ -12,9 +12,9 @@
   "license": "All-Rights-Reserved",
   "environment": "client",
   "entrypoints": {
-    "client": ["ru.white.MoluchClient", "dev.pulse.cosmetics.PulseCosmeticsClient"]
+    "client": ["ru.white.MoluchClient"]
   },
-  "mixins": ["mixin.json", "pulsecosmetics.mixins.json"],
+  "mixins": ["mixin.json"],
   "accessWidener": "client.accesswidener",
   "depends": {
     "fabricloader": ">=0.18.4",
