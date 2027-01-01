@@ -54,6 +54,9 @@ import ru.white.module.impl.render.CustomModel;
 import ru.white.module.impl.render.ItemPhysicsModule;
 import ru.white.module.impl.render.CustomParticles;
 import ru.white.module.impl.render.CustomPetModule;
+import ru.white.module.impl.render.Cosmetics;
+import ru.white.module.impl.render.CustomCar;
+import ru.white.module.impl.render.SantaHat;
 import ru.white.module.impl.render.CustomSwordsModule;
 import ru.white.module.impl.render.EntityEspModule;
 import ru.white.module.impl.render.FireFliesModule;
@@ -132,7 +135,7 @@ public final class ModuleManager extends LinkedHashMap<Class<? extends Module>, 
               new NoRenderModule(), new BoardSpoofer(), new SwingAnimationModule(), new GlassHandsModule(),
               new GlassBlock(), new ShaderESP(), new ShaderSkyModule(), new WorldTweaks(),
               new OptimizationModule(), new CustomSwordsModule(), new HpCounterModule(), new HitIndicatorModule(),
-              new HitMarker(), new CustomPetModule(), new GammaModule(), new CustomParticles(),
+              new HitMarker(), new CustomPetModule(), new Cosmetics(), new CustomCar(), new SantaHat(), new GammaModule(), new CustomParticles(),
               new HealthAlertModule(), new BlockEspModule(), new AspectRatioModule(), new TrapEsp(),
               new JumpCircle(), new WardenChestEspModule(), new JumpCubeModule(), new CrosshairModule(),
               new TrailsModule(), new WorldGridESP(), new Trajectories(), new ColorGradeModule(),
