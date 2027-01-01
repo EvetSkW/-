@@ -11,6 +11,7 @@ public class FontRegistry {
    public static final FontHelper sf_bold = register("sf_bold", "sf_bold");
    public static final FontHelper sf_medium = register("sf_medium", "sf_medium");
    public static final FontHelper sf_regular = register("sf_regular", "sf_regular");
+   public static final FontHelper gt_regular = register("gt_regular", "gt_regular");
    public static final FontHelper icon = register("nightix", "nightix");
    public static final FontHelper category = register("category", "category");
    public static final FontHelper gui = register("icongui", "icongui");
